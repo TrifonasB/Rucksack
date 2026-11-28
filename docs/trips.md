@@ -18,7 +18,9 @@ Status: agreed design, 2026-11-28. Part of [product.md](product.md).
   - Where to get water and food: springs, huts and refuges from OpenStreetMap plus ones users add, each with a "last confirmed" date (in winter, springs freeze and huts close).
   - In winter conditions, a reminder to carry fuel to melt snow.
 - **T-05 — GPX upload and avalanche terrain.**
-  - Slope angles from an elevation model. Route segments on slopes of 30–45°, or below them (exposed to slides from above), are marked.
+  - Slope angles from an elevation model. Route segments on slopes of 30–45°, or below them (exposed to slides from above), are marked in red.
+  - Segments on **27–30°** are marked in amber, but only when a persistent weak layer or wet-snow problem is flagged for that date, band and aspect. The fatal Vardousia slab of 25 Dec 2025 released on 27–29° (see [bibliography.md](bibliography.md), B6).
+  - **Terrain traps** below the route (gullies, bowls) are always marked where they can be detected, since a trap turned a modest avalanche deadly at Vardousia.
   - For the trip date, they are cross-checked against the hazard screen: "crosses NE slopes at 2,100 m while wind slab is flagged NE 1,900 m+".
   - The Copernicus 30 m model is used at first, with a stated note that it smooths and underestimates steep slopes. Switch to the Greek Cadastre 5 m model if its licence allows.
   - A per-route risk score in the style of Skitourenguru comes later.

@@ -7,8 +7,9 @@ Everything that needs someone's permission, data or opinion (P-13). The author m
 | Who | Ask for | Why | Decision | Status |
 |---|---|---|---|---|
 | UIAA (safety label team) — https://theuiaa.org/safety-label/ | Export of, or permission to use, the certified-label database (brands, products, label numbers) | Seeding brands and showing certification on safety gear | G-06 | To do |
-| EOOA, or the authors of the Vardousia technical report | The full technical report on the 25 Dec 2025 Vardousia avalanche | Most valuable Greek test case (aspect, elevation, snowpack layering) | D-27 | To do |
-| Hellenic Rescue Team (ΕΟΔ) — https://hrt.org.gr/mountain-rescue.en.aspx | OK to list their 24-hour operations centre in SOS; interest in a partnership later | SOS screen | T-14 | To do |
+| Authors of the Vardousia report (via Αλέξανδρος Παναγάκος, or ΣΕΟΒ / EOOA) | Permission to cite the report publicly; whether they'd review our reconstruction of the case; observations of when the crusts formed | Reference Greek test case; until they agree, the case study stays in the git-ignored `private/` folder | D-27, B7 | To do (report obtained 2026-11-28) |
+| Hellenic Rescue Team (ΕΟΔ) — https://hrt.org.gr/mountain-rescue.en.aspx | OK to list their 24-hour operations centre in SOS; interest in a partnership later; access to their records of Greek avalanche spots and accidents since 1976 | SOS screen; Greek case studies and known avalanche spots | T-14, HRT-ARCHIVE | To do |
+| ΕΟΑ Αθηνών (library or archive) | A copy of the Nov–Dec 1980 newsletter «Ένας κίνδυνος που υποτιμάται» | Greek historical source | EOA-1980 | Optional |
 | Clubs, refuges, volunteer rescue teams (by mountain) | Agreement to receive SOS alerts for their area, and the contact to use | Curated organisation list | T-15 | To do |
 | NOA (National Observatory of Athens) | Access to station data (meteo.gr network, Chelmos 2,340 m) | Real observations | D-16 | To do |
 | Hellenic Cadastre — data.ktimatologio.gr | Licence terms for the 5 m elevation model | Better slope angles on routes | T-05 | To do |

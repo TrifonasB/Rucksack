@@ -4,8 +4,12 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
 
 ## Next up
 
-1. **Bibliography, built together** (D-19). Core standards first, then papers per mechanism. Sources: ISSW proceedings archive, NHESS, Cold Regions Science and Technology, Annals of Glaciology, SLF and EAWS publications. Open access only. Each entry: what it claims, its numbers, where they apply.
-2. Rule sessions, one avalanche problem at a time (D-19).
+1. **Bibliography, built together** (D-19) — [bibliography.md](bibliography.md).
+   - Tier 1 (standards and frameworks): accepted 2026-11-28.
+   - ⚠ items in tier 1: transcribe the 2025 EAWS Matrix cell table and the avalanche-size table; read EAWS-SCALE; confirm the CAAML schema version; extract the numbers marked "to extract".
+   - Next: tier 2 (snowpack and weather basics).
+2. Rule sessions, one avalanche problem at a time (D-19). The rules estimate stability, frequency and size per problem, then apply the EAWS Matrix (bibliography, tier 1 key finding).
+3. Vardousia 2025 case study: private until the authors allow it (`private/case-studies/`, contacts.md).
 
 ## Release 1
 
