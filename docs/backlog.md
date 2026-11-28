@@ -1,44 +1,89 @@
 # Rucksack — backlog
 
-Decision IDs refer to [design.md](design.md).
+Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.md) (D), [gear.md](gear.md) (G) and [trips.md](trips.md) (T). Requests to other people are on [contacts.md](contacts.md).
 
 ## Next up
 
 1. **Bibliography, built together** (D-19). Core standards first, then papers per mechanism. Sources: ISSW proceedings archive, NHESS, Cold Regions Science and Technology, Annals of Glaciology, SLF and EAWS publications. Open access only. Each entry: what it claims, its numbers, where they apply.
 2. Rule sessions, one avalanche problem at a time (D-19).
 
-## v1 to do
+## Release 1
+
+### Slice 1 — Conditions
 
 - Pick coordinates and elevations for 2–3 bands on each of the 14 ranges (D-09, D-10).
 - Open-Meteo client and local cache (D-11, D-12, D-14). Check whether ECMWF IFS 0.25° provides freezing level and pressure-level wind on the Historical Forecast API.
 - Simple snow model (D-23).
 - Rules engine with a thresholds settings file and explanations (D-18 – D-22).
 - snowreport.gr reader (D-15); Parnassos ski centre page as backup.
-- NOAA IMS and Copernicus snow cover readers (D-16). **User:** create a free Copernicus account.
+- NOAA IMS and Copernicus snow cover readers (D-16).
 - Test harness: EAWS archive reader, analogue-region points, scoring (D-24 – D-26).
-- Greek case studies (D-27). **User:** obtain the Vardousia 2025 technical report from EOOA or its authors.
+- Greek case studies (D-27).
 - Overview, briefings, static site, disclaimer (D-03 – D-08).
 - GitHub Actions schedule (D-29).
-- Add LICENSE files: MIT for code, CC BY 4.0 for docs and rules (D-30).
-- Choose the rest of the tech stack (D-31).
 
-## v2 — SNOWPACK (keep track of this one)
+### Slice 2 — Gear closet
 
-- Run SLF SNOWPACK on Open-Meteo data. Needs a converter to SMET / MeteoIO; no existing Open-Meteo adapter was found. Watch radiation inputs and rain/snow split.
+- Closet and shared catalog with merging and moderation (G-01, G-02).
+- Photo recognition with confirm step (G-03).
+- AI-checked manual entry with cited spec card and cache (G-04, G-05).
+- Brand seeding from Wikidata; UIAA import once permitted (G-06).
+- Notes and reviews from the gear list (G-10).
+
+### Slice 3 — Trip planning
+
+- Trips with place and date, checklist templates, packing from the closet, pack weight (T-01 – T-03).
+- Logistics estimates and water/food sources (T-04).
+- GPX upload, slope angles, hazard cross-check, online route map (T-05, T-07).
+- Notifications before the trip (T-06).
+- GPX export with warnings (T-09).
+
+### Slice 4 — On the trip
+
+- Trip plan for safety, safety pings, check-in and overdue alerts (T-08, T-10 – T-12).
+- "Add report" button with location capture (T-13).
+- SOS screen and curated organisation contacts (T-14 – T-16).
+
+### Slice 5 — After the trip
+
+- Close-out and culprit inference (T-18, G-08, G-09).
+- Activities by hand and GPX/FIT import (T-19, T-20).
+- Gear usage counters and retiring items (G-11).
+
+### Cross-cutting
+
+- Sign-in with Google, Apple, passkeys; optional profile fields with purposes (P-07).
+- Caps on AI use (P-04).
+- Add LICENSE files: MIT for code, CC BY 4.0 for docs and rules, ODbL for the catalog (P-11, G-07).
+- Greek and English UI (P-03).
+
+## Version 2 — community
+
+- Field reports and ECT tests (model: Avalanche Canada's Mountain Information Network).
+- Gear browser: organic reviews, "real weather comfort", community favourites.
+- Friends, feed and sharing (respecting T-21).
+
+### SNOWPACK (keep track of this one)
+
+- Run SLF SNOWPACK on Open-Meteo data. Needs a converter to SMET / MeteoIO; no existing Open-Meteo adapter was found. Watch radiation inputs and the rain/snow split.
 - Layer-by-layer snowpack: buried weak layers (the Vardousia type), wet snow, drift.
 - AWSOME (an open operational wrapper around SNOWPACK) as a reference.
 - Opens the way to the Swiss ML models (D-33).
 
-## v3 — Machine learning
+## Version 3
 
-- Explore and compare options A (own model, Norway method) and B (Swiss models through SNOWPACK) — D-32 – D-34.
-- Settle the parked proposals in design.md section 9.
+- Machine learning for conditions: compare our own model with the Swiss models (D-32 – D-34).
+- Nearby responders (T-17).
+- Partner programme: refuges, clubs, associations, guides (product.md).
+- Badges.
+- Integrations: Health Connect, Strava, Garmin, Suunto, COROS (T-20, T-21).
+- Wearables.
+- Offline maps, including 3D.
+- Per-route risk score, Skitourenguru-style (T-05).
 
-## Later
+## Later still
 
-- Android app (D-07).
-- Contributor app: mountaineers submit field observations (place, elevation, aspect, cracking, whumpfing, crusts, surface hoar, recent avalanches, photos).
-- Ask NOA for data access to the meteo.gr station network.
-- Webcam archiving, with permission from snowreport.gr and the camera owners.
-- Alerts when a mountain turns red or a storm starts loading slopes.
-- Route- and couloir-specific points.
+- Ask NOA for data access to the meteo.gr station network (contacts.md).
+- Webcam archiving, with permission (contacts.md).
+- Route- and couloir-specific points for conditions.
+- Affiliate "buy" links as a funding option (G-06).

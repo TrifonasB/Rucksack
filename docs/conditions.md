@@ -1,6 +1,8 @@
-# Rucksack — design record
+# Rucksack — Conditions pillar (snow safety)
 
 Status: agreed design, 2026-11-28. Every decision below came out of a design interview; IDs (D-xx) are stable so later documents can refer to them.
+
+This is the Conditions pillar of the Rucksack app — see [product.md](product.md) for the whole product. In the app, this is release 1, slice 1, and it feeds trip planning ([trips.md](trips.md)). The "personal use" scope in D-01 describes this pillar's first stage; the app's audience is set in P-03.
 
 > **Rucksack is experimental and weather-model based. It is not an avalanche bulletin and has no field observations. You are responsible for your own decisions in the mountains.**
 
