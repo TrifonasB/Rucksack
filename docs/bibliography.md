@@ -39,11 +39,14 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 
 ### EAWS-DS — European Avalanche Danger Scale
 
-- **Citation:** European Avalanche Warning Services (EAWS). *European Avalanche Danger Scale.* ⚠ Revision year not printed; the PDF was created Feb 2019 and uploaded Sep 2022.
-- **Link:** https://www.avalanches.org/standards/avalanche-danger-scale/ · PDF https://www.avalanches.org/wp-content/uploads/2022/09/European_Avalanche_Danger_Scale-EAWS.pdf
+- **Citation:** European Avalanche Warning Services (EAWS). *European Avalanche Danger Scale (2018/19).* Updated before the 2018–19 season on decisions of the 2017 General Assembly (EAWS News, August 2018). The 2018/19 change only renamed the avalanche sizes; "the definition of the danger levels doesn't change at all". The 2025 matrix documents refer to it as the current scale.
+- **Link:** https://www.avalanches.org/standards/avalanche-danger-scale/ · PDF https://www.avalanches.org/wp-content/uploads/2019/05/European_Avalanche_Danger_Scale-EAWS.pdf
 - **Access:** 🔓 free to read; no licence stated.
 - **Claims:** Five levels, 1 Low to 5 Very high. Each is described by how easily avalanches are triggered (high or low additional load), how widespread the trigger points are, and the size and number of natural avalanches.
-- **Numbers we'd use:** Typical share of a winter at each level: about 20% at level 1, 50% at level 2, 30% at level 3, a few days at level 4. Used as a sanity check on how often Rucksack issues each level over a season.
+- **Numbers we'd use:**
+  - Typical share of a winter at each level: about 20% at level 1, 50% at level 2, 30% at level 3, a few days at level 4. Used as a sanity check on how often Rucksack issues each level over a season.
+  - Slope classes (scale footnotes): moderately steep "<~30°"; steep "> about 30 degrees"; very steep, extreme terrain "more than about 40 degrees".
+  - Low additional load: "individual skier / snowboarder, riding softly, not falling; snowshoer; group with good spacing (minimum 10m)". High additional load: "two or more skiers / snowboarders etc. without good spacing…; snowmachine; explosives".
 - **Applies to Greece:** The definitions are universal. The typical shares are Alpine; Greek shares may differ.
 - **Status:** accepted.
 
@@ -71,16 +74,16 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
   - The matrix has three panels (very poor, poor, fair). In each, rows are frequency and columns are size; each cell gives a main level, sometimes with a bracketed second one.
   - If the lowest stability is good, the level is 1.
   - The 2025 revision removed the colour from 6 rarely used cells and the bracketed second level from 4 cells.
-- **Numbers we'd use:** The full cell table. ⚠ Not yet transcribed: read it from the 2025 PDF directly, then encode it as data in the rules engine.
-- **Applies to Greece:** Directly, as the final step of every assessment.
+- **Numbers we'd use:** The full cell table and the usage rules, transcribed below in [The EAWS Matrix 2025, transcribed](#the-eaws-matrix-2025-transcribed). They are encoded as data in the rules engine.
+- **Applies to Greece:** Directly, as the final step of every assessment. Note (definitions p. 9): the matrix is "most suitable to assess dry-snow avalanche problems (new snow, wind slab, persistent weak layer)"; for wet-snow and gliding-snow problems with very poor stability, forecasters tended to assign a lower level.
 - **Status:** accepted.
 
 ### MULLER-2025 — The EAWS Matrix, Part A
 
 - **Citation:** Müller K., Techel F., Mitterer C. (2025). The EAWS matrix, a decision support tool to determine the regional avalanche danger level (Part A): conceptual development. *Natural Hazards and Earth System Sciences* 25, 4503–4525. doi:10.5194/nhess-25-4503-2025
 - **Access:** 🔓 CC BY 4.0.
-- **Claims:** Why the matrix is built as it is, and the definitions of its classes.
-- **Numbers we'd use:** The class definitions behind each input. ⚠ Sections to be cited on full read.
+- **Claims:** Why the matrix is built as it is, and the definitions of its classes. Built from a survey: 76 responses from 12 countries, 45 cells; 27 of 45 cells had a second level; on average one level was supported by 67% of votes. Fig. 3b is the current matrix (after operational testing, Sect. 5).
+- **Numbers we'd use:** The class definitions behind each input. Note a discrepancy: the paper (Sect. 6) says cells are left uncoloured if fewer than **80%** of respondents gave an estimate; the EAWS definitions document says **70%**, citing the 2024 preprint. It doesn't change any cell value.
 - **Applies to Greece:** Directly.
 - **Status:** accepted.
 
@@ -88,8 +91,12 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 
 - **Citation:** Techel F., Müller K., Marquardt C., Mitterer C. (2026). The EAWS matrix … (Part B): operational testing and use. *NHESS* 26, 1161–1181. doi:10.5194/nhess-26-1161-2026
 - **Access:** 🔓 CC BY 4.0.
-- **Claims:** How forecasters actually use the matrix in operations, and where they disagree.
-- **Numbers we'd use:** ⚠ To be extracted on full read: how consistently cells are used in practice.
+- **Claims:** Forecasters "predominantly assigned a consistent single danger level to most Matrix input factor combinations"; bracketed cells "function as transition zones"; "pronounced inconsistencies emerged in the classification of snowpack stability". A formal validation is not possible.
+- **Numbers we'd use:**
+  - Disagreement with the matrix level: median 4% for dry-snow problems, 7% for wet and gliding snow.
+  - Transition cells in practice: poor–some–size 2 gave level 2 in 31% and level 3 in 13% of cases; very poor–some–size 3 gave 3 in 12% and 4 in 7%.
+  - **Error propagation:** a one-class difference in one input, in half of cases, gives a different matrix level in about **21%** of cases. This is the main argument for showing the inputs (stability, frequency, size) next to every level Rucksack issues.
+  - ⚠ Only about the first 100,000 of 130,000 characters of the HTML were read.
 - **Applies to Greece:** Directly.
 - **Status:** accepted.
 
@@ -108,8 +115,16 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 - **Citation:** EAWS. *Avalanche size.*
 - **Link:** https://www.avalanches.org/standards/avalanche-size/
 - **Access:** 🔓 free.
-- **Claims:** Five sizes, defined by length, volume, runout and destructive potential.
-- **Numbers we'd use:** For example, size 2 is 50–200 m long and about 10³ m³; size 4 is 1–2 km and about 10⁵ m³. ⚠ Full table to transcribe.
+- **Claims:** Five sizes, defined by length, volume, runout and destructive potential. The page has no date.
+- **Numbers we'd use:**
+
+  | Size | Name | Potential damage | Runout | Length | Volume |
+  |---|---|---|---|---|---|
+  | 1 | Small (sluff) | Unlikely to bury a person, except in runout zones with terrain traps; in extremely steep terrain the danger of a fall prevails | Stops within steep slopes | 10–30 m | 100 m³ |
+  | 2 | Medium | May bury, injure or kill a person; the typical skier-triggered avalanche | May reach the end of the relevant steep slope | 50–200 m | 1,000 m³ |
+  | 3 | Large | May bury and destroy cars, damage trucks, destroy small buildings, break a few trees; very high probability of severe consequences for people caught | May cross flat terrain (well below 30°) for less than 50 m | several 100 m | 10,000 m³ |
+  | 4 | Very large | May bury and destroy trucks and trains, fairly large buildings, small areas of forest; may occur at level 3, typical at 4 and 5 | Crosses flat terrain for more than 50 m; may reach the valley floor | 1–2 km | 100,000 m³ |
+  | 5 | Extremely large | May devastate the landscape; typical of level 5 | Reaches the valley floor; largest known avalanche | > 2 km | > 100,000 m³ |
 - **Applies to Greece:** Directly. Greek slopes are often short, which caps the possible size; terrain traps raise the consequences regardless of size (see Vardousia).
 - **Status:** accepted.
 
@@ -118,8 +133,8 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 - **Citation:** EAWS. *Snowpack stability and frequency.*
 - **Link:** https://www.avalanches.org/standards/snowpack-stability-frequency/
 - **Access:** 🔓 free.
-- **Claims:** Defines the stability classes and the frequency classes.
-- **Numbers we'd use:** Class definitions only. It explicitly gives **no numeric thresholds for frequency**, so Rucksack must set and justify its own proxies in tier 3.
+- **Claims:** Defines the stability classes and the frequency classes (full definitions in [The EAWS Matrix 2025, transcribed](#the-eaws-matrix-2025-transcribed)).
+- **Numbers we'd use:** The web page gives **no numeric thresholds for frequency**. The matrix definitions document (Appendix B) gives indicative ones from research, listed with the matrix below. Rucksack still has to set and justify its own weather-based proxies in tier 3.
 - **Applies to Greece:** Directly.
 - **Status:** accepted.
 
@@ -140,9 +155,14 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 - **Citation:** EAWS. *Setting the spatial and temporal scale.*
 - **Link:** https://www.avalanches.org/standards/setting-the-spatial-and-temporal-scale/
 - **Access:** 🔓 free.
-- **Claims:** ⚠ Not yet read. Rules for the size of forecast regions and how long a forecast is valid.
-- **Numbers we'd use:** To be extracted; it decides how Rucksack draws its Greek regions.
-- **Applies to Greece:** Directly.
+- **Claims:** Defines the spatial units, with **no numeric sizes and no validity period**:
+  - *Forecasting domain:* the service's area of responsibility, generally static.
+  - *Micro-region:* the smallest geographically defined area used for assessment; static; may follow administrative, climatological, hydrological, meteorological or orographic boundaries.
+  - *Reference unit:* the smallest spatial-temporal entity a level can be assessed for, split by elevation and/or aspect within a micro-region; must still contain a variety of avalanche terrain; must be consistent within a service.
+  - *Warning region:* micro-regions aggregated for a day because they share level, aspects and elevations; between a micro-region and the forecasting domain in size.
+  - Resolution depends on data and varies between services. The figure's example uses eight aspect sectors and a morning/afternoon split; its elevation step is 100 m in the PDF and 200 m on the web page.
+- **Numbers we'd use:** None given. For context, Schweizer et al. 2021 describe forecasts as "for areas typically larger than 100 km²" (a description, not an EAWS rule).
+- **Applies to Greece:** Directly. Rucksack's design maps onto it: each mountain is a **micro-region**, each elevation band × aspect a **reference unit**, and the season overview can aggregate mountains into **warning regions**. The frequency class must be judged over a warning region at least as large as the reference unit (definitions, Remark 2).
 - **Status:** accepted.
 
 ### EAWS-PYR — Information pyramid
@@ -166,7 +186,7 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 
 ### FIERZ-2009 — International Classification for Seasonal Snow on the Ground
 
-- **Citation:** Fierz C., Armstrong R.L., Durand Y., Etchevers P., Greene E., McClung D.M., Nishimura K., Satyawali P.K., Sokratov S.A. (2009). *The International Classification for Seasonal Snow on the Ground.* IHP-VII Technical Documents in Hydrology No 83, IACS Contribution No 1, UNESCO-IHP, Paris. ⚠ Confirm the author list against the title page.
+- **Citation:** Fierz C., Armstrong R.L., Durand Y., Etchevers P., Greene E., McClung D.M., Nishimura K., Satyawali P.K., Sokratov S.A. (2009). *The International Classification for Seasonal Snow on the Ground.* IHP-VII Technical Documents in Hydrology No 83, IACS Contribution No 1, UNESCO-IHP, Paris, 90 pp. (Author list as cited in Schweizer et al. 2021.)
 - **Link:** https://cryosphericsciences.org/publications/snow-classification/ · https://unesdoc.unesco.org/ark:/48223/pf0000186462
 - **Access:** 🔓 free; no licence stated.
 - **Claims:** The standard classes for grain shape (e.g. faceted grains, depth hoar, surface hoar, melt forms), hardness, density, wetness and liquid water content.
@@ -178,8 +198,12 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 
 - **Citation:** Techel F., Müller K., Schweizer J. (2020). On the importance of snowpack stability, the frequency distribution of snowpack stability, and avalanche size in assessing the avalanche danger level. *The Cryosphere* 14, 3503–3521. doi:10.5194/tc-14-3503-2020
 - **Access:** 🔓 CC BY 4.0.
-- **Claims:** The data behind the matrix. The frequency of the weakest points rises with danger level; size separates the levels mainly at 3 and above.
-- **Numbers we'd use:** Its data-driven look-up table, to cross-check the matrix cells. ⚠ To extract on full read.
+- **Claims:** The data behind the matrix (9,310 stability tests, 39,017 avalanches). The frequency of the weakest points rises with danger level; size separates the levels mainly at 3 and above.
+- **Numbers we'd use:**
+  - Frequency classes as the share of very poor Rutschblock tests (Table 2): none 0%; a few > 0–4%; several > 4–20%; many > 20%.
+  - Share of very poor Rutschblock tests by level: 2%, 5%, 17%, 38% (levels 1–4, Fig. 3a).
+  - Most frequent combinations (Sect. 4.3): level 1 — frequency none (53%), size 2 (48%); level 2 — a few (37%), size 2 (50%); level 3 — several (75%), sizes 2–3 (79%); level 4 — many (86%), size 3 (43%).
+  - Its data-driven look-up table (Fig. 6) is the predecessor of the EAWS Matrix; the current matrix supersedes it for Rucksack.
 - **Applies to Greece:** The method transfers; the data are Swiss.
 - **Status:** accepted.
 
@@ -187,24 +211,41 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 
 - **Citation:** Schweizer J., Mitterer C., Techel F., Stoffel A., Reuter B. (2020). On the relation between avalanche occurrence and avalanche danger level. *The Cryosphere* 14, 737–750. doi:10.5194/tc-14-737-2020
 - **Access:** 🔓 CC BY 4.0.
-- **Claims:** The number of avalanches per day rises strongly with danger level.
-- **Numbers we'd use:** Expected avalanche activity per level, as a plausibility check. ⚠ To extract.
-- **Applies to Greece:** The pattern transfers; the absolute numbers are Swiss.
+- **Claims:** The number of avalanches per day rises strongly with danger level. Data: Davos region (about 300 km²), 13,745 avalanches over 3,533 days.
+- **Numbers we'd use** (levels 1 → 5):
+
+  | Measure | 1 | 2 | 3 | 4 | 5 |
+  |---|---|---|---|---|---|
+  | Days with any avalanche activity | 8.6% | 25% | 54% | 99% | 100% |
+  | Days with natural avalanches ≥ size 2 | 6.3% | 16% | 35% | 95% | 100% |
+  | Days with human-triggered avalanches ≥ size 2 | 2.7% | 8.2% | 25% | 38% | 0% |
+  | Average natural **dry-snow** avalanches per day | 1.3 | 2.2 | 4.8 | 22 | – |
+
+  - We quote the dry-snow row, as Schweizer et al. 2021 does. The paper also gives an all-snow-types series (2.1, 2.5, 6.0, 48, 33) and a wet-snow one (1.8, 2.5, 7.7, 56).
+  - "Many avalanches" at level 4 means "on the order of at least 10 avalanches per 100 km²".
+- **Applies to Greece:** The pattern transfers; the absolute numbers are Swiss. Rucksack can't observe avalanche activity, so this is a check on whether our levels behave plausibly over a season, not an input.
 - **Status:** accepted.
 
 ### SCHWEIZER-2021 — Danger-level characteristics from field observations
 
 - **Citation:** Schweizer J., Mitterer C., Reuter B., Techel F. (2021). Avalanche danger level characteristics from field observations of snow instability. *The Cryosphere* 15, 3293–3315. doi:10.5194/tc-15-3293-2021
 - **Access:** 🔓 CC BY 4.0.
-- **Claims:** Characterises each level by whumpfs, shooting cracks, stability class and new-snow height.
-- **Numbers we'd use:** **New-snow height typical of each level.** It is one of the few direct links between something we can compute and the danger level. ⚠ To extract.
-- **Applies to Greece:** Swiss data; to be checked against Greek cases and the analogue regions in tier 4.
+- **Claims:** Characterises each level by whumpfs, shooting cracks, recent avalanches, stability class and new-snow height. Data: 589 snow profiles, Davos, 2001/02–2018/19, with local danger-level estimates.
+- **Numbers we'd use:**
+  - **New snow over 3 days (HN3d),** the one indicator here that Rucksack can compute. There is no per-level table; what the paper gives is:
+    - HN3d correlates with danger level (r = 0.51).
+    - As a single split, HN3d **< 11 cm** classified 91% of level-1 and 64% of level-3 cases correctly (Sect. 3.3.7).
+    - Median new snow in the 10 level-4 cases: **52 cm**.
+    - Typical situations (Table 5): level 2 — no signs of instability but **10–30 cm** of new snow; level 4 — signs of instability and **more than 35 cm** of new snow.
+  - Share of profiles with poor or very poor stability: 5%, 13%, 49%, 63% (levels 1–4).
+  - At least one sign of instability (whumpf, shooting crack, recent avalanche): 12%, 31%, 81%, 100%.
+- **Applies to Greece:** Swiss data, from a dry inner-Alpine climate. The new-snow numbers are a starting point for the new-snow rules (tier 3), to be checked against Greek cases and the analogue regions in tier 4.
 - **Status:** accepted.
 
 ### SCHWEIZER-2003 — Snow avalanche formation
 
-- **Citation:** Schweizer J., Jamieson J.B., Schneebeli M. (2003). Snow avalanche formation. *Reviews of Geophysics* 41(4). doi:10.1029/2002RG000123. ⚠ Confirm the article number (1016).
-- **Access:** 🔒 Wiley/AGU; an author copy circulates.
+- **Citation:** Schweizer J., Jamieson J.B., Schneebeli M. (2003). Snow avalanche formation. *Reviews of Geophysics* 41(4). doi:10.1029/2002RG000123. (The often-quoted article number 1016 could not be verified; cite by DOI.)
+- **Access:** 🔓 free to read on the publisher's site (OpenAlex lists it as "bronze" open access).
 - **Claims:** The core review of how terrain, snowpack and weather interact to release a slab.
 - **Numbers we'd use:** Slope-angle ranges for slab release; the role of weak layers and slab properties. Pages to be quoted.
 - **Applies to Greece:** Directly (physics).
@@ -221,10 +262,18 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 
 ### CAAML-6 — Bulletin data format
 
-- **Citation:** Lanzanasto N., Trachsel J., Knerr J., Legner S., Mütschele F. (2023). Standardizing avalanche information: an overview of CAAML version 6 for EAWS bulletins. *Proc. International Snow Science Workshop 2023*, Bend OR, 1550–1551. Schema: http://caaml.org/Schemas/BulletinEAWS
-- **Access:** 🔓 free. ⚠ Schema version and licence not verified (caaml.org refused the connection).
+- **Citation:** Lanzanasto N., Trachsel J., Knerr J., Legner S., Mütschele F. (2023). Standardizing avalanche information: an overview of CAAML version 6 for EAWS bulletins. *Proc. International Snow Science Workshop 2023*, Bend OR, 1550–1551. Schema: **CAAML v6.0.0** (tag of 25 July 2023), https://github.com/canadianavalancheassociation/caaml-bulletin-eaws; XML namespace `http://caaml.org/Schemas/V6.0/Profiles/BulletinEAWS`.
+- **Access:** 🔓 free. The schema's licence is **unstated** (no licence file). SLF bulletin data are CC BY 4.0; other providers' licences not verified.
 - **Claims:** Each problem carries its type, aspects, elevation bounds, valid time, stability, frequency and avalanche size.
-- **Numbers we'd use:** The field names and value lists, as Rucksack's output format and for reading the test bulletins.
+- **Numbers we'd use:** The value lists from the JSON schema (`CAAMLv6_BulletinEAWS.json`):
+  - Problem type: `new_snow`, `wind_slab`, `persistent_weak_layers`, `wet_snow`, `gliding_snow`, `cornices`, `no_distinct_avalanche_problem`, `favourable_situation`.
+  - Aspects: `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`, `n/a`.
+  - Elevation bounds: a multiple of 100 m, or `treeline`.
+  - Stability: `good`, `fair`, `poor`, `very_poor`. Frequency: `none`, `few`, `some`, `many`. Avalanche size: 1–5.
+  - Danger rating: `low`, `moderate`, `considerable`, `high`, `very_high`, `no_snow`, `no_rating`.
+  - Valid time period: `all_day`, `earlier`, `later`. Tendency: `decreasing`, `steady`, `increasing`.
+
+  Rucksack's output uses these exact values, so its assessments can be compared field by field with real bulletins.
 - **Applies to Greece:** Directly.
 - **Status:** accepted.
 
@@ -237,6 +286,92 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 - **Numbers we'd use:** Wording and explanations, as a model for Rucksack's briefings.
 - **Applies to Greece:** As a writing model.
 - **Status:** proposed (maybe).
+
+---
+
+## The EAWS Matrix 2025, transcribed
+
+Source: `EAWS-MX25` (matrix image) and *EAWS matrix definitions* (updated May 2025, accepted by the EAWS General Assembly June 2025). Transcribed 2026-11-28 and checked cell by cell against the official image.
+
+Each cell is "level (bracketed alternative)". The colour of a cell is its main level; **uncoloured** cells (marked ⬜) are combinations forecasters rarely use or don't agree on. Levels: 1 Low, 2 Moderate, 3 Considerable, 4 High, 5 Very high.
+
+### Stability: very poor
+
+| Frequency | Size 1 | Size 2 | Size 3 | Size 4 | Size 5 |
+|---|---|---|---|---|---|
+| Many | 2 (3) | 3 (4) | 4 | 5 (4) | 5 |
+| Some | 2 | 3 | 3 (4) | 4 | 5 (4) |
+| A few | 1 (2) | 2 | 3 | 3 (4) | 4 ⬜ |
+| (Nearly) none | → use the **poor** panel | | | | |
+
+### Stability: poor
+
+| Frequency | Size 1 | Size 2 | Size 3 | Size 4 | Size 5 |
+|---|---|---|---|---|---|
+| Many | 2 | 3 | 4 (3) | 4 | 5 (4) ⬜ |
+| Some | 2 | 2 (3) | 3 | 4 (3) | 4 ⬜ |
+| A few | 1 | 2 | 2 (3) | 3 | 3 (4) ⬜ |
+| (Nearly) none | → use the **fair** panel | | | | |
+
+### Stability: fair
+
+| Frequency | Size 1 | Size 2 | Size 3 | Size 4 | Size 5 |
+|---|---|---|---|---|---|
+| Many | 1 (2) ⬜ | 2 ⬜ | 3 (2) ⬜ | 3 (4) ⬜ | 4 (3) ⬜ |
+| Some | 1 (2) | 2 | 2 (3) | 3 ⬜ | 3 (4) ⬜ |
+| A few | 1 | 1 (2) | 2 (1) | 2 (3) ⬜ | 3 ⬜ |
+| (Nearly) none | **level 1 (Low)** | | | | |
+
+### Stability: good
+
+Level 1 (Low), "regardless of the values of the other two factors".
+
+### Class definitions
+
+- **Snowpack stability** — "How easy is it to trigger an avalanche?", assessed locally (from a trigger point or a stability test up to a starting zone):
+
+  | Class | Meaning |
+  |---|---|
+  | very poor | natural release, or very easy to trigger |
+  | poor | easy to trigger (e.g. a single skier) |
+  | fair | difficult to trigger (e.g. explosives) |
+  | good | stable conditions |
+
+- **Frequency** — the share of points with a given stability class among all points in avalanche terrain, judged over a warning region at least as large as the reference unit:
+
+  | Class | Description | Evidence |
+  |---|---|---|
+  | many | abundant | evidence of instability is often easy to find |
+  | some | neither many nor a few; typically in terrain features with common characteristics (near ridgelines, in gullies) | evidence exists but is not always obvious |
+  | a few | limited in number, but still relevant | evidence is hard to find |
+  | (nearly) none | absent, or too rare to be relevant | — |
+
+  Indicative thresholds from research (definitions, Appendix B): share of very poor Rutschblock tests — none 0%, a few > 0 to < 4%, some 4–20%, many > 20% (Techel et al. 2020). Satellite mapping of three level-5 periods found 6–17% of the area active, which "may represent the frequency class many".
+
+- **Avalanche size** — "the largest size class that can occur if an avalanche is triggered or released" (see `EAWS-SZ`).
+
+### How to use it (definitions, pp. 8–9)
+
+1. Which avalanche problems are present? If none, the level is **1 (Low)**.
+2. For each problem: where (elevation, aspect) and when (time of day).
+3. The **lowest** stability class present is usually decisive. Start at very poor; if it is (nearly) absent, move to the next panel.
+4. Its frequency.
+5. The **largest** size to be reckoned with is usually decisive. If the factors differ a lot by aspect, elevation or time, repeat steps 3–5 to find the worst combination.
+6. Read the level from the matrix; repeat for each problem.
+7. Take the **highest** level across problems.
+
+Also from the definitions:
+- Sometimes both the lowest and the next-lowest stability class are considered, particularly when the next one is much more frequent. The result is one or occasionally two cells.
+- Stability and frequency are linked; size is assessed independently.
+- Exception: when two problems combine so that trigger locations become much more numerous, the level can be higher than either alone.
+- The main value of a cell is the most common forecaster answer and sets its colour; a bracketed value appears when the middle half of answers included a second level.
+
+### What this means for Rucksack
+
+- The rules engine stores this table as data and records which cell (and which bracket) produced each level.
+- A one-class change in a single input changes the level in about 21% of cases (`TECHEL-2026`), so every level Rucksack shows comes with its stability, frequency and size, and their reasons.
+- Rucksack infers stability without field tests. When the inferred class is uncertain between two classes, it reports both cells, as the definitions allow.
+- Uncoloured cells: if Rucksack lands on one, the briefing says that forecasters rarely use that combination.
 
 ---
 
@@ -279,8 +414,8 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 |---|---|---|---|
 | `TECHEL-2017` | Techel & Schweizer 2017, forecast verification, *Cold Regions Sci. Technol.* 144, 52–62 (🔒, author PDF on slf.ch) | 4 | Regional forecasts run higher than local estimates; affects test labels |
 | `TECHEL-2018` | Techel et al. 2018, spatial consistency and bias in avalanche forecasts, *NHESS* 18, 2697–2716 (🔓) | 4 | Issued level depends on region size and service; affects test labels |
-| `PEREZ-2022` | Pérez-Guillén et al. 2022, automated danger-level prediction, *NHESS* 22, 2031–2056 (🔓) | 4 | Closest benchmark (72–78% correct). ⚠ Confirm author list |
-| `REUTER-2022` | Reuter et al. 2022, avalanche problem types from snow-cover simulations, *Cold Regions Sci. Technol.* 194, 103462 | 3 | Rules that derive problem types from a simulated snowpack. ⚠ Open access not verified |
+| `PEREZ-2022` | Pérez-Guillén C., Techel F., Hendrick M., Volpi M., van Herwijnen A., Olevski T., Obozinski G., Pérez-Cruz F., Schweizer J. (2022), data-driven automated predictions of the avalanche danger level for dry-snow conditions in Switzerland, *NHESS* 22, 2031–2056, doi:10.5194/nhess-22-2031-2022 (🔓 CC BY 4.0) | 4 | Closest benchmark (72–78% correct) |
+| `REUTER-2022` | Reuter B., Viallon-Galinier L., Horton S., van Herwijnen A., Mayer S., Hagenmuller P., Morin S. (2022), characterizing snow instability with avalanche problem types derived from snow cover simulations, *Cold Regions Sci. Technol.* 194, 103462, doi:10.1016/j.coldregions.2021.103462 (🔓 CC BY-NC-ND, per OpenAlex) | 3 | Rules that derive problem types from a simulated snowpack |
 | `NSIDC` | National Snow and Ice Data Center, snow basics (https://nsidc.org/) | 2 | Introductory snow science; also distributes the NOAA IMS snow cover we use |
 
 ## Rejected
