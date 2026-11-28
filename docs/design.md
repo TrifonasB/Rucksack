@@ -1,0 +1,129 @@
+# Rucksack — design record
+
+Status: agreed design, 2026-11-28. Every decision below came out of a design interview; IDs (D-xx) are stable so later documents can refer to them.
+
+> **Rucksack is experimental and weather-model based. It is not an avalanche bulletin and has no field observations. You are responsible for your own decisions in the mountains.**
+
+## 1. Goal
+
+An objective-hazard screen for the major Greek mountain ranges in winter: it follows the season's weather and snow history for every range, so the user no longer has to check the weather by hand, and tells them when a visit is plainly a no-go before they even plan it.
+
+- **D-01 — Public reasoning, personal use for now.** The site and the reasoning are public; the audience is the author. It is meant to grow into a full app (Android app, contributed observations — see backlog).
+- **D-02 — Context.** Greece has no avalanche bulletin and no EAWS member service, and almost no high-altitude stations measure snow. The 25 Dec 2025 Vardousia avalanche (4 dead) is the reminder of the stakes.
+
+## 2. Outputs
+
+- **D-03 — Season overview.** A one-screen view of every range: per elevation band and per avalanche problem a status (no snow / green / amber / red) with a one-line reason. Refreshed on every model update.
+- **D-04 — Briefing on demand.** For one mountain: the season's snow history so far (snowfall events, wind during and after each, warm spells and melt-freeze, rain on snow, cold clear spells), the forecast, and the assessment.
+- **D-05 — Assessment format.** Weather facts **and** the EAWS avalanche problems (new snow, wind slab, persistent weak layer, wet snow, gliding snow) — likely or not, where (elevation and aspect) — with an estimated danger level 1–5 clearly marked as an estimate. Plus hazards other than avalanches: hard icy slopes, cornices, whiteout, wind chill, rain on snow.
+- **D-06 — Language.** English, Greek place names.
+- **D-07 — Delivery.** A public static website, readable on a phone. Android app later.
+- **D-08 — Disclaimer.** Every page carries the notice at the top of this document.
+
+## 3. Ranges and points
+
+- **D-09 — Ranges (14).**
+  - North: Olympus (Όλυμπος), Kaimaktsalan/Voras (Καϊμάκτσαλαν/Βόρας), Vermio (Βέρμιο), Falakro (Φαλακρό)
+  - Pindus: Smolikas (Σμόλικας), Tymfi (Τύμφη), Vasilitsa (Βασιλίτσα), Tzoumerka (Τζουμέρκα)
+  - Central: Vardousia (Βαρδούσια), Giona (Γκιώνα), Parnassos (Παρνασσός)
+  - Peloponnese and Crete: Chelmos (Χελμός), Taygetos (Ταΰγετος), Lefka Ori (Λευκά Όρη)
+- **D-10 — Elevation bands.** 2–3 per range (below treeline, treeline, alpine). Coordinates and elevations taken from a terrain model. Route-specific points can be added later.
+
+## 4. Data
+
+- **D-11 — Backbone: Open-Meteo.** The Historical Forecast API joins the first hours of every model run into a continuous record. It covers Greece, back to ~2021–22, with no real lag (verified on Olympus, 2026-11-28). The Forecast API gives the days ahead. Free for non-commercial use, CC BY 4.0, attribution required.
+- **D-12 — Models.** ICON-EU (~7 km), ECMWF IFS 9 km plus IFS 0.25° (the 9 km lacks freezing level and pressure-level wind on this endpoint), and GFS (~13 km). ARPEGE and UKMO only as extra precipitation and wind estimates. Show the middle value and the spread; model disagreement is itself an input.
+- **D-13 — Leaning cautious on smoothed ridges.** Temperature is adjusted to the band's elevation (the `elevation` parameter, 90 m terrain model); snowfall and wind are not. So:
+  - ridge wind is read from the pressure level nearest the band (≈700 hPa alpine, ≈850 hPa lower), not the 10 m wind;
+  - the wind-transport thresholds are set low;
+  - each briefing states that totals above treeline are probably understated.
+- **D-14 — No raw-weather archive.** What happened is kept permanently by the Historical Forecast API; what the forecast said 1–7 days earlier is kept by the Previous Runs API (from Jan 2024). We store only:
+  1. what Rucksack said each day, with the rules version (needed to audit a public reasoning model);
+  2. the resort reports;
+  3. a local cache of downloaded weather, for reproducible test runs.
+- **D-15 — Resort reports.** snowreport.gr (compiled daily from resort staff): snow depth by elevation, snow quality, last snowfall, lifts, base weather.
+  - Read 2–3 times a day, after the ~16:30 resort update.
+  - The job identifies itself clearly when it fetches.
+  - Credit "reference from snowreport.gr" (allowed by their copyright page; robots.txt allows a personal fetcher).
+  - The Parnassos ski centre page is the backup once it is updated for the season.
+  - Used as real observations and as a check against the models.
+- **D-16 — Other observations.**
+  - NOAA IMS daily snow cover: automatic, no account.
+  - Copernicus HR-S&I fractional snow cover and wet-snow layers: automatic, free account needed.
+  - NOA Chelmos 2,340 m station: only if its public page needs no login.
+  - Webcams: links only, until the owners agree.
+- **D-17 — Not used.** Windy (paid API, no ECMWF, no history, no scraping), OpenSnow (partner-only), alpineconditions.com (built on Open-Meteo anyway), aggregators (stale Greek data).
+
+## 5. Reasoning model (v1)
+
+- **D-18 — Rules in code, no AI interpretation.** Deterministic, inspectable rules compute the indicators and the assessment.
+- **D-19 — Rules written together and cited.** Process:
+  1. Build the bibliography together (core standards first: EAWS danger scale, matrix and problem definitions; the Conceptual Model of Avalanche Hazard, Statham et al. 2018; SLF publications; then one set of papers per mechanism).
+  2. One rule session per problem, in this order: new snow → wind slab → wet snow → persistent weak layer → gliding snow → hazards other than avalanches.
+  3. Each rule has an ID, the problem it feeds, inputs, thresholds, and a written reason with sources. You approve each one.
+- **D-20 — Thresholds in a settings file**, adjustable without code changes.
+- **D-21 — Every flag explains itself:** the rules that fired, the data that triggered them, and why. Example: *"WS-02 fired: 14 h of 700 hPa wind at 12–18 m/s from NW during 35 cm of new snow → loading SE–S at 2,000 m and up. Why: …"*
+- **D-22 — Wind loading from ridge-top wind.** For each hour: falling or recent loose snow, wind strong enough to move it, and its direction give the downwind (lee) slopes being loaded. The result is a loading compass per mountain and band. Post-storm wind that strips windward slopes and loads lee ones is tracked too. It flags direction and how strong the loading is, not slope-by-slope amounts.
+- **D-23 — Simple snow model.** A lightweight model (snowfall in; melt and settling from temperature) gives snow depth, density and days since the surface last changed. It is the system's memory of the snowpack until SNOWPACK arrives. Used by the rules, and later by ML.
+
+## 6. Testing
+
+- **D-24 — Bulletin comparison.** The identical pipeline runs on points in regions with expert bulletins: Apennines (IT-MeteoMont), Slovenia (ARSO), Romania (ANM), Pyrenees (ICGC, AEMET), Andorra, and Corsica if it is in the feed. Labels come from the EAWS CAAMLv6 archive at `static.avalanche.report/eaws_bulletins/` (daily, from 2021-01-25; parser pyAvaCore). Compare avalanche problems first, danger level second.
+- **D-25 — Success measure.** Not missing dangerous days: on days rated 3 or higher, did we show amber or red? Accept more false alarms to keep misses low. Overall agreement is reported too.
+- **D-26 — Threshold tuning.** The test data proposes threshold changes ("lowering X catches N more days for M extra false alarms"); the user approves each. No opaque model decides on its own.
+- **D-27 — Greek accidents are case studies, not statistics.**
+  - Vardousia 25 Dec 2025 (faceted layers between crusts; the user will obtain the EOOA technical report).
+  - Chelmos 5–6 Feb 2022 (mechanism unclear).
+  - Olympus 28 Jan 2021 and Vasilitsa Jan 2021 (at the edge of the archive).
+  - Extra details from the user as needed.
+- **D-28 — Realistic expectations, published.** Research models with dense stations and SNOWPACK match Swiss danger levels 70–78% of the time. A rules-only system on coarse grids should expect about 55–65%, and weakest on persistent weak layers. The site states this.
+
+## 7. Running and publishing
+
+- **D-29 — Scheduled job on GitHub Actions**, every 3 hours (model updates: ICON-EU every 3 h, ECMWF and GFS every 6 h). It reads resort reports, recomputes the assessment, logs it, and rebuilds the site.
+- **D-30 — Public repository and site.** Licences: CC BY 4.0 for the rules, the reasoning and the docs; MIT for the code. Attribution for Open-Meteo, snowreport.gr and every EAWS bulletin provider.
+- **D-31 — Tech stack.** Python for the science side. Everything else is decided once the whole project is in view.
+
+## 8. Roadmap
+
+- **v1:** data pipeline, simple snow model, rules (built from the bibliography), test harness, overview and briefings, static site.
+- **v2:** SNOWPACK physics on Open-Meteo data (needs a converter to SMET/MeteoIO). Also the way in to the open Swiss models (D-33).
+- **v3:** machine learning. See section 9.
+
+See [backlog.md](backlog.md) for everything parked.
+
+## 9. Machine learning (v3, to be explored)
+
+Starting proposals, to be settled in v3:
+
+- **D-32 — Option A: our own model**, following Eiselt & Graversen 2025 (northern Norway: gridded reanalysis plus a simple snow model, random forest, about 76% on level 1–2 vs 3+). Trained on the D-24 regions with Open-Meteo inputs from the same pipeline.
+- **D-33 — Option B: the Swiss models through SNOWPACK.**
+  - Pérez-Guillén et al. 2022/2025 danger-level random forest (live code at gitlabext.wsl.ch/perezg/deapsnow_live_v1).
+  - Mayer et al. 2022 instability model.
+  - RAvaFcast (Zenodo 10521973, CC BY).
+
+  All need SNOWPACK features, so they depend on v2.
+- **D-34 — Compare A and B** (and both together) on the same test harness.
+- Proposals carried from the interview:
+  - ML as a second opinion next to the rules, with disagreements highlighted; the rules stay authoritative.
+  - Explainable models only (tree-based, SHAP per prediction).
+  - Train on other regions' bulletins, use Greek accidents only for testing.
+  - The avalanche service as an input, a test that leaves one region out each time, whole-season splits, never random.
+  - Targets in order: danger 1–2 vs 3+, then one yes/no model per avalanche problem (Horton et al. 2020 style), exact level last.
+
+## 10. Key sources found during design
+
+- Open-Meteo: Historical Forecast API https://open-meteo.com/en/docs/historical-forecast-api · Previous Runs API https://open-meteo.com/en/docs/previous-runs-api · terms https://open-meteo.com/en/terms
+- snowreport.gr https://snowreport.gr/snowreporten.html · copyright https://snowreport.gr/copyright.htm
+- Copernicus snow https://land.copernicus.eu/api/en/products/snow/fractional-snow-cover · NOAA IMS https://usicecenter.gov/Products/ImsData
+- NOA Chelmos station https://www.iersd.noa.gr/WeatherOnLine/s_Helmos/meteo_tableEN.html
+- EAWS bulletin archive https://static.avalanche.report/eaws_bulletins/ · pyAvaCore https://gitlab.com/albina-euregio/pyAvaCore
+- Vardousia report coverage https://www.tovima.com/society/technical-report-sheds-light-on-deadly-avalanche-in-the-vardousia-mountains
+- Pérez-Guillén et al. 2022 https://nhess.copernicus.org/articles/22/2031/2022/ · 2025 https://nhess.copernicus.org/articles/25/1331/2025/
+- Mayer et al. 2022 https://tc.copernicus.org/articles/16/4593/2022/
+- Maissen et al. 2024 (RAvaFcast) https://gmd.copernicus.org/articles/17/7569/2024/
+- Horton, Towell & Haegeli 2020 https://nhess.copernicus.org/articles/20/3551/2020/
+- Herla et al. 2024 https://nhess.copernicus.org/articles/24/2727/2024/
+- Eiselt & Graversen 2025 https://tc.copernicus.org/articles/19/1849/2025/
+- Techel et al. 2018 (cross-border label agreement) https://nhess.copernicus.org/articles/18/2697/2018/
+- SNOWPACK https://snowpack.slf.ch/
