@@ -63,6 +63,7 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
   1. Build the bibliography together (core standards first: EAWS danger scale, matrix and problem definitions; the Conceptual Model of Avalanche Hazard, Statham et al. 2018; SLF publications; then one set of papers per mechanism).
   2. One rule session per problem, in this order: new snow → wind slab → wet snow → persistent weak layer → gliding snow → hazards other than avalanches.
   3. Each rule has an ID, the problem it feeds, inputs, thresholds, and a written reason with sources. You approve each one.
+  4. Following the EAWS workflow, the rules estimate snowpack stability, frequency and avalanche size for each problem, and the danger level is read from the EAWS Matrix (2025). See [bibliography.md](bibliography.md), tier 1.
 - **D-20 — Thresholds in a settings file**, adjustable without code changes.
 - **D-21 — Every flag explains itself:** the rules that fired, the data that triggered them, and why. Example: *"WS-02 fired: 14 h of 700 hPa wind at 12–18 m/s from NW during 35 cm of new snow → loading SE–S at 2,000 m and up. Why: …"*
 - **D-22 — Wind loading from ridge-top wind.** For each hour: falling or recent loose snow, wind strong enough to move it, and its direction give the downwind (lee) slopes being loaded. The result is a loading compass per mountain and band. Post-storm wind that strips windward slopes and loads lee ones is tracked too. It flags direction and how strong the loading is, not slope-by-slope amounts.
@@ -74,7 +75,7 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
 - **D-25 — Success measure.** Not missing dangerous days: on days rated 3 or higher, did we show amber or red? Accept more false alarms to keep misses low. Overall agreement is reported too.
 - **D-26 — Threshold tuning.** The test data proposes threshold changes ("lowering X catches N more days for M extra false alarms"); the user approves each. No opaque model decides on its own.
 - **D-27 — Greek accidents are case studies, not statistics.**
-  - Vardousia 25 Dec 2025 (faceted layers between crusts; the user will obtain the EOOA technical report).
+  - Vardousia 25 Dec 2025: the reference Greek test case. The volunteer team's technical report was obtained on 2026-11-28 (bibliography `VARDOUSIA-2025`). The detailed case study stays private (`private/case-studies/`, git-ignored) until the authors allow public citation (bibliography B7, [contacts.md](contacts.md)).
   - Chelmos 5–6 Feb 2022 (mechanism unclear).
   - Olympus 28 Jan 2021 and Vasilitsa Jan 2021 (at the edge of the archive).
   - Extra details from the user as needed.
@@ -120,6 +121,7 @@ Starting proposals, to be settled in v3:
 - Copernicus snow https://land.copernicus.eu/api/en/products/snow/fractional-snow-cover · NOAA IMS https://usicecenter.gov/Products/ImsData
 - NOA Chelmos station https://www.iersd.noa.gr/WeatherOnLine/s_Helmos/meteo_tableEN.html
 - EAWS bulletin archive https://static.avalanche.report/eaws_bulletins/ · pyAvaCore https://gitlab.com/albina-euregio/pyAvaCore
+- Bibliography of the rules: [bibliography.md](bibliography.md)
 - Vardousia report coverage https://www.tovima.com/society/technical-report-sheds-light-on-deadly-avalanche-in-the-vardousia-mountains
 - Pérez-Guillén et al. 2022 https://nhess.copernicus.org/articles/22/2031/2022/ · 2025 https://nhess.copernicus.org/articles/25/1331/2025/
 - Mayer et al. 2022 https://tc.copernicus.org/articles/16/4593/2022/
