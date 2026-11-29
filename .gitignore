@@ -1,3 +1,19 @@
 # Private material: not cleared for publication (accident case studies awaiting the authors' permission,
 # copies of paywalled papers in private/papers/)
 private/
+
+# Third-party source clones (AWSOME tools); installed into the virtual environment, not committed
+vendor/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Trial and run outputs (regenerated from code)
+runs/
+
+# Installers and downloads that land in the project folder
+*.exe
+*.zip
+*.pdf
