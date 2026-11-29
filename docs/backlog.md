@@ -7,7 +7,8 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
 1. **Bibliography, built together** (D-19) — [bibliography.md](bibliography.md).
    - Tier 1 (standards and frameworks): accepted 2026-11-28.
    - Tier-1 open items resolved 2026-11-28: matrix and size tables transcribed, EAWS-SCALE read, CAAML v6.0.0 confirmed, key numbers extracted. Still unverified: the rest of the TECHEL-2026 HTML; the sections to cite in STATHAM-2018 and MULLER-2025.
-   - Next: tier 2 (snowpack and weather basics).
+   - Tier 2 (snowpack and weather basics): accepted 2026-11-29. Pending: follow-up search for Greek theses and Mediterranean snowpack and avalanche-climate papers, and DOI checks for entries marked ⚠ (T2-3).
+   - Next: tier 3, starting with the new-snow mechanism.
 2. Rule sessions, one avalanche problem at a time (D-19). The rules estimate stability, frequency and size per problem, then apply the EAWS Matrix (bibliography, tier 1 key finding).
 3. Vardousia 2025 case study: private until the authors allow it (`private/case-studies/`, contacts.md).
 

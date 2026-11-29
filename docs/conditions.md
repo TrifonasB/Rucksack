@@ -39,6 +39,7 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
   - ridge wind is read from the pressure level nearest the band (≈700 hPa alpine, ≈850 hPa lower), not the 10 m wind;
   - the wind-transport thresholds are set low;
   - each briefing states that totals above treeline are probably understated.
+  - **Unvalidated assumption (bibliography T2-2):** no peer-reviewed study was found supporting upper-air wind as a stand-in for ridge-top wind. Briefings say "ridge wind estimated from the 700 hPa level (unvalidated)" until it is tested against the NOA Chelmos station (2,340 m), if access is granted, and against wind-slab days in the analogue regions (tier 4).
 - **D-14 — No raw-weather archive.** What happened is kept permanently by the Historical Forecast API; what the forecast said 1–7 days earlier is kept by the Previous Runs API (from Jan 2024). We store only:
   1. what Rucksack said each day, with the rules version (needed to audit a public reasoning model);
   2. the resort reports;
@@ -67,7 +68,11 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
 - **D-20 — Thresholds in a settings file**, adjustable without code changes.
 - **D-21 — Every flag explains itself:** the rules that fired, the data that triggered them, and why. Example: *"WS-02 fired: 14 h of 700 hPa wind at 12–18 m/s from NW during 35 cm of new snow → loading SE–S at 2,000 m and up. Why: …"*
 - **D-22 — Wind loading from ridge-top wind.** For each hour: falling or recent loose snow, wind strong enough to move it, and its direction give the downwind (lee) slopes being loaded. The result is a loading compass per mountain and band. Post-storm wind that strips windward slopes and loads lee ones is tracked too. It flags direction and how strong the loading is, not slope-by-slope amounts.
-- **D-23 — Simple snow model.** A lightweight model (snowfall in; melt and settling from temperature) gives snow depth, density and days since the surface last changed. It is the system's memory of the snowpack until SNOWPACK arrives. Used by the rules, and later by ML.
+- **D-23 — Simple snow model, with layers and crusts.** A lightweight model gives snow depth, density and days since the surface last changed. It is the system's memory of the snowpack until SNOWPACK arrives. Used by the rules, and later by ML.
+  - It must track **layers**, because the Greek weak layers form around crusts (Vardousia), which a depth-only model can't see (bibliography T2-1).
+  - Built from published pieces: rain/snow/sleet split (`JENNINGS-2018`, `DING-2014`), new-snow density (`HEDSTROM-1998`, `LEHNING-2002`), settling (`ASCHAUER-2023` SWE2HS or `ANDERSON-1976`), melt from temperature and radiation (`HOCK-2003`), liquid water and refreezing (`SALORANTA-2012`).
+  - It records **crust events** (melt–freeze, rain on snow, freezing rain) and **faceting windows** (cold, clear spells after a crust; strong gradients in thin snow), which feed the persistent-weak-layer rules.
+  - Checked against Greek snow-cover data (`ALEXOPOULOS-2026`), the FSM benchmark (`ESSERY-2015`) and the Vardousia sequence.
 
 ## 6. Testing
 

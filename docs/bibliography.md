@@ -375,6 +375,89 @@ Also from the definitions:
 
 ---
 
+## Tier 2 — snowpack and weather basics
+
+Status of this tier: accepted 2026-11-29; a follow-up search (T2-3) is pending, and entries marked ⚠ have citations still to verify.
+
+Decisions taken with this tier:
+- **T2-1 — A small layered snow model with crusts** (see [conditions.md](conditions.md), D-23).
+- **T2-2 — Ridge wind from 700 hPa stays a marked, unvalidated assumption** until tested (D-13).
+- **T2-3 — Follow-up search** for Greek theses, Mediterranean snowpack structure and avalanche climate, and DOI checks.
+
+### A. Snow metamorphism and weak layers
+
+| ID | Citation | Access | What Rucksack uses | Status |
+|---|---|---|---|---|
+| `JAMIESON-2006` | Jamieson B. (2006). Formation of refrozen snowpack layers and their role in slab avalanche release. *Reviews of Geophysics* 44, RG2001. doi:10.1029/2005RG000176 | 🔒 | Review of melt-freeze and rain crusts and the facets that form above and below them. The core source for crust-heavy Greek snowpacks: a wet layer followed by cold new snow means facets may form near the crust. | accepted |
+| `COLBECK-2001` | Colbeck S.C., Jamieson J.B. (2001). The formation of faceted layers above crusts. *Cold Regions Science and Technology* 33(2–3), 247–252. ⚠ DOI | 🔒 | Heat released as a wet layer freezes drives a strong local gradient that grows facets in the dry snow above. Basis of a faceting window of about 1–3 days after rain on snow or melt followed by cold snowfall. | accepted |
+| `FUKUZAWA-1993` | Fukuzawa T., Akitaya E. (1993). Depth-hoar crystal growth in the surface layer under high temperature gradient. *Annals of Glaciology* 18, 39–45. ⚠ | 🔓 | Near-surface faceting under very strong gradients (> 100 °C/m) in thin layers: a near-surface facet rule for shallow early-season snow on clear nights. | accepted |
+| `HACHIKUBO-1997` | Hachikubo A., Akitaya E. (1997). Effect of wind on surface hoar growth on snow. *Journal of Geophysical Research* 102(D4), 4367–4373. ⚠ | 🔒 | Surface hoar grows best in light wind (about 1–2 m/s at 1 m); calm or strong wind suppresses it. The wind window of the surface-hoar rule. | accepted |
+| `HORTON-2015` | Horton S., Schirmer M., Jamieson B. (2015). Meteorological, elevation, and slope effects on surface hoar formation. *The Cryosphere* 9, 1523–1533. doi:10.5194/tc-9-1523-2015 | 🔓 CC BY | A snowpack model driven by a 2.5 km weather forecast captured **where** surface hoar forms (warm humid air, light wind, cold surface under clear sky) but not crystal size on south-facing slopes. Precedent for a forecast-driven surface-hoar flag. | accepted |
+| `JAMIESON-2002` | Jamieson B., van Herwijnen A. (2002). Preliminary results from controlled experiments on the growth of faceted crystals above a wet snow layer. *Proc. ISSW 2002*, 337–342. https://arc.lib.montana.edu/snow-science/objects/issw-2002-337-342.pdf | 🔓 | Cold-lab check: facets grew above a wet layer in 7 of 7 experiments. Supporting evidence for `COLBECK-2001`. | maybe |
+| `COLBECK-1983` | Colbeck S.C. (1983). Theory of metamorphism of dry snow. *Journal of Geophysical Research*. ⚠ citation | ? | Theory behind the bulk faceting threshold of about 10 °C/m (also in `McCLUNG-2022`). Local gradients around ice crusts can be far higher than the bulk gradient, so faceting near crusts happens below it, which justifies a separate crust rule. | maybe (for the threshold) |
+
+### B. New-snow density, settling, rain or snow
+
+| ID | Citation | Access | What Rucksack uses | Status |
+|---|---|---|---|---|
+| `HEDSTROM-1998` | Hedstrom N.R., Pomeroy J.W. (1998). Measurements and modelling of snow interception in the boreal forest. *Hydrological Processes* 12, 1611–1625. ⚠ DOI | 🔒 | Baseline new-snow density: ρ = 67.92 + 51.25·exp(T/2.59) kg/m³, T = air temperature in °C. ⚠ Check the formula against the paper. | accepted |
+| `LEHNING-2002` | Lehning M. et al. (2002). A physical SNOWPACK model for the Swiss avalanche warning, Part III. *Cold Regions Science and Technology* 35, 169–184. ⚠ Part and DOI | 🔒 | New-snow density from temperature, humidity and wind, including wind packing on ridges. | accepted |
+| `SCHMUCKI-2014` | Schmucki E., Marty C., Fierz C., Lehning M. (2014). Evaluation of modelled snow depth and snow water equivalent at three contrasting sites in Switzerland using SNOWPACK simulations driven by different meteorological data input. *Cold Regions Science and Technology* 99, 27–37. doi:10.1016/j.coldregions.2013.12.004 | 🔓 (EPFL repository) | Revised new-snow density. A precipitation correction cut snow-depth error by 14%; the low site was very sensitive to the rain/snow threshold. | accepted |
+| `HELFRICHT-2018` | Helfricht K. et al. (2018). Obtaining sub-daily new snow density from automated measurements in high mountain regions. *Hydrology and Earth System Sciences* 22, 2655–2668. doi:10.5194/hess-22-2655-2018 | 🔓 CC BY | Hourly new-snow density averaged 68 ± 9 kg/m³; none of 7 published formulas fitted well; higher density at the wind-exposed site. Our error bars on density. | accepted |
+| `ANDERSON-1976` | Anderson E.A. (1976). *A point energy and mass balance model of a snow cover.* NOAA Technical Report NWS 19. ⚠ | 🔓 | Standard compaction equations (overburden and metamorphism), used by many simple models. | accepted |
+| `VIONNET-2012` | Vionnet V. et al. (2012). The detailed snowpack scheme Crocus and its implementation in SURFEX v7.2. *Geoscientific Model Development* 5, 773–791. ⚠ doi:10.5194/gmd-5-773-2012 | 🔓 CC BY | Reference equations from the French snowpack model: new-snow density with a wind term, compaction, wind densification. | accepted |
+| `JENNINGS-2018` | Jennings K.S., Winchell T.S., Livneh B., Molotch N.P. (2018). Spatial variation of the rain–snow temperature threshold across the Northern Hemisphere. *Nature Communications* 9, 1148. doi:10.1038/s41467-018-03629-7 | 🔓 CC BY | The 50% rain–snow threshold averages **1.0 °C** (95% of stations between −0.4 and 2.4 °C). Methods using humidity do better between 0.6 and 3.4 °C. Logistic model on humidity and pressure; code on Dryad. **Our main rain/snow method.** | accepted |
+| `DING-2014` | Ding B. et al. (2014). The dependence of precipitation types on surface elevation and meteorological conditions and its parameterization. *Journal of Hydrology* 513, 154–163. ⚠ DOI | 🔒 | Rain, sleet or snow from wet-bulb temperature with an elevation term. The mixed phase matters for crust formation. | accepted |
+| `JUDSON-2000` | Judson A., Doesken N. (2000). Density of freshly fallen snow in the central Rocky Mountains. *Bulletin of the American Meteorological Society* 81, 1577–1587. ⚠ | 🔓 | Observed new-snow densities of 10–350 kg/m³ by temperature and wind. | maybe |
+| `HARDER-2013` | Harder P., Pomeroy J. (2013). Estimating precipitation phase using a psychrometric energy balance method. *Hydrological Processes* 27, 1901–1914. ⚠ | 🔒 | An alternative rain/snow method. | maybe |
+
+### C. Simple snow models
+
+| ID | Citation | Access | What Rucksack uses | Status |
+|---|---|---|---|---|
+| `HOCK-2003` | Hock R. (2003). Temperature index melt modelling in mountain areas. *Journal of Hydrology* 282, 104–115. ⚠ DOI | 🔒 | Degree-day factors for snow of about 2.5–6 mm water per °C per day, and the variant with solar radiation (melt = (f + a·I)·T), which suits sunny Greek slopes and uses our radiation input. | accepted |
+| `SALORANTA-2012` | Saloranta T.M. (2012). Simulating snow maps for Norway: description and statistical evaluation of the seNorge snow model. *The Cryosphere* 6, 1323–1337. doi:10.5194/tc-6-1323-2012 | 🔓 CC BY | Degree-day model with liquid water, refreezing and compaction, driven by daily temperature and precipitation. Overestimates snow water and density at high elevation. Closest template for our model. (Version 2: Saloranta 2016, *J. Hydrol.*, doi:10.1016/j.jhydrol.2016.03.061.) | accepted |
+| `ESSERY-2015` | Essery R. (2015). A factorial snowpack model (FSM 1.0). *Geoscientific Model Development* 8, 3867–3876. doi:10.5194/gmd-8-3867-2015. FSM2: https://github.com/RichardEssery/FSM2 | 🔓 CC BY, open code (Fortran) | 32 configurations of five processes; shows which complexity matters. Our benchmark. | accepted |
+| `ASCHAUER-2023` | Aschauer J., Michel A., Jonas T. et al. (2023). An empirical model to calculate snow depth from daily snow water equivalent: SWE2HS 1.0. *Geoscientific Model Development* 16, 4063–4081. doi:10.5194/gmd-16-4063-2023 | 🔓 CC BY, **Python (`pip install swe2hs`)** | Layered settling with exponential densification. No crusts, refreezing or rain on snow, which we add ourselves. Candidate for our settling step. | accepted |
+| `SNOW17` | Anderson E.A. (2006). *Snow Accumulation and Ablation Model – SNOW-17.* US National Weather Service documentation. ⚠ | 🔓 | Operational temperature-based model with heat deficit, liquid water and rain-on-snow melt. | maybe |
+| `LUTE-2022` | Lute A.C., Abatzoglou J.T., Link T.E. (2022). SnowClim v1.0: high-resolution snow model and data for the western United States. *Geoscientific Model Development* 15, 5045–5071. doi:10.5194/gmd-15-5045-2022 | 🔓 CC BY (MATLAB code) | Simplified energy balance validated in Mediterranean-type climates. | maybe |
+
+### D. What weather models get wrong in mountains
+
+| ID | Citation | Access | What Rucksack uses | Status |
+|---|---|---|---|---|
+| `OPENMETEO-DOCS` | Open-Meteo API documentation (https://open-meteo.com/en/docs) and blog post "Improving weather forecasts with elevation models" | 🔓 | The elevation correction uses a 90 m terrain model; `elevation` overrides it and `elevation=nan` turns it off. The blog quotes about 0.7 °C per 100 m. ⚠ Confirm the constant in the source code. We always pass each band's elevation. | accepted |
+| `HNMS-ECMWF` | Hellenic National Meteorological Service, *Application and verification of ECMWF products – Greece* (yearly, e.g. 2024), ecmwf.int; and COSMO verification over the Greek domain, 2023–24 | 🔓 | The only Greek model verification found. ICON is slightly better than ECMWF on 2 m temperature; ECMWF runs cold at midday, ICON warm at night. **No mountain-specific scores.** | accepted |
+| `BELLAIRE` | Bellaire S., Jamieson B. et al., Canadian GEM15 forecast model driving SNOWPACK. ⚠ citation | ? | Snowpack modelled from forecast data showed a winter cold bias and a precipitation bias that changes by month. | maybe |
+| `ROE-2005` | Roe G.H. (2005). Orographic precipitation. *Annual Review of Earth and Planetary Sciences* 33, 645–671. ⚠ | 🔒 | Background for why models underestimate precipitation on windward summits. | maybe |
+
+**Gap:** no peer-reviewed support was found for 700 hPa wind as a stand-in for ridge-top wind (T2-2). Studies with the French AROME model report that forecast models underestimate wind on exposed ridges.
+
+### E. Greek and Mediterranean snow climate
+
+| ID | Citation | Access | What Rucksack uses | Status |
+|---|---|---|---|---|
+| `ALEXOPOULOS-2026` | Alexopoulos M.J., Willis I.C., Pritchard H.D., Kyros G., Kotroni V., Lagouvardos K. (2026). Greek mountain snow cover halved in past four decades due to regional warming. *The Cryosphere* 20, 2209–. doi:10.5194/tc-20-2209-2026. ⚠ Pages and first author's initials | 🔓 CC BY | Daily snow cover at 100 m for 10 Greek massifs, 1984–2025: snow-cover area **down about 58%**, seasons starting later and ending sooner, driven by temperature rather than precipitation. Season-length checks for our snow model. **Key Greek source.** | accepted |
+| `MASLOUMIDIS-2025` | Masloumidis I. et al. (2025). Snow cover and depth climatology and trends in Greece. *Climate* 13(2), 34. ⚠ DOI and authors | 🔓 CC BY | Greek snow depth and duration, 1991–2020, from the CERRA-Land reanalysis (5.5 km); snow-cover days falling up to 1.5 days per year in the northern and central mountains. Sanity bounds. | accepted |
+| `FAYAD-2017` | Fayad A., Gascoin S., Faour G., López-Moreno J.I., Drapeau L., Le Page M., Escadafal R. (2017). Snow hydrology in Mediterranean mountain regions: a review. *Journal of Hydrology* 551, 374–396. ⚠ doi:10.1016/j.jhydrol.2017.05.063 | 🔓 (HAL repository) | Review of 620 papers (Lebanon, Spain, Morocco): sublimation matters at high elevation; ground observations are scarce. | accepted |
+| `NOTARNICOLA-2024` | Notarnicola C. (2024), MODIS 500 m snow phenology 2000–2023. ⚠ citation | 🔓 | Satellite snow-duration trends by massif (up to −4.1 days per year in Greece, as cited by Alexopoulos). | maybe |
+
+### F. Wind transport basics
+
+| ID | Citation | Access | What Rucksack uses | Status |
+|---|---|---|---|---|
+| `LI-1997` | Li L., Pomeroy J.W. (1997). Estimates of threshold wind speeds for snow transport using meteorological data. *Journal of Applied Meteorology* 36, 205–213. ⚠ DOI | 🔓 | Threshold wind at 10 m for moving snow: about **7.7 m/s for dry snow** and **9.9 m/s for wet snow** (range 4–11). Dry-snow threshold U = 9.43 + 0.18·T + 0.0033·T² m/s. ⚠ Check formula and means against the paper. | accepted |
+| `MOTT-2018` | Mott R., Vionnet V., Grünewald T. (2018). The seasonal snow cover dynamics: review on wind-driven coupling processes. *Frontiers in Earth Science* 6, 197. doi:10.3389/feart.2018.00197 | 🔓 CC BY | Review of drift, preferential deposition and models of different complexity. Foundation for the wind-slab session. | accepted |
+| `WINSTRAL-2002` | Winstral A., Elder K., Davis R.E. (2002). Spatial snow modeling of wind-redistributed snow using terrain-based parameters. *Journal of Hydrometeorology* 3, 524–538. ⚠ | 🔓 | A shelter/exposure index computed from terrain and wind direction. | queued for tier 3 |
+
+### Rejected in tier 2
+
+| Source | Reason |
+|---|---|
+| Xigaki, EGU 2011 (MODIS snow cover, Lefka Ori) | Conference talk only |
+
+---
+
 ## Greek sources
 
 ### VARDOUSIA-2025 — Vardousia avalanche accident report
@@ -416,7 +499,7 @@ Also from the definitions:
 | `TECHEL-2018` | Techel et al. 2018, spatial consistency and bias in avalanche forecasts, *NHESS* 18, 2697–2716 (🔓) | 4 | Issued level depends on region size and service; affects test labels |
 | `PEREZ-2022` | Pérez-Guillén C., Techel F., Hendrick M., Volpi M., van Herwijnen A., Olevski T., Obozinski G., Pérez-Cruz F., Schweizer J. (2022), data-driven automated predictions of the avalanche danger level for dry-snow conditions in Switzerland, *NHESS* 22, 2031–2056, doi:10.5194/nhess-22-2031-2022 (🔓 CC BY 4.0) | 4 | Closest benchmark (72–78% correct) |
 | `REUTER-2022` | Reuter B., Viallon-Galinier L., Horton S., van Herwijnen A., Mayer S., Hagenmuller P., Morin S. (2022), characterizing snow instability with avalanche problem types derived from snow cover simulations, *Cold Regions Sci. Technol.* 194, 103462, doi:10.1016/j.coldregions.2021.103462 (🔓 CC BY-NC-ND, per OpenAlex) | 3 | Rules that derive problem types from a simulated snowpack |
-| `NSIDC` | National Snow and Ice Data Center, snow basics (https://nsidc.org/) | 2 | Introductory snow science; also distributes the NOAA IMS snow cover we use |
+| `NSIDC` | National Snow and Ice Data Center, snow basics (https://nsidc.org/) | 2 → teaching pages | Introductory snow science; also distributes the NOAA IMS snow cover we use. Tier 2 found research sources for every topic it covers, so it moves to the version-2 teaching pages. |
 
 ## Rejected
 
@@ -427,6 +510,19 @@ Also from the definitions:
 | Bavarian matrix | Superseded by the EAWS Matrix; history only |
 | ICAR rescue recommendations | Nothing on danger rating |
 | Armstrong & Williams, *The Avalanche Book* (Fulcrum, 1986; rev. 1992) | Predates the problem framework and the EAWS matrix; covered by McCLUNG-2022 |
-| avalanche.org (US National Avalanche Center) | North American standards; maybe later as a model for teaching pages |
+| avalanche.org, including its Avalanche Encyclopedia (https://avalanche.org/avalanche-encyclopedia/) | Not a rule source: about 255 short entries with no authors, dates or cited sources, and no reuse licence ("All content © 2017–2026 Avalanche.org"). Uses the North American problem set (see the mapping below). Kept as a model for the app's plain-language teaching pages in version 2, written in our own words. |
 | REI (retailer advice) | Not a science source; maybe later for gear checklists |
 | Outside Online (magazine) | Journalism; only a lead to real sources |
+
+## North American ↔ European avalanche problems
+
+Many Greek mountaineers learn from North American books and courses, so Rucksack's teaching pages map the two sets. Rucksack itself uses the EAWS problems (`EAWS-AP`, `CAAML-6`).
+
+| North American | European (EAWS) |
+|---|---|
+| Storm slab, dry loose | New snow |
+| Wind slab | Wind slab |
+| Persistent slab, deep persistent slab | Persistent weak layers |
+| Wet loose, wet slab | Wet snow |
+| Glide avalanche | Gliding snow |
+| Cornice fall | Cornices |
