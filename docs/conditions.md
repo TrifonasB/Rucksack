@@ -68,11 +68,23 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
 - **D-20 — Thresholds in a settings file**, adjustable without code changes.
 - **D-21 — Every flag explains itself:** the rules that fired, the data that triggered them, and why. Example: *"WS-02 fired: 14 h of 700 hPa wind at 12–18 m/s from NW during 35 cm of new snow → loading SE–S at 2,000 m and up. Why: …"*
 - **D-22 — Wind loading from ridge-top wind.** For each hour: falling or recent loose snow, wind strong enough to move it, and its direction give the downwind (lee) slopes being loaded. The result is a loading compass per mountain and band. Post-storm wind that strips windward slopes and loads lee ones is tracked too. It flags direction and how strong the loading is, not slope-by-slope amounts.
-- **D-23 — Simple snow model, with layers and crusts.** A lightweight model gives snow depth, density and days since the surface last changed. It is the system's memory of the snowpack until SNOWPACK arrives. Used by the rules, and later by ML.
+- **D-23 — Simple snow model, with layers and crusts.** A lightweight model gives snow depth, density and days since the surface last changed. It is the system's memory of the snowpack until SNOWPACK arrives. Used by the rules, and later by ML. **Superseded if the D-35 trial passes:** SNOWPACK then becomes the version-1 snow model and this one a quick backup and cross-check.
   - It must track **layers**, because the Greek weak layers form around crusts (Vardousia), which a depth-only model can't see (bibliography T2-1).
   - Built from published pieces: rain/snow/sleet split (`JENNINGS-2018`, `DING-2014`), new-snow density (`HEDSTROM-1998`, `LEHNING-2002`), settling (`ASCHAUER-2023` SWE2HS or `ANDERSON-1976`), melt from temperature and radiation (`HOCK-2003`), liquid water and refreezing (`SALORANTA-2012`).
   - It records **crust events** (melt–freeze, rain on snow, freezing rain) and **faceting windows** (cold, clear spells after a crust; strong gradients in thin snow), which feed the persistent-weak-layer rules.
   - Checked against Greek snow-cover data (`ALEXOPOULOS-2026`), the FSM benchmark (`ESSERY-2015`) and the Vardousia sequence.
+- **D-35 — Reuse before rebuild: SNOWPACK through the AWSOME chain (T2-5, agreed 2026-11-30).** No product forecasts avalanches for Greece, but the building blocks are open:
+  - **SLF SNOWPACK 3.7.0 + MeteoIO** (LGPL-3.0; ready-built Windows installer and Linux `.deb`; about 10 s per point-season).
+  - **AWSOME** (Tyrol avalanche warning service, also NVE Norway; https://gitlab.com/avalanche-warning; AGPL-3.0): `opensmeteo` (Open-Meteo → SNOWPACK input), `openavy` (runs with a flat site plus N/E/S/W virtual slopes and wind drift), `snowpacktools` (AVAPRO avalanche problems after Reuter et al. 2022; instability indices).
+  - **Swiss instability model** (Mayer et al. 2022, MIT).
+
+  Chain: Open-Meteo → MeteoIO → SNOWPACK → avalanche problems and instability → **EAWS matrix and explanations (ours: nobody has published this step)**.
+  - **Trial first, on Vardousia:** 38.684 N 22.145 E at 2,000 and 2,300 m, flat plus N/E/S/W, 1 Oct–31 Dec 2025, Open-Meteo archive (ICON-EU, ECMWF). Variants: longwave estimated by MeteoIO from shortwave clearness vs from cloud cover, temperature and humidity; rain/snow line +1.2 °C (SNOWPACK default) vs −0.5 °C (`BELLAIRE-2013`). **Pass:** crusts on an icy base with facets around them under 20–30 cm of new snow on 24 Dec, and a persistent problem flagged on N–E slopes.
+  - If it passes, SNOWPACK becomes the version-1 snow model (D-23 becomes the backup). If not, D-23 stands.
+  - **Known gaps:** Open-Meteo has no downward longwave radiation; model precipitation bias is the largest error source in every NWP-driven study, and Canada rescales precipitation with observed snow depth (Horton & Haegeli 2022), which gives the snowreport.gr resort depths a second use (D-15).
+  - **Explanations stay ours (D-21):** each flag cites the simulated layer, its properties and the rule applied to it.
+  - **Licence consequence:** Rucksack's code becomes AGPL-3.0 (T2-6, P-11).
+  - **Contact:** the AWSOME team, before building on their work (T2-7, [contacts.md](contacts.md)).
 
 ## 6. Testing
 
@@ -89,7 +101,7 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
 ## 7. Running and publishing
 
 - **D-29 — Scheduled job on GitHub Actions**, every 3 hours (model updates: ICON-EU every 3 h, ECMWF and GFS every 6 h). It reads resort reports, recomputes the assessment, logs it, and rebuilds the site.
-- **D-30 — Public repository and site.** Licences: CC BY 4.0 for the rules, the reasoning and the docs; MIT for the code. Attribution for Open-Meteo, snowreport.gr and every EAWS bulletin provider.
+- **D-30 — Public repository and site.** Licences: CC BY 4.0 for the rules, the reasoning and the docs; AGPL-3.0 for the code (changed from MIT, see D-35 and P-11). Attribution for Open-Meteo, snowreport.gr and every EAWS bulletin provider.
 - **D-31 — Tech stack.** Python for the science side. Everything else is decided once the whole project is in view.
 
 ## 8. Roadmap

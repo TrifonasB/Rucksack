@@ -11,8 +11,9 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
    - Papers that couldn't be read online are listed in [papers-to-obtain.md](papers-to-obtain.md); the author gets copies.
    - Tier 4 adds T2-4: classify the Greek snow climate from Rucksack's own output.
    - Next: tier 3, starting with the new-snow mechanism.
-2. Rule sessions, one avalanche problem at a time (D-19). The rules estimate stability, frequency and size per problem, then apply the EAWS Matrix (bibliography, tier 1 key finding).
-3. Vardousia 2025 case study: private until the authors allow it (`private/case-studies/`, contacts.md).
+2. **SNOWPACK trial on Vardousia** (D-35). **User:** install SNOWPACK 3.7.0 (Windows installer). Then: fetch Open-Meteo archive for the trial points with `opensmeteo`, run with `openavy`, read with `snowpacktools`; compare the four variants with the case study.
+3. Rule sessions, one avalanche problem at a time (D-19). The rules estimate stability, frequency and size per problem, then apply the EAWS Matrix (bibliography, tier 1 key finding).
+4. Vardousia 2025 case study: private until the authors allow it (`private/case-studies/`, contacts.md).
 
 ## Release 1
 
@@ -61,7 +62,7 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
 
 - Sign-in with Google, Apple, passkeys; optional profile fields with purposes (P-07).
 - Caps on AI use (P-04).
-- Add LICENSE files: MIT for code, CC BY 4.0 for docs and rules, ODbL for the catalog (P-11, G-07).
+- Add LICENSE files: AGPL-3.0 for code, CC BY 4.0 for docs and rules, ODbL for the catalog (P-11, G-07). Needed before any AWSOME code is copied in.
 - Greek and English UI (P-03).
 
 ## Version 2 — community
@@ -72,9 +73,7 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
 
 ### SNOWPACK (keep track of this one)
 
-- Run SLF SNOWPACK on Open-Meteo data. Needs a converter to SMET / MeteoIO; no existing Open-Meteo adapter was found. Watch radiation inputs and the rain/snow split.
-- Layer-by-layer snowpack: buried weak layers (the Vardousia type), wet snow, drift.
-- AWSOME (an open operational wrapper around SNOWPACK) as a reference.
+- **Moved forward to release 1 if the trial passes (D-35).** The AWSOME tools already provide the Open-Meteo adapter (`opensmeteo`), the run setup (`openavy`) and avalanche problems from the output (`snowpacktools`).
 - Opens the way to the Swiss ML models (D-33).
 
 ## Version 3

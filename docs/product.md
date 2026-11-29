@@ -33,7 +33,7 @@ The idea started from gear reviews: marketing never tells you whether gear works
   - Back end: Python (FastAPI), the same language as the snow-science side.
   - Database: PostgreSQL + PostGIS.
   - Maps: MapLibre, OpenStreetMap data, Copernicus elevation model.
-- **P-11 — Licences.** Code MIT; rules, reasoning and docs CC BY 4.0; the user-built gear catalog ODbL (G-07). Attribution for Open-Meteo, OpenStreetMap, Copernicus, snowreport.gr and EAWS bulletin providers.
+- **P-11 — Licences.** Code **AGPL-3.0** (changed from MIT on 2026-11-30, so Rucksack can build on the AGPL-3.0 AWSOME tools: see [conditions.md](conditions.md), D-35; anyone who runs a modified version, including as a website or app, must publish its source); rules, reasoning and docs CC BY 4.0; the user-built gear catalog ODbL (G-07). Attribution for Open-Meteo, OpenStreetMap, Copernicus, snowreport.gr and EAWS bulletin providers.
 - **P-12 — Later features get their own design session** when we reach them; this document only places them on the roadmap.
 - **P-13 — Permissions and requests.** Anything needing someone's permission goes on [contacts.md](contacts.md); the author makes the contact.
 
