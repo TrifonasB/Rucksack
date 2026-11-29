@@ -514,9 +514,16 @@ Decisions taken with this tier:
 
 ### STYLLAS-2018 — Winter orographic precipitation on Olympus
 
-- **Citation:** Styllas M., Kaskaoutis D. (2018). Winter orographic precipitation on Olympus. *Bulletin of the Geological Society of Greece* 52, 45–70. ⚠ Title and details.
-- **Claims:** Snow supply on Olympus; context for model precipitation bias on Greek summits.
-- **Status:** maybe.
+- **Citation:** Styllas M.N., Kaskaoutis D.G. (2018). Relationship between winter orographic precipitation with synoptic and large-scale atmospheric circulation: the case of Mount Olympus, Greece. *Bulletin of the Geological Society of Greece* 52(1), 45–70. doi:10.12681/bgsg.14363
+- **Access:** 🔓 (read 2026-11-29).
+- **Claims:** Winter (Dec–Mar) rainfall at 8 low and mid-elevation gauges around Olympus (30–1,150 m), 1981–2000, against weather patterns. **No summit stations, no snow measurements, no freezing levels, no model comparison.**
+- **Numbers we'd use:**
+  - Mean winter rainfall (Table 2, p. 56): marine (east) side Katerini 220 mm (30 m), Lofos 353 mm (250 m), Vrontou 368 mm (182 m); continental (west) side Elassona 136 mm (270 m), Pythio 233 mm (709 m), Livadi 354 mm (1,150 m). The marine side is wetter and more variable (p. 56). On the continental side that's roughly 2.6× more between 270 and 1,150 m (our calculation, not the paper's).
+  - **Heavy-precipitation patterns:** on the marine side, **SE flow** with lows over southern Italy and the Ionian (wettest winter 1996; pp. 45, 60–61, 67); on the continental side, **S–SW flow** with Genoa lows (1987; p. 59). Driest winter: a blocking high over the central Mediterranean (1990).
+  - Stations above 700 m barely correlate with the large-scale pressure fields: **at height, local orographic processes dominate** (pp. 63, 66), which coarse model grids don't resolve.
+  - Snow season on Olympus: from late October / early November to July (direct observations 2003–2017, p. 51). Tree line 2,400 m on the marine side, below 1,800 m on the continental side (p. 49).
+- **Applies to Greece:** It is Greek. It can't calibrate summit precipitation, but it tells the rules which synoptic patterns load which side of Olympus, and supports D-13's caution that model precipitation at height is unreliable.
+- **Status:** accepted.
 
 ### EOA-1980 — «Ένας κίνδυνος που υποτιμάται»
 
