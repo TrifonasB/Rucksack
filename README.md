@@ -14,7 +14,7 @@ An app for mountaineers, Greece first, built on three pillars on one map:
 - [Conditions pillar](docs/conditions.md)
 - [Gear pillar](docs/gear.md)
 - [Planning and trips pillar](docs/trips.md)
-- [Bibliography](docs/bibliography.md)
+- [Bibliography](docs/bibliography.md) · [papers to obtain](docs/papers-to-obtain.md)
 - [Backlog](docs/backlog.md)
 - [Contacts and requests](docs/contacts.md)
 

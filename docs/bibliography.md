@@ -450,11 +450,29 @@ Decisions taken with this tier:
 | `MOTT-2018` | Mott R., Vionnet V., Grünewald T. (2018). The seasonal snow cover dynamics: review on wind-driven coupling processes. *Frontiers in Earth Science* 6, 197. doi:10.3389/feart.2018.00197 | 🔓 CC BY | Review of drift, preferential deposition and models of different complexity. Foundation for the wind-slab session. | accepted |
 | `WINSTRAL-2002` | Winstral A., Elder K., Davis R.E. (2002). Spatial snow modeling of wind-redistributed snow using terrain-based parameters. *Journal of Hydrometeorology* 3(5), 524–538. doi:10.1175/1525-7541(2002)003<0524:SSMOWR>2.0.CO;2 | 🔓 | A shelter/exposure index computed from terrain and wind direction. | queued for tier 3 |
 
+### G. Snow climate and avalanche climate (added by the T2-3 follow-up)
+
+| ID | Citation | Access | What Rucksack uses | Status |
+|---|---|---|---|---|
+| `MOCK-2000` | Mock C.J., Birkeland K.W. (2000). Snow avalanche climatology of the western United States mountain ranges. *Bulletin of the American Meteorological Society* 81(10), 2367–2392. ⚠ DOI (AMS pattern, not resolved) | 🔓 likely | The standard maritime / transitional / continental snow-climate classification. | accepted |
+| `HAEGELI-2007` | Haegeli P., McClung D.M. (2007). Expanding the snow-climate classification with avalanche-relevant information: initial description of avalanche winter regimes for southwestern Canada. *Journal of Glaciology* 53(181), 266–276. doi:10.3189/172756507782202801 | 🔓 | Adds typical weak-layer patterns ("avalanche winter regimes") to the classification. | accepted |
+| `PYRENEES-2018` | Eastern Pyrenees snow climate from about 600 manual snow profiles. *Proc. ISSW 2018*, paper P10.13. https://arc.lib.montana.edu/snow-science/objects/ISSW2018_P10.13.pdf. ⚠ Authors (García-Sellés et al.?) | 🔓 | Applies Mock & Birkeland: Aran is oceanic; Cadí-Moixeró, Prepirineu and Ter-Freser are Mediterranean, with different shares of faceted grains and melt forms. Our closest analogue. | accepted |
+| `REUTER-2023` | Reuter B., Hagenmuller P., Eckert N. (2023). Snow and avalanche climates in the French Alps using avalanche problem frequencies. *Journal of Glaciology* 69(277), 1292–1304. doi:10.1017/jog.2023.23 | 🔓 | Method for deriving snow and avalanche climate from how often each avalanche problem occurs (T2-4). | accepted |
+| `BONSOMS-2024` | Bonsoms J., López-Moreno J.I., Alonso-González E., Deschamps-Berger C., Oliva M. (2024). Rain-on-snow responses to warmer Pyrenees. *Natural Hazards and Earth System Sciences* 24, 245–264. doi:10.5194/nhess-24-245-2024 | 🔓 CC BY | Rain on snow up to about 17 days a year in the high south-western Pyrenees. Comparison for our rain-on-snow counts. | accepted |
+| `CAPOZZI-2025` | Capozzi V. et al. (2025). Historical snow measurements in the central and southern Apennine Mountains. *The Cryosphere* 19, 565–595. doi:10.5194/tc-19-565-2025 | 🔓 CC BY | Apennine snow climatology from 129 stations; pairs with the Apennine testing region (D-24). | accepted |
+| `GARCIA-SELLES-2010` | García-Sellés C. et al. (2010). WeMOI and NAOi influence on major avalanche activity in the Eastern Pyrenees. *Cold Regions Science and Technology* 64(2), 137–145. doi:10.1016/j.coldregions.2010.08.003 | 🔒 | The Pyrenees as a boundary between oceanic and Mediterranean snow climates; the Western Mediterranean Oscillation drives eastern avalanche cycles. | maybe |
+| `HERRERO-2016` | Herrero J., Polo M.J. (2016). *The Cryosphere* 10, 2981. ⚠ Title | 🔓 | Sierra Nevada, Spain: several mid-winter melt cycles. | maybe |
+
+**Decision T2-4 — Greek snow climate, classified in tier 4.** Using Rucksack's own output (how often each problem occurs, crust events, rain-on-snow days), each Greek range is placed on the maritime-to-continental scale with the methods of `MOCK-2000`, `HAEGELI-2007` and `REUTER-2023`, and compared with the eastern Pyrenees and the Apennines. Testing regions and rule thresholds can then be weighted by snow climate rather than geography.
+
 ### Rejected in tier 2
 
 | Source | Reason |
 |---|---|
 | Xigaki, EGU 2011 (MODIS snow cover, Lefka Ori) | Conference talk only |
+| Theologou I. (2017), NTUA MSc thesis on avalanches and transport networks (https://dspace.lib.ntua.gr/xmlui/handle/123456789/44558) | Off topic for the rules |
+| Lebanon snowpack studies (Fayad et al. 2017 *ESSD* 9, 573; Alonso-González et al. 2021 *HESS* 25, 4455) | Snow water, not avalanches; covered by `FAYAD-2017` |
+| Yildiz & Bulut 2024, Palandöken (Turkey) avalanche hazard map | A single-site modelling study |
 
 ---
 
@@ -468,6 +486,36 @@ Decisions taken with this tier:
 - **Numbers we'd use:** The case-study facts are recorded privately until permission is given.
 - **Applies to Greece:** It is Greek. It is the reference test case (D-27).
 - **Status:** accepted; private until permission.
+
+### PSIMMENOU-2017 — Avalanche risk on Olympus from satellite and weather data
+
+- **Citation:** Ψυμμένου Δ. (2016/17). *Εκτίμηση κινδύνου για χιονοστιβάδες στον Όλυμπο με χρήση τηλεπισκοπικών και μετεωρολογικών δεδομένων.* MSc thesis, NTUA, programme "Environment and Development of Mountainous Areas"; supervisor K. Karantzalos. 87 pp.
+- **Link:** https://dspace.lib.ntua.gr/xmlui/handle/123456789/44645
+- **Access:** 🔓
+- **Claims:** A terrain risk map of Olympus (slope, curvature, elevation, land cover) combined with rule-based weather risk, checked against recorded Olympus avalanches.
+- **Numbers we'd use:** ⚠ To extract on a full read: its weather rules and thresholds, and its list of recorded Olympus avalanches (test cases and known avalanche spots).
+- **Applies to Greece:** It is Greek. The closest precedent to Rucksack.
+- **Status:** accepted.
+
+### TICHAVSKY-2022 — Past avalanches and debris flows on Chelmos (tree rings)
+
+- **Citation:** Tichavský R. et al. (2022). Occasional but severe: past debris flows and snow avalanches in the Helmos Mountains… *Science of the Total Environment*. PubMed 35931167. ⚠ Volume, DOI and open-access status.
+- **Claims:** Tree rings of 123 Greek firs record past avalanches and debris flows, with an avalanche return period of about 14 years.
+- **Applies to Greece:** It is Greek: the only long avalanche record found. Useful for known avalanche paths on Chelmos and as a plausibility check on how often large avalanches reach the forest.
+- **Status:** accepted.
+
+### ILIADIS — Avalanche potential and hazard on Olympus
+
+- **Citation:** Ηλιάδης Κ. *Χιονολισθητικό δυναμικό και χιονολισθητική επικινδυνότητα του Ολύμπου.* AUTh, Department of Forestry, 118 pp. ⚠ Year; thesis or report.
+- **Link:** catalogue record https://search.biodiversity-info.gr/ekby/Record/5857da4a3e91fc916a000018
+- **Access:** catalogue only; see [papers-to-obtain.md](papers-to-obtain.md).
+- **Status:** maybe (if a copy can be obtained).
+
+### STYLLAS-2018 — Winter orographic precipitation on Olympus
+
+- **Citation:** Styllas M., Kaskaoutis D. (2018). Winter orographic precipitation on Olympus. *Bulletin of the Geological Society of Greece* 52, 45–70. ⚠ Title and details.
+- **Claims:** Snow supply on Olympus; context for model precipitation bias on Greek summits.
+- **Status:** maybe.
 
 ### EOA-1980 — «Ένας κίνδυνος που υποτιμάται»
 
