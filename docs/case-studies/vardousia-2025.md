@@ -93,7 +93,23 @@ ICON-EU with the same settings gave the shape on E (22 cm of facets on a **14 cm
 - **Most variants flag nothing,** including every cloud-cover longwave variant.
 - Run notes: AVAPRO needed pandas < 3 and a one-line fix (`propthrshnap` read as an integer); see `trial/README.md`.
 
-**Verdict:** provisional pass (D-35) for the snowpack simulation; **partial** for AVAPRO's problem assignment (A-15). One case is not proof: these results move A-05, A-07–A-10 to `testing`, none to `accepted`.
+**Swiss layer-instability model (`punstable`, Mayer et al. 2022) with a whole-profile weak-layer search (AWSOME `pwl` logic, candidate rule A-22), 25 Dec 09:00 UTC.** A layer counts as a persistent weak layer if its grain is persistent (SH, DH, FC, FCxr) **and** its instability probability is at least 0.77. Script: `trial/vardousia_punstable.py`.
+
+| Slope | Variants (of 8) with a persistent weak layer | Depth of the uppermost weak layer |
+|---|---|---|
+| **N, 2,300 m** | **7** (all except ECMWF · cloud LW · −0.5 °C) | 26–43 cm, mostly **34–41 cm** |
+| **E, 2,300 m** | 2 (both ECMWF · shortwave LW) | 43 cm |
+| W, 2,300 m | 1 | 28 cm |
+| flat, 2,300 m | 2 | 26–41 cm |
+| **S, 2,300 m** | **0** | — |
+| any slope, 2,000 m | 2 of 40 (N only) | 34–37 cm |
+
+- **The weak layer sits at about 37–43 cm on N and E**, the top of the facet layer directly under the slab. The report's positive stability test fractured at **40 cm** (ECTP 11 @ 40 cm↓, E aspect, 2,270 m), and its crown was 20–60 cm deep. That's a close match, from weather data alone.
+- **Aspects:** most often N, then E; never S. The release faced E, NE and N.
+- **Caveat:** the model also gives new snow a high instability probability (0.7–0.86) on every slope, including S. Only the persistent-grain condition separates the weak layer from the fresh slab, which is why both conditions are required.
+- **Compared with AVAPRO,** which classified the same situation as new snow: the whole-profile search finds the persistent layer AVAPRO's surface-only window missed (A-15, A-22).
+
+**Verdict:** provisional pass (D-35) for the snowpack simulation; **partial** for AVAPRO's problem assignment (A-15); **promising** for the whole-profile search with `punstable` (A-22, A-23), still one case. One case is not proof: these results move A-05, A-07–A-10 to `testing`, none to `accepted`.
 
 **Next checks:** deposition dates and new-snow density for 24 Dec; a candidate rule that searches the whole profile under the slab for facets on crusts (A-22); repeat on Chelmos 2022 and on bulletin days in comparison regions.
 

@@ -32,7 +32,10 @@ Results: [docs/case-studies/vardousia-2025.md](../docs/case-studies/vardousia-20
 .venv/Scripts/python trial/vardousia_trial.py      # fetch Open-Meteo, run 8 variants × 10 slopes
 .venv/Scripts/python trial/vardousia_report.py     # profiles on the accident morning
 .venv/Scripts/python trial/vardousia_avapro.py     # avalanche problems 20–27 Dec
+.venv/Scripts/python trial/vardousia_punstable.py  # layer instability + whole-profile weak-layer search
 ```
+
+`vardousia_punstable.py` needs AWSOME's `punstable` and `pwl` (versions `f24aeaa`, `b148dea`), cloned into `vendor/awsome/` and installed with `pip install ./vendor/awsome/punstable ./vendor/awsome/pwl`.
 
 Outputs go to `runs/` (git-ignored).
 
