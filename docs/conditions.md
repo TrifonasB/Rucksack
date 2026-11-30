@@ -88,6 +88,14 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
   - **Trial outcome (2026-11-30): provisional pass.** At 2,300 m, 6 of 8 variants produce the accident's structure (new-snow slab on facets on a crust or ice); none at 2,000 m. Closest: ECMWF, longwave from shortwave clearness, +1.2 °C rain/snow line, with several crusts and facets between them on N and E. Misses: slab too light (85–117 kg/m³), possibly too thick; AVAPRO not yet run. Details: [case-studies/vardousia-2025.md](case-studies/vardousia-2025.md).
   - **Adopted provisionally as the version-1 snow model,** running both ECMWF and ICON-EU, longwave from shortwave, +1.2 °C as the starting setup. Every one of these choices is an open or testing assumption ([assumptions.md](assumptions.md), A-05–A-14) and none is final until accepted there. D-23 becomes the backup.
   - **Next, in order:** AVAPRO on the trial output; slab density and deposition dates for 24 Dec; Chelmos 2022 and bulletin days in comparison regions (D-24).
+- **D-37 — More AWSOME tools, adopted in order (AW-1, agreed 2026-11-30).** All AGPL-3.0, from https://gitlab.com/avalanche-warning; each enters [assumptions.md](assumptions.md) and is tested on Vardousia before it is trusted.
+  1. **`punstable` + `pwl`** (layer instability probability after Mayer et al. 2022; persistent weak layers anywhere in the profile): re-run Vardousia, test A-22 and A-15.
+  2. **The Tirol operational setup** (`universal/recipes`): longwave generated inside SNOWPACK from cloud cover (CLD), 38° virtual slopes, as a ninth variant; tests A-08, A-13.
+  3. **`aggregation`** (representative profiles per band, Herla et al. 2021) for the matrix step.
+  4. **CAAML v6 as the snow-pit format of the observations app, with `Caamofile`** so observed pits can start SNOWPACK runs (O-18).
+  5. Later: `avapra` + `terragrids` (route terrain), `pwet` (wet snow), `incidents` (real events).
+
+  Not available from AWSOME: an EAWS Matrix → danger-level step (ours to write; `qmah` has useful size and depth logic but is research code with bugs), the NVE SNOWPACK branch for wind drift, precipitation bias correction, bulletin archive tools.
 - **D-36 — Assumptions register (agreed 2026-11-30).** Every assumption is recorded in [assumptions.md](assumptions.md) with its evidence, test and status (`open` → `testing` → `accepted` / `rejected`). Nothing becomes part of the rule system on an assumption that isn't accepted; acceptance needs the listed test, never a single case. Rules cite the assumption IDs they depend on, and briefings mark anything resting on an unaccepted assumption as "unvalidated".
 
 ## 6. Testing

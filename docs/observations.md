@@ -1,6 +1,6 @@
 # Rucksack — Observations app (first draft)
 
-Status: decisions agreed 2026-11-30 (O-01 to O-17). Part of [product.md](product.md); moves part of version 2 (field reports) forward so Greek observations start this season.
+Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product.md); moves part of version 2 (field reports) forward so Greek observations start this season.
 
 **Why now:** the season is starting, and Greek field observations are what most open assumptions need before they can be accepted ([assumptions.md](assumptions.md), especially A-01, A-04, A-07, A-09, A-10, A-20).
 
@@ -45,6 +45,7 @@ Status: decisions agreed 2026-11-30 (O-01 to O-17). Part of [product.md](product
 - **O-14 — Sign-in:** Google, plus a login link by email through a free sending service (Resend or Brevo; Supabase's own email only reaches the project team). Facebook later if users ask; Apple only with a store app ($99/year developer account).
 - **O-15 — Filled in automatically, always correctable.** From the GPS fix or the point picked on the map: elevation, slope angle and aspect (Copernicus elevation model), mountain and range, time and date, and the weather at that place and time from Open-Meteo (P-01). The main screens stay simple; **every automatic value can be overwritten on a separate "details" screen** (e.g. GPS on the wrong side of a ridge).
 - **O-16 — Observations are compared with the model behind the scenes; observers are not shown predictions.** Showing the model's view before or while reporting would bias observers. Each observation is compared with what SNOWPACK simulated for that place and time, for the assumptions register only. An observer may be shown the comparison **after** their report is submitted and reviewed.
+- **O-18 — Snow pits are stored as CAAML v6 profiles** (the standard snow-profile format), so they can be exchanged with other services and, through AWSOME's `Caamofile`, start SNOWPACK runs from an observed Greek pit (D-37). The simple form (thickness, hardness, crust/ice/facets/wet marks, ECT) maps onto CAAML v6; quick observations and media are stored alongside.
 - **O-17 — Keep the backend live.** Supabase free projects pause after 7 days without activity and do **not** resume on their own (the owner restores them from the dashboard; long-paused projects can't be restored there).
   - **Now:** a scheduled GitHub Actions job makes a small real database request every 2–3 days and checks that the app is up; if not, it emails the author. ⚠ Confirm that such a request counts as activity before relying on it; the alert covers a miss either way.
   - **When it matters:** move to Rucksack's own server (FastAPI + PostgreSQL/PostGIS, P-10), not Supabase Pro. Supabase is plain PostgreSQL, so the data moves with a dump and restore.

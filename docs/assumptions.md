@@ -46,6 +46,9 @@ Last reviewed: 2026-11-30.
 | A-19 | Thin crusts in Greek snowpacks get facets mainly by near-surface faceting on clear nights and below-crust vapour, not by the "dry snow on a wet layer" mechanism | Weak-layer rules | Inference from `JAMIESON-2006` (thin crusts grew no DW facets) and the Vardousia layering | SNOWPACK runs with diagnostics (temperature gradients, clear nights) on Vardousia and other cases | open |
 | A-20 | Snow depths reported by ski resorts can correct model precipitation (as Canada does with observed depths) | D-15, D-35 | `HORTON` & Haegeli 2022 (Canada) | One season of snowreport.gr depths against SNOWPACK depths at resort points | open |
 
+| A-23 | The Swiss layer-instability model (`punstable`, Mayer et al. 2022; threshold about 0.77) and `pwl` find persistent weak layers correctly in SNOWPACK runs driven by Open-Meteo for Greece | D-37 | Trained on Swiss station-driven SNOWPACK; tested by AWSOME against 40 seasons of their output | Vardousia re-run (expect a persistent layer on N–E at 2,300 m); comparison regions | open |
+| A-24 | AWSOME's Tirol operational setup (longwave from cloud cover inside SNOWPACK, 38° slopes, their filters) suits Greek runs | D-37 | Operational in Tyrol | Ninth Vardousia variant against the eight existing; comparison regions | open |
+
 ## Terrain
 
 | ID | Assumption | Used in | Evidence so far | How to test | Status |
