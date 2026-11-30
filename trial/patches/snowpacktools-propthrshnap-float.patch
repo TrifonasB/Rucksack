@@ -1,0 +1,13 @@
+diff --git a/snowpacktools/avapro/post_process_aps.py b/snowpacktools/avapro/post_process_aps.py
+index fd08e2c..e3dbae3 100644
+--- a/snowpacktools/avapro/post_process_aps.py
++++ b/snowpacktools/avapro/post_process_aps.py
+@@ -24,7 +24,7 @@ def assign_aps(df_P, config):
+         raise ValueError('[E]   Check scmopt in ini file, only snp or cro valid. your input is:', config.get('AVAPRO', 'scmopt'))
+ 
+     inithrshnap     = int(config.get(thold_scmopt, 'inithrshnap'))     # do not constrain
+-    propthrshnap    = int(config.get(thold_scmopt, 'propthrshnap'))
++    propthrshnap    = float(config.get(thold_scmopt, 'propthrshnap'))  # Rucksack patch: template value is 0.32
+     damthrshnap     = int(config.get(thold_scmopt, 'damthrshnap'))     # snp: .32m
+     damthrshpap     = int(config.get(thold_scmopt, 'damthrshpap'))     # snp:18 8 18 hours
+     # inithrshdap   = 2x inithrshpap; propthrshdap= 2x propthrshpap;

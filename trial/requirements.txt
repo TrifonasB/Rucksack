@@ -1,0 +1,7 @@
+# Rucksack trial environment (Python 3.12)
+# AWSOME tools, installed from local clones in vendor/awsome (see trial/README.md)
+-e vendor/awsome/opensmeteo
+-e vendor/awsome/openavy
+-e vendor/awsome/snowpacktools
+# AVAPRO relies on pandas 2 behaviour (silent int -> float upcasting); pandas 3 breaks it
+pandas<3

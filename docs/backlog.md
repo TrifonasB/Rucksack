@@ -15,8 +15,9 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
    - run AVAPRO on the trial output (A-15);
    - slab density and deposition dates for 24 Dec (A-10);
    - Chelmos 2022 case; bulletin days in comparison regions (A-05, A-07–A-09).
-3. **Assumptions register** ([assumptions.md](assumptions.md), D-36): keep it current; every rule cites the assumptions it depends on.
-4. Rule sessions, one avalanche problem at a time (D-19). The rules estimate stability, frequency and size per problem, then apply the EAWS Matrix (bibliography, tier 1 key finding).
+3. **Observations app, first draft** ([observations.md](observations.md), O-01–O-17): PWA in Vue, Supabase (database, login) + Cloudflare R2 (media), Google + email login, keep-alive job. **User:** create the Supabase, Cloudflare and Google sign-in accounts when the build reaches them (step-by-step instructions will be provided).
+4. **Assumptions register** ([assumptions.md](assumptions.md), D-36): keep it current; every rule cites the assumptions it depends on.
+5. Rule sessions, one avalanche problem at a time (D-19). The rules estimate stability, frequency and size per problem, then apply the EAWS Matrix (bibliography, tier 1 key finding).
 
 ## Release 1
 

@@ -1,0 +1,50 @@
+# Rucksack — Observations app (first draft)
+
+Status: decisions agreed 2026-11-30 (O-01 to O-17). Part of [product.md](product.md); moves part of version 2 (field reports) forward so Greek observations start this season.
+
+**Why now:** the season is starting, and Greek field observations are what most open assumptions need before they can be accepted ([assumptions.md](assumptions.md), especially A-01, A-04, A-07, A-09, A-10, A-20).
+
+## Decisions
+
+- **O-01 — Scope: observations only.** A focused field-observation tool, not the full app. Observations land in the database the full app will use later.
+- **O-02 — Made for snow, storms and gloves.**
+  - Very large touch targets, high contrast, few taps, readable in bright snow and in a storm; usable with gloves (big buttons, no small sliders or tiny pickers).
+  - **Two ways to report:**
+    1. **On site — capture first, describe later.** One tap starts a draft: GPS position and time are taken automatically; the user can just shoot **photos, video or a voice note**, and leave. Back home (or in the hut) they **review, add details and submit**.
+    2. **After the fact.** Pick the location on a map, attach photos, video and observations.
+  - **As much as possible is filled in automatically** (see O-15 under discussion); the user only adds what a machine can't know.
+  - **Two depths:** a quick observation (signs of instability, new snow, surface, photos, notes) as the default, and a full snow pit as an option.
+  - **Points and badges** reward contributions, more for the most useful input (scheme: O-11 under discussion).
+- **O-03 — Platform:** an installable web app (PWA) in Vue; works offline, saves drafts on the phone and uploads when there's signal; Android and iPhone.
+- **O-04 — Data storage:** Supabase (hosted PostgreSQL + PostGIS, login, row-level security, file storage). ⚠ Free-tier limits and terms to verify before building, especially for video.
+- **O-05 — Accounts:** quick sign-in with existing accounts (Google and others, see O-14 under discussion) or an emailed link; no passwords stored (P-07). Public nickname, private email. Login needed to submit, not to read.
+- **O-06 — Open data:** observations public on a map and downloadable under CC BY 4.0. Exact location public by default; observers can blur it to about 1 km; observers can delete their reports.
+- **O-07 — Forms follow the standards, but only what people actually record.**
+  - In practice Greek mountaineers mostly do **hand hardness** and the **ECT**; few identify grain types.
+  - So the pit form centres on layers with **thickness and hand hardness**, simple layer marks anyone recognises (**crust, ice, sugary/facets, wet**), and **stability tests (ECT first, CT optional)** in standard notation, e.g. `ECTP 11 @40cm↓`.
+  - Grain type and size are optional, for those who know them (Fierz 2009 classes).
+  - **A video with spoken description counts as a full report.** Instead of a complicated form, an observer can film the pit or the slope and talk through it; the author reviews it (and later possibly an automatic transcription, see O-13). Such reports earn extra points.
+  - Labels in Greek and English, EAWS terms throughout.
+- **O-08 — Quality:** the author reviews each new observer's first reports before they go public; implausible values are flagged; certified people (guides, instructors, rescue teams) can be marked "verified observer"; every observation is labelled "unverified field report".
+- **O-09 — Legal minimum before launch:** privacy notice and consent at sign-up, the "not a bulletin" disclaimer, terms making submissions CC BY 4.0; Greek and English.
+- **O-10 — Rollout:** week 1 the author and trusted partners; then clubs, guides, EOOA instructors. GitHub Pages address for now, a proper domain later.
+
+- **O-11 — Points and badges that never reward risk.**
+  - Points are awarded **after review**, weighted by usefulness: quick observation < pit with hardness and ECT < narrated video; a bonus for clear, useful reports.
+  - **Never** points for steep or dangerous terrain, bad weather or being first after a storm.
+  - Badges for steady contribution: first report on a mountain, a whole season of reports, 5 different ranges, pit contributor, verified observer.
+  - No public points leaderboard in season one; public profiles show badges only.
+  - The pit screen reminds: "Dig pits on safe, representative slopes, never in avalanche terrain to earn points."
+- **O-12 — Media.**
+  - Compressed on the phone before upload: video 720p at about 1 Mbps (about 8 MB per minute), photos resized to about 2,048 px.
+  - Limits: video up to 90 s, voice notes up to 3 min.
+  - Media stored on **Cloudflare R2** (10 GB free, no download charges) through one-time upload links granted after login; Supabase holds the database, logins and thumbnails.
+  - **Upload over mobile data is the default**; a setting lets the user switch to Wi-Fi only.
+  - Drafts stay on the phone until sent (offline storage). ⚠ Test video capture on real iPhones (known bitrate and rotation quirks).
+- **O-13 — Transcription: none for now.** The author reviews narrated videos and voice notes directly; few reports are expected in season one. Automatic transcription later (hosted, about $0.003 per minute, or Whisper run locally).
+- **O-14 — Sign-in:** Google, plus a login link by email through a free sending service (Resend or Brevo; Supabase's own email only reaches the project team). Facebook later if users ask; Apple only with a store app ($99/year developer account).
+- **O-15 — Filled in automatically, always correctable.** From the GPS fix or the point picked on the map: elevation, slope angle and aspect (Copernicus elevation model), mountain and range, time and date, and the weather at that place and time from Open-Meteo (P-01). The main screens stay simple; **every automatic value can be overwritten on a separate "details" screen** (e.g. GPS on the wrong side of a ridge).
+- **O-16 — Observations are compared with the model behind the scenes; observers are not shown predictions.** Showing the model's view before or while reporting would bias observers. Each observation is compared with what SNOWPACK simulated for that place and time, for the assumptions register only. An observer may be shown the comparison **after** their report is submitted and reviewed.
+- **O-17 — Keep the backend live.** Supabase free projects pause after 7 days without activity and do **not** resume on their own (the owner restores them from the dashboard; long-paused projects can't be restored there).
+  - **Now:** a scheduled GitHub Actions job makes a small real database request every 2–3 days and checks that the app is up; if not, it emails the author. ⚠ Confirm that such a request counts as activity before relying on it; the alert covers a miss either way.
+  - **When it matters:** move to Rucksack's own server (FastAPI + PostgreSQL/PostGIS, P-10), not Supabase Pro. Supabase is plain PostgreSQL, so the data moves with a dump and restore.
