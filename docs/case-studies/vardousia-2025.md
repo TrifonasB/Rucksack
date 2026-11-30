@@ -2,7 +2,7 @@
 
 The reference Greek test case (D-27). Facts below are from the technical report, which the Hellenic Federation of Mountaineering and Climbing (EOOA) published and which circulated widely in the news at the time. Rucksack's own analysis is marked as such.
 
-**Source:** *Έκθεση ατυχήματος Βαρδουσίων στις 25/12/2025.* Volunteer team of mountain guides (ΣΕΟΒ) and EOOA instructors: Γ. Κωνσταντάκης, Δ. Δασκαλάκης, Λ. Καραχάλιος, Α. Παναγάκος, Φ. Δημόπουλος, Γ. Αρμογένης, Ν. Λαζανάς, Η. Ροϊδούλιας. Cause analysis (part 2) by Αλέξανδρος Παναγάκος. Published by EOOA (eooa.gr; ⚠ exact link to add). Press coverage: [To Vima, 10 Jan 2026](https://www.tovima.com/society/technical-report-sheds-light-on-deadly-avalanche-in-the-vardousia-mountains). Bibliography ID `VARDOUSIA-2025`.
+**Source:** *Έκθεση ατυχήματος Βαρδουσίων στις 25/12/2025.* Volunteer team of mountain guides (ΣΕΟΒ) and EOOA instructors: Γ. Κωνσταντάκης, Δ. Δασκαλάκης, Λ. Καραχάλιος, Α. Παναγάκος, Φ. Δημόπουλος, Γ. Αρμογένης, Ν. Λαζανάς, Η. Ροϊδούλιας. Cause analysis (part 2) by Αλέξανδρος Παναγάκος. Published by EOOA: [Η εκτενής αναφορά των εθελοντών της ΕΟΟΑ για το τραγικό συμβάν στα Βαρδούσια](https://www.eooa.gr/portal/?view=article&id=706:%CE%B7-%CE%B5%CE%BA%CF%84%CE%B5%CE%BD%CE%AE%CF%82-%CE%B1%CE%BD%CE%B1%CF%86%CE%BF%CF%81%CE%AC-%CF%84%CF%89%CE%BD-%CE%B5%CE%B8%CE%B5%CE%BB%CE%BF%CE%BD%CF%84%CF%8E%CE%BD-%CF%84%CE%B7%CF%82-eooa-%CE%B3%CE%B9%CE%B1-%CF%84%CE%BF-%CF%84%CF%81%CE%B1%CE%B3%CE%B9%CE%BA%CF%8C-%CF%83%CF%85%CE%BC%CE%B2%CE%AC%CE%BD-%CF%83%CF%84%CE%B1-%CE%B2%CE%B1%CF%81%CE%B4%CE%BF%CF%8D%CF%83%CE%B9%CE%B1&catid=12). The authors were the volunteer search-and-rescue team that arrived after the accident; they were not on the mountain in the days before it, so the report's weather section is their reconstruction, and the snow-pit data are their direct observations (27 Dec). Press coverage: [To Vima, 10 Jan 2026](https://www.tovima.com/society/technical-report-sheds-light-on-deadly-avalanche-in-the-vardousia-mountains). Bibliography ID `VARDOUSIA-2025`.
 
 ## The avalanche
 
@@ -83,8 +83,6 @@ ICON-EU with the same settings gave the shape on E (22 cm of facets on a **14 cm
 
 **Next checks:** run AVAPRO; check deposition dates and new-snow density for 24 Dec; repeat on Chelmos 2022 and on bulletin days in comparison regions.
 
-## Questions for the authors
+## No follow-up with the authors
 
-- Did anyone observe the crusts forming (dates of rain or thaw in Nov–Dec 2025)?
-- Any other observations from Vardousia, Giona or Parnassos that week (cracking, whumpfs, other avalanches)?
-- Would they review Rucksack's reconstruction (analysis 2)?
+The report already contains the full snow-pit data, and its authors were the rescue team, not witnesses to the preceding days, so there's nothing further to ask them (decided 2026-11-30). When the crusts formed has to come from the weather archive and from other observers who were in the area in Nov–Dec 2025, if any are found.

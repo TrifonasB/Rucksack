@@ -482,7 +482,7 @@ Decisions taken with this tier:
 ### VARDOUSIA-2025 — Vardousia avalanche accident report
 
 - **Citation:** Κωνσταντάκης Γ., Δασκαλάκης Δ., Καραχάλιος Λ., Παναγάκος Α., Δημόπουλος Φ., Αρμογένης Γ., Λαζανάς Ν., Ροϊδούλιας Η. *Έκθεση ατυχήματος Βαρδουσίων στις 25/12/2025.* Volunteer team of mountain guides (ΣΕΟΒ) and EOOA instructors. Part 2 (cause analysis) by Α. Παναγάκος. 10 pp.
-- **Access:** 🔓 Published by EOOA (eooa.gr; ⚠ exact link to add) and widely covered in the news ([To Vima](https://www.tovima.com/society/technical-report-sheds-light-on-deadly-avalanche-in-the-vardousia-mountains)).
+- **Access:** 🔓 Published by EOOA ([eooa.gr article 706](https://www.eooa.gr/portal/?view=article&id=706:%CE%B7-%CE%B5%CE%BA%CF%84%CE%B5%CE%BD%CE%AE%CF%82-%CE%B1%CE%BD%CE%B1%CF%86%CE%BF%CF%81%CE%AC-%CF%84%CF%89%CE%BD-%CE%B5%CE%B8%CE%B5%CE%BB%CE%BF%CE%BD%CF%84%CF%8E%CE%BD-%CF%84%CE%B7%CF%82-eooa-%CE%B3%CE%B9%CE%B1-%CF%84%CE%BF-%CF%84%CF%81%CE%B1%CE%B3%CE%B9%CE%BA%CF%8C-%CF%83%CF%85%CE%BC%CE%B2%CE%AC%CE%BD-%CF%83%CF%84%CE%B1-%CE%B2%CE%B1%CF%81%CE%B4%CE%BF%CF%8D%CF%83%CE%B9%CE%B1&catid=12)) and widely covered in the news ([To Vima](https://www.tovima.com/society/technical-report-sheds-light-on-deadly-avalanche-in-the-vardousia-mountains)).
 - **Claims:** A human-triggered slab on a persistent weak layer of facets around crusts, on an ice bed surface, under a moist new-snow slab; wind secondary. Crusts and icy layers are common in Greek mountains.
 - **Numbers we'd use:** All recorded in the case study: [case-studies/vardousia-2025.md](case-studies/vardousia-2025.md).
 - **Applies to Greece:** It is Greek. It is the reference test case (D-27).

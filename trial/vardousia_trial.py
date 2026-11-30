@@ -138,6 +138,11 @@ def patch_ini(path: str, rain_threshold: str) -> None:
     # MeteoIO 2.11 has no SUPPR "duplicates" time filter.
     for key in ("TIME::filter1", "TIME::arg1::type"):
         cfg["Filters"].pop(key, None)
+    # Hourly time-series output (HN24, wind_trans24, HS_mod, MS_Water, SWE, VW_drift), which AVAPRO reads.
+    cfg["Output"]["TS_WRITE"] = "TRUE"
+    cfg["Output"]["TS_FORMAT"] = "SMET"  # 3.7.0 defaults to the older .met format
+    cfg["Output"]["TS_START"] = "0"
+    cfg["Output"]["TS_DAYS_BETWEEN"] = "4.1666e-2"
     # MeteoIO 2.11 uses the older ACCUMULATE syntax (openavy's "mac" variant).
     cfg["Interpolations1D"] = {
         "ENABLE_RESAMPLING": "TRUE",
