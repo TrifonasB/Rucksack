@@ -1,0 +1,90 @@
+# Case study — Vardousia avalanche, 25 Dec 2025
+
+The reference Greek test case (D-27). Facts below are from the technical report, which the Hellenic Federation of Mountaineering and Climbing (EOOA) published and which circulated widely in the news at the time. Rucksack's own analysis is marked as such.
+
+**Source:** *Έκθεση ατυχήματος Βαρδουσίων στις 25/12/2025.* Volunteer team of mountain guides (ΣΕΟΒ) and EOOA instructors: Γ. Κωνσταντάκης, Δ. Δασκαλάκης, Λ. Καραχάλιος, Α. Παναγάκος, Φ. Δημόπουλος, Γ. Αρμογένης, Ν. Λαζανάς, Η. Ροϊδούλιας. Cause analysis (part 2) by Αλέξανδρος Παναγάκος. Published by EOOA (eooa.gr; ⚠ exact link to add). Press coverage: [To Vima, 10 Jan 2026](https://www.tovima.com/society/technical-report-sheds-light-on-deadly-avalanche-in-the-vardousia-mountains). Bibliography ID `VARDOUSIA-2025`.
+
+## The avalanche
+
+- **Location:** the slope before Megas Kampos, on the classic winter ascent from Kopries. A bowl ("amphitheatre") with about 160 m of vertical.
+- **Type:** slab avalanche, triggered by the climbing party (4 people), low on the slope.
+- **Crown:** about 400 m wide; aspects **E, NE, N**; top at **2,300 m**; depth 60 cm (mainly E aspect) to 20 cm elsewhere.
+- **Slope angle:** mostly **27–28°**, mean 27–29°; the upper side parts (N and E) slightly above 30°.
+- **Size:** D3 (could bury a car, destroy a wooden house or break a few trees).
+- **Debris:** mostly blocks 20–40 cm thick, from 20×20 cm to 100×100 cm, channelled into the gully at the bottom of the bowl: a strip about 130 m long and 25 m wide. **Terrain trap.**
+- **Victims:** buried 60–120 cm deep, about mid-debris, within 1.5 m of each other, at **2,220 m**, N 38°41.0645' E 022°08.6867'. Small items on or near them suggest a short ride, triggered low on the slope.
+- **Speeds:** probably low (short slope, marginal angle). The ice bed surface helped the slab slide despite the marginal angle.
+
+## Weather before (at about 2,000 m), from the report
+
+| When | Conditions |
+|---|---|
+| 22–24 Dec | Temperatures around **0 °C** |
+| 24 Dec | Snowfall, heavier in the afternoon: **20–30 cm**, heavy and moist given the temperatures, cohesive enough to form a slab |
+| 24 Dec, during snowfall | Wind weak to moderate, **7–14 kn**, turning SW → S → SE |
+| 25 Dec, before dawn | Snowfall stopped; possibly up to **17 kn W** |
+| 25 Dec, morning | Wind dropped to **4 kn S–SW** |
+| After the avalanche | Light snowfall, 1–2 cm |
+
+## Snowpack (observed 27 Dec, about 48 h after)
+
+- **Pits:** two on the E side (2,270 and 2,300 m), one on the N side (2,330 m).
+- **Wind signs:** weak overall, unusual for Greek mountains; some erosion on the windward side of rocks. The E side had a deeper crown, probably from wind-deposited snow (it is lee to W and SW winds).
+- **Slab:** homogeneous, hand hardness **4F**.
+- **Weak layers:** in two of the three pits, **two crusts of 1–2 cm** at the base of the slab, each with **faceted grains above and below** (hand hardness **F**).
+- **Bed surface:** a thick (**10–20 cm**) layer of **ice** (hand hardness **I**).
+- **Stability tests:** E aspect, 2,270 m: **ECTP 11 @ 40 cm↓** (collapse under moderate loading, full propagation). N aspect, 2,300 m: **ECTN** (no result), explained by the roughly 48 h since release and sun exposure.
+
+## The report's analysis
+
+- The **weak layer** (facets around crusts, on an ice bed) was decisive: it let the collapse propagate across the whole bowl. 27–29° is marginal for slab release; the weak layer and the ice bed made it possible.
+- **Wind** loaded the E side and contributed, but was of **secondary importance**.
+- **Greek context:** crusts and icy bed surfaces are common in Greek mountains. Early winter brings strong temperature swings that create icy layers; temperature changes during snowfall can alternate rain and snow and create crusts. Hard layers favour large temperature gradients (**> 10 °C per metre**) that grow facets.
+- Greece has no avalanche bulletin; mountaineers must gather information themselves.
+
+## Rucksack analysis 1 — mechanism, from the literature (2026-11-29)
+
+Hypotheses, tracked in [assumptions.md](../assumptions.md) (A-19):
+
+- `JAMIESON-2006` found that **thin crusts (0.2–1.6 cm) from little rain grew no facets** by the "dry snow on a wet layer" mechanism; the worst facets formed over thick wet layers. Vardousia's crusts were 1–2 cm, so that mechanism is a weaker fit.
+- Better candidates: **near-surface faceting** under clear skies on crusts close to the surface (down to about 15 cm) before the 24 Dec snowfall; **faceting below a crust** where vapour condenses under a less permeable layer; several thin crusts close together concentrating the gradient.
+- Rule-design consequence: the faceting-window rule must also flag **clear, cold nights over a shallow snowpack with crusts near the surface**, not only "rain followed by dry snow".
+
+## Rucksack analysis 2 — SNOWPACK trial (D-35, run 2026-11-30)
+
+**Setup:** Open-Meteo historical forecasts at the victims' location (38.684 N, 22.145 E), temperature corrected to 2,000 and 2,300 m; SNOWPACK 3.7.0 through the AWSOME tools (`openavy`, adapted to the 3.7.0 release); flat plus N/E/S/W slopes at 30°, each simulated separately (no wind transfer between slopes, A-11); 1 Oct – 27 Dec 2025. Eight variants: ICON-EU or ECMWF IFS × longwave from shortwave clearness (MeteoIO, Omstedt) or from cloud cover (Brutsaert / Unsworth–Monteith) × rain/snow line +1.2 °C or −0.5 °C. Code: `trial/vardousia_trial.py`, `trial/vardousia_report.py`. Profiles read at **25 Dec 09:00 UTC**.
+
+**Result: the accident's structure — a new-snow slab on facets on a crust or ice — appears at 2,300 m in 6 of 8 variants, and in none at 2,000 m** (where the snowpack is shallow and wet; the release zone was 2,140–2,300 m).
+
+Closest variant, **ECMWF + longwave from shortwave + +1.2 °C**, at 2,300 m:
+
+| Slope | Slab | Facets under it | Crusts in the old snow | Report |
+|---|---|---|---|---|
+| N | 37 cm | 23 cm (facets, depth hoar) | 2, facets between them | crown 20 cm; crusts with facets; ECTN 48 h later |
+| E | 37 cm | 21 cm | 3, facets between them | crown up to 60 cm; ECTP 11 |
+| flat | 35 cm | 19 cm | 3 | — |
+| S | 32 cm | 2 cm | 1 thick | not part of the release |
+| W | 36 cm | 1 cm | 6 thin | not part of the release |
+
+ICON-EU with the same settings gave the shape on E (22 cm of facets on a **14 cm melt-freeze crust**, close to the report's 10–20 cm ice bed).
+
+**What the variants showed:**
+- Longwave from shortwave clearness produced more faceting than the cloud-cover method, and matched better (A-08).
+- The −0.5 °C rain/snow line turned most of the storm into rain at 2,000 m (ICON: 9 cm of snow) and put a crust inside the new snow (ECMWF); +1.2 °C fitted better (A-09).
+- ECMWF fitted better than ICON-EU in this case (A-05).
+
+**What doesn't match:**
+- **Slab density 85–117 kg/m³**, against "heavy, moist" snow in the report (A-10).
+- **Slab thickness 32–37 cm** against 20–30 cm of new snow; some of it may be earlier snow (deposition dates not yet checked).
+- **The facet layer is thicker (about 20 cm)** than the report's facets around 1–2 cm crusts; the multi-crust layering appears with ECMWF only.
+- **AVAPRO (avalanche problems) not yet run** — the pass test also requires a persistent weak-layer problem flagged on N–E.
+
+**Verdict:** provisional pass (D-35). One case is not proof: these results move A-05, A-07–A-10 to `testing`, none to `accepted`.
+
+**Next checks:** run AVAPRO; check deposition dates and new-snow density for 24 Dec; repeat on Chelmos 2022 and on bulletin days in comparison regions.
+
+## Questions for the authors
+
+- Did anyone observe the crusts forming (dates of rain or thaw in Nov–Dec 2025)?
+- Any other observations from Vardousia, Giona or Parnassos that week (cracking, whumpfs, other avalanches)?
+- Would they review Rucksack's reconstruction (analysis 2)?

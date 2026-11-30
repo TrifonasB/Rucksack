@@ -11,9 +11,12 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
    - Papers that couldn't be read online are listed in [papers-to-obtain.md](papers-to-obtain.md); the author gets copies.
    - Tier 4 adds T2-4: classify the Greek snow climate from Rucksack's own output.
    - Next: tier 3, starting with the new-snow mechanism.
-2. **SNOWPACK trial on Vardousia** (D-35). **User:** install SNOWPACK 3.7.0 (Windows installer). Then: fetch Open-Meteo archive for the trial points with `opensmeteo`, run with `openavy`, read with `snowpacktools`; compare the four variants with the case study.
-3. Rule sessions, one avalanche problem at a time (D-19). The rules estimate stability, frequency and size per problem, then apply the EAWS Matrix (bibliography, tier 1 key finding).
-4. Vardousia 2025 case study: private until the authors allow it (`private/case-studies/`, contacts.md).
+2. **SNOWPACK trial on Vardousia** (D-35): **done 2026-11-30, provisional pass** ([case-studies/vardousia-2025.md](case-studies/vardousia-2025.md)). Follow-ups, in order:
+   - run AVAPRO on the trial output (A-15);
+   - slab density and deposition dates for 24 Dec (A-10);
+   - Chelmos 2022 case; bulletin days in comparison regions (A-05, A-07–A-09).
+3. **Assumptions register** ([assumptions.md](assumptions.md), D-36): keep it current; every rule cites the assumptions it depends on.
+4. Rule sessions, one avalanche problem at a time (D-19). The rules estimate stability, frequency and size per problem, then apply the EAWS Matrix (bibliography, tier 1 key finding).
 
 ## Release 1
 

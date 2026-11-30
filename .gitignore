@@ -1,5 +1,4 @@
-# Private material: not cleared for publication (accident case studies awaiting the authors' permission,
-# copies of paywalled papers in private/papers/)
+# Private material: copies of papers (private/papers/) and anything not cleared for publication
 private/
 
 # Third-party source clones (AWSOME tools); installed into the virtual environment, not committed

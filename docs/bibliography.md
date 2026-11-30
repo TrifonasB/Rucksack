@@ -16,7 +16,7 @@ Agreed 2026-11-28 (B1–B7):
 - **B4 — Review process.** Each tier starts as a table of candidates. The author answers per row; accepted entries get the full write-up.
 - **B5 — Greek sources** are actively sought (club and federation manuals, school notes, theses, accident reports).
 - **B6 — Gentle slopes.** Vardousia slid on 27–29°, so steep-slope marking also flags 27–30° when a persistent weak layer or wet-snow problem is active (see [trips.md](trips.md), T-05).
-- **B7 — Accident reports.** Recorded as private case studies until their authors allow public citation.
+- **B7 — Accident reports.** Public reports are cited and summarised in public case studies (`docs/case-studies/`); reports shared privately stay in `private/` until their authors allow public citation. (Updated 2026-11-30: the Vardousia report is public.)
 
 🔓 open access · 🔒 paywalled · ⚠ detail still to verify on a full read.
 
@@ -482,11 +482,11 @@ Decisions taken with this tier:
 ### VARDOUSIA-2025 — Vardousia avalanche accident report
 
 - **Citation:** Κωνσταντάκης Γ., Δασκαλάκης Δ., Καραχάλιος Λ., Παναγάκος Α., Δημόπουλος Φ., Αρμογένης Γ., Λαζανάς Ν., Ροϊδούλιας Η. *Έκθεση ατυχήματος Βαρδουσίων στις 25/12/2025.* Volunteer team of mountain guides (ΣΕΟΒ) and EOOA instructors. Part 2 (cause analysis) by Α. Παναγάκος. 10 pp.
-- **Access:** Shared with the author; not yet cleared for public citation (see [contacts.md](contacts.md)).
+- **Access:** 🔓 Published by EOOA (eooa.gr; ⚠ exact link to add) and widely covered in the news ([To Vima](https://www.tovima.com/society/technical-report-sheds-light-on-deadly-avalanche-in-the-vardousia-mountains)).
 - **Claims:** A human-triggered slab on a persistent weak layer of facets around crusts, on an ice bed surface, under a moist new-snow slab; wind secondary. Crusts and icy layers are common in Greek mountains.
-- **Numbers we'd use:** The case-study facts are recorded privately until permission is given.
+- **Numbers we'd use:** All recorded in the case study: [case-studies/vardousia-2025.md](case-studies/vardousia-2025.md).
 - **Applies to Greece:** It is Greek. It is the reference test case (D-27).
-- **Status:** accepted; private until permission.
+- **Status:** accepted.
 
 ### PSIMMENOU-2017 — Avalanche risk on Olympus from satellite and weather data
 

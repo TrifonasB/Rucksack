@@ -44,4 +44,4 @@ Priority: **1** needed for the next rule sessions · **2** needed later · **3**
 | Pri. | ID | What | Status |
 |---|---|---|---|
 | 1 | `HRT-ARCHIVE` | Hellenic Rescue Team avalanche records since 1976 | To do |
-| 1 | `VARDOUSIA-2025` | Permission to cite the Vardousia report publicly | To do |
+| 2 | `VARDOUSIA-2025` | Exact link to the report on eooa.gr (the report is public) | To do |

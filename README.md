@@ -15,6 +15,8 @@ An app for mountaineers, Greece first, built on three pillars on one map:
 - [Gear pillar](docs/gear.md)
 - [Planning and trips pillar](docs/trips.md)
 - [Bibliography](docs/bibliography.md) · [papers to obtain](docs/papers-to-obtain.md)
+- [Assumptions register](docs/assumptions.md) — what the model assumes, and how each assumption is being tested
+- [Case study: Vardousia, 25 Dec 2025](docs/case-studies/vardousia-2025.md)
 - [Backlog](docs/backlog.md)
 - [Contacts and requests](docs/contacts.md)
 

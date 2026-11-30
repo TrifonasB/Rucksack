@@ -85,6 +85,10 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
   - **Explanations stay ours (D-21):** each flag cites the simulated layer, its properties and the rule applied to it.
   - **Licence consequence:** Rucksack's code becomes AGPL-3.0 (T2-6, P-11).
   - **Contact:** the AWSOME team, before building on their work (T2-7, [contacts.md](contacts.md)).
+  - **Trial outcome (2026-11-30): provisional pass.** At 2,300 m, 6 of 8 variants produce the accident's structure (new-snow slab on facets on a crust or ice); none at 2,000 m. Closest: ECMWF, longwave from shortwave clearness, +1.2 °C rain/snow line, with several crusts and facets between them on N and E. Misses: slab too light (85–117 kg/m³), possibly too thick; AVAPRO not yet run. Details: [case-studies/vardousia-2025.md](case-studies/vardousia-2025.md).
+  - **Adopted provisionally as the version-1 snow model,** running both ECMWF and ICON-EU, longwave from shortwave, +1.2 °C as the starting setup. Every one of these choices is an open or testing assumption ([assumptions.md](assumptions.md), A-05–A-14) and none is final until accepted there. D-23 becomes the backup.
+  - **Next, in order:** AVAPRO on the trial output; slab density and deposition dates for 24 Dec; Chelmos 2022 and bulletin days in comparison regions (D-24).
+- **D-36 — Assumptions register (agreed 2026-11-30).** Every assumption is recorded in [assumptions.md](assumptions.md) with its evidence, test and status (`open` → `testing` → `accepted` / `rejected`). Nothing becomes part of the rule system on an assumption that isn't accepted; acceptance needs the listed test, never a single case. Rules cite the assumption IDs they depend on, and briefings mark anything resting on an unaccepted assumption as "unvalidated".
 
 ## 6. Testing
 
@@ -92,7 +96,7 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
 - **D-25 — Success measure.** Not missing dangerous days: on days rated 3 or higher, did we show amber or red? Accept more false alarms to keep misses low. Overall agreement is reported too.
 - **D-26 — Threshold tuning.** The test data proposes threshold changes ("lowering X catches N more days for M extra false alarms"); the user approves each. No opaque model decides on its own.
 - **D-27 — Greek accidents are case studies, not statistics.**
-  - Vardousia 25 Dec 2025: the reference Greek test case. The volunteer team's technical report was obtained on 2026-11-28 (bibliography `VARDOUSIA-2025`). The detailed case study stays private (`private/case-studies/`, git-ignored) until the authors allow public citation (bibliography B7, [contacts.md](contacts.md)).
+  - Vardousia 25 Dec 2025: the reference Greek test case. The technical report is public (published by EOOA, widely covered in the news); case study: [case-studies/vardousia-2025.md](case-studies/vardousia-2025.md).
   - Chelmos 5–6 Feb 2022 (mechanism unclear).
   - Olympus 28 Jan 2021 and Vasilitsa Jan 2021 (at the edge of the archive).
   - Extra details from the user as needed.

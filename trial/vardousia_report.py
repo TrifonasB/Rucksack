@@ -48,7 +48,7 @@ def is_facet(code: float) -> bool:
 
 
 def profile_at(pro_path: str, when: datetime):
-    profs, _ = snowpro.read_pro(pro_path, res="1h")
+    profs, _meta, _header = snowpro.read_pro(pro_path, res="1h")
     if when in profs:
         return profs[when]
     earlier = [t for t in profs if t <= when]
@@ -75,20 +75,43 @@ def layers_top_down(p):
 
 
 def check(p) -> dict:
-    """Pass-test ingredients for one profile."""
+    """Pass-test ingredients for one profile, read from the surface down:
+    slab   = new/recent snow (PP, DF, RG) at the top,
+    weak   = faceted layers (FC, DH, FCxr) below the slab,
+    bed    = the first crust or ice layer below the facets."""
     h = p.get("height", [])
     if len(h) == 0:
-        return {"hs": 0.0, "crust": False, "facets_near_crust": False, "summary": "no snow"}
-    codes = p["grain type (Swiss Code F1F2F3)"]
-    crust_idx = [i for i, c in enumerate(codes) if is_crust(c)]
-    near = any(is_facet(codes[j]) for i in crust_idx for j in (i - 1, i + 1) if 0 <= j < len(codes))
+        return {"hs": 0.0, "slab": 0.0, "slab_rho": 0, "weak": 0.0, "bed": 0.0, "crusts": 0,
+                "shape": False, "summary": "no snow"}
+    codes = list(p["grain type (Swiss Code F1F2F3)"])[::-1]
+    rho = list(p["density"])[::-1]
+    tops = list(h)[::-1]
+    bottoms = tops[1:] + [0.0]
+    thick = [t - b for t, b in zip(tops, bottoms)]
+    i, n = 0, len(codes)
+    slab = slab_mass = 0.0
+    while i < n and int(codes[i]) // 100 in (1, 2, 3):
+        slab += thick[i]
+        slab_mass += thick[i] * rho[i]
+        i += 1
+    weak = 0.0
+    while i < n and is_facet(codes[i]):
+        weak += thick[i]
+        i += 1
+    bed = 0.0
+    while i < n and is_crust(codes[i]):
+        bed += thick[i]
+        i += 1
     seq = []
-    for c in codes[::-1]:
+    for c in codes:
         g = grain_name(c)
         if not seq or seq[-1] != g:
             seq.append(g)
-    return {"hs": round(float(h[-1]), 1), "crust": bool(crust_idx), "facets_near_crust": near,
-            "summary": " / ".join(seq)}
+    crusts = sum(1 for k, g in enumerate(seq) if g in ("MFcr", "IF") and (k == 0 or seq[k - 1] not in ("MFcr", "IF")))
+    return {"hs": round(float(h[-1]), 1), "slab": round(slab, 1),
+            "slab_rho": round(slab_mass / slab) if slab else 0, "weak": round(weak, 1),
+            "bed": round(bed, 1), "crusts": crusts,
+            "shape": slab >= 15 and weak > 0 and bed > 0, "summary": " / ".join(seq)}
 
 
 def main() -> int:
@@ -106,8 +129,8 @@ def main() -> int:
             print("  ", *row)
         return 0
 
-    print(f"Profiles at {when} UTC.  HS = snow depth (cm).  crust = ice/MFcr present.  "
-          f"facets = FC/DH/FCxr directly next to a crust.")
+    print(f"Profiles at {when} UTC (cm, kg/m3). slab = new/recent snow on top; weak = facets below it; "
+          f"bed = crust/ice below the facets; SHAPE = slab >= 15 cm on facets on a crust.")
     for variant_dir in sorted(glob.glob(os.path.join(RUN_DIR, "*_*_*"))):
         variant = os.path.basename(variant_dir)
         for pro in sorted(glob.glob(os.path.join(variant_dir, "output", "*.pro"))):
@@ -117,9 +140,9 @@ def main() -> int:
                 print(f"{variant:24s} {sid:11s} no profile")
                 continue
             c = check(p)
-            flag = "PASS-SHAPE" if c["crust"] and c["facets_near_crust"] else ""
-            print(f"{variant:24s} {sid:11s} HS={c['hs']:6.1f} crust={str(c['crust']):5s} "
-                  f"facets={str(c['facets_near_crust']):5s} {flag:10s} {c['summary']}")
+            flag = "SHAPE" if c["shape"] else ""
+            print(f"{variant:21s} {sid:11s} HS={c['hs']:5.1f} slab={c['slab']:4.1f}@{c['slab_rho']:3d} "
+                  f"weak={c['weak']:4.1f} bed={c['bed']:4.1f} crusts={c['crusts']} {flag:5s} {c['summary']}")
     return 0
 
 
