@@ -77,11 +77,25 @@ ICON-EU with the same settings gave the shape on E (22 cm of facets on a **14 cm
 - **Slab density 85–117 kg/m³**, against "heavy, moist" snow in the report (A-10).
 - **Slab thickness 32–37 cm** against 20–30 cm of new snow; some of it may be earlier snow (deposition dates not yet checked).
 - **The facet layer is thicker (about 20 cm)** than the report's facets around 1–2 cm crusts; the multi-crust layering appears with ECMWF only.
-- **AVAPRO (avalanche problems) not yet run** — the pass test also requires a persistent weak-layer problem flagged on N–E.
+- **The persistent weak layer is not recognised by AVAPRO** (see the AVAPRO table below).
 
-**Verdict:** provisional pass (D-35). One case is not proof: these results move A-05, A-07–A-10 to `testing`, none to `accepted`.
+**AVAPRO (avalanche problems, AWSOME `snowpacktools`, default thresholds), 20–27 Dec:**
 
-**Next checks:** run AVAPRO; check deposition dates and new-snow density for 24 Dec; repeat on Chelmos 2022 and on bulletin days in comparison regions.
+| Variant | 2,300 m | 2,000 m |
+|---|---|---|
+| ECMWF · shortwave LW · +1.2 °C | **new-snow slab, triggerable, on 25 Dec** on N, E, W, flat (continuing 26 Dec); nothing on S | nothing |
+| ECMWF · shortwave LW · −0.5 °C | new-snow slab, triggerable: N on 25–26 Dec, E and flat on 26 Dec | nothing |
+| ICON-EU · shortwave LW · +1.2 °C | persistent problem on flat only, 26–27 Dec (a day late) | nothing |
+| the other 5 variants | nothing | nothing |
+
+- **Right day, elevation and aspects** in the two ECMWF variants: a human-triggerable slab at 2,300 m on N and E on the accident morning.
+- **Wrong problem type:** AVAPRO calls it new snow, not persistent, although SNOWPACK's profile has facets on a crust under the slab. From AVAPRO's code (`find_aps.identify_new_nap_or_pap`): on a day with more than 5 cm of new snow it checks only the 5 simulated layers around the old snow surface (about 10 cm) for persistent grains; here a layer of slightly older, decomposing snow lies between the new snow and the facets, so the facets fall outside the window.
+- **Most variants flag nothing,** including every cloud-cover longwave variant.
+- Run notes: AVAPRO needed pandas < 3 and a one-line fix (`propthrshnap` read as an integer); see `trial/README.md`.
+
+**Verdict:** provisional pass (D-35) for the snowpack simulation; **partial** for AVAPRO's problem assignment (A-15). One case is not proof: these results move A-05, A-07–A-10 to `testing`, none to `accepted`.
+
+**Next checks:** deposition dates and new-snow density for 24 Dec; a candidate rule that searches the whole profile under the slab for facets on crusts (A-22); repeat on Chelmos 2022 and on bulletin days in comparison regions.
 
 ## No follow-up with the authors
 

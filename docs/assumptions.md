@@ -38,7 +38,8 @@ Last reviewed: 2026-11-30.
 
 | ID | Assumption | Used in | Evidence so far | How to test | Status |
 |---|---|---|---|---|---|
-| A-15 | AVAPRO's problem rules (Alpine, Reuter et al. 2022, operationally adapted) identify problems correctly on Greek snowpacks | D-35 | Not yet run on Greek output | Vardousia (expect a persistent problem on N–E at 2,300 m); comparison regions (D-24) | open |
+| A-15 | AVAPRO's problem rules (Alpine, Reuter et al. 2022, operationally adapted) identify problems correctly on Greek snowpacks | D-35 | **Vardousia (2026-11-30): partial.** In the two ECMWF shortwave variants it flags a triggerable slab at 2,300 m on N and E on 25 Dec, but as *new snow*, not *persistent*: it checks only about 10 cm around the old surface for persistent grains, and the facets lay deeper under older snow. Most other variants flag nothing | Comparison regions (D-24); more Greek cases; compare with candidate rule A-22 | testing (partly failing) |
+| A-22 | A persistent weak-layer problem should be flagged when faceted grains (FC, DH, FCxr) lie on or between crusts anywhere under a slab, not only at the old snow surface | Candidate rule for the persistent weak-layer session | Vardousia: the report's facets lay between crusts under the slab; SNOWPACK reproduced the structure; AVAPRO's surface-only window missed it | Apply to the trial and to comparison-region days with expert-flagged persistent problems; count hits and false alarms before accepting | open |
 | A-16 | The EAWS Matrix, and the Swiss numbers behind the rules (new-snow amounts per level from `SCHWEIZER-2021`, frequency classes from `TECHEL-2020`), transfer to Greece | D-19, rule sessions | They are European standards; Swiss data | Comparison regions closest to Greece (D-24); Greek snow-climate classification (T2-4) | open |
 | A-17 | Bulletins from comparison regions (Apennines, Pyrenees, Slovenia, Romania) are valid test labels for a Greek system | D-24 | Same EAWS standards; but labels differ across borders (`TECHEL-2018`) | Leave-one-region-out tests; snow-climate matching (T2-4) | open |
 | A-18 | Wind-transport thresholds measured on Canadian prairies (`LI-1997`: 7.7 m/s dry, 9.9 m/s wet at 10 m) apply on Greek ridges | Wind-slab rules | Prairie data; the authors note large scatter (±2 m/s) | Wind-slab days in comparison regions; combine with A-03 tests | open |
@@ -54,3 +55,4 @@ Last reviewed: 2026-11-30.
 ## Change log
 
 - 2026-11-30 — Register created with A-01 to A-21; A-05, A-07–A-10 moved to `testing` by the Vardousia trial.
+- 2026-11-30 — AVAPRO run on the Vardousia trial: A-15 to `testing` (partly failing); A-22 added (candidate whole-profile persistent-layer rule).
