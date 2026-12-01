@@ -69,7 +69,7 @@ Free plan, as of this check: 500 MB database, 1 GB file storage, 5 GB transfer a
    - Create, then note the **Client ID** 🟢 and **Client secret** 🔴.
 6. Back in **Supabase → Authentication → Providers → Google:** enable it and paste the Client ID and Client secret. The secret goes straight from Google into Supabase, nowhere else.
 
-**Send me:** the Client ID (🟢). **Check:** once the first build is up, sign in with Google on the test page.
+**Send me:** the Client ID (🟢). Set up 2026-12-01: Google project `Rucksack`, client `1040786992924-7q2urgvsetou1d73ajfmpb7h8jq5urq5.apps.googleusercontent.com`; Supabase project `ypuhrchlormymettpois` (Europe). **Check:** once the first build is up, sign in with Google on the test page.
 
 ---
 
