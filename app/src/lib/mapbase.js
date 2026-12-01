@@ -232,8 +232,12 @@ async function addEsri(map) {
   for (const [id, src] of Object.entries(style.sources)) {
     if (src.type !== 'raster') continue
     const credit = src.attribution ? `${src.attribution} | ${ESRI_CREDIT}` : `Esri and its data providers | ${ESRI_CREDIT}`
-    const { url, tiles, tileSize, maxzoom, minzoom } = src
-    map.addSource(`esri-${id}`, { type: 'raster', ...(url ? { url } : { tiles }), tileSize: tileSize ?? 256,
+    const { url, tileSize, maxzoom, minzoom } = src
+    // Esri's style points at an ArcGIS MapServer, which isn't TileJSON: build its tile template ourselves
+    const tiles = src.tiles ?? (url && /\/MapServer\/?$/.test(url)
+      ? [`${url.replace(/\/$/, '')}/tile/{z}/{y}/{x}?token=${encodeURIComponent(ARCGIS_KEY)}`] : null)
+    if (!tiles) continue
+    map.addSource(`esri-${id}`, { type: 'raster', tiles, tileSize: tileSize ?? 256,
       ...(maxzoom != null ? { maxzoom } : {}), ...(minzoom != null ? { minzoom } : {}), attribution: credit })
     map.addLayer({ id: `esri-${n++}`, type: 'raster', source: `esri-${id}`, metadata: { 'rk:group': 'esri' },
       layout: { visibility: 'none' } }, 'landcover-wood')
