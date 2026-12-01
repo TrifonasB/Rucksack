@@ -1,4 +1,5 @@
-/* Made for snow, storms and gloves (O-02): big targets, high contrast, few taps.
+/* Made for snow, storms and gloves (O-02): high contrast, few taps. Sizes made compact on 2026-12-02
+   at the author's request (16 px type, 46 px touch targets, still above the 44 px usual minimum).
    Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. */
 :root {
   --bg: #0b1d2e;
@@ -10,9 +11,9 @@
   --ok: #5ee08f;
   --danger: #ff6b6b;
   --line: #2c4d6b;
-  --tap: 64px;
+  --tap: 46px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-size: 19px;
+  font-size: 16px;
   line-height: 1.4;
   color: var(--text);
   background: var(--bg);
@@ -26,7 +27,7 @@ a { color: var(--accent); }
   padding: 8px 16px; padding-top: max(8px, env(safe-area-inset-top)); background: var(--panel); }
 .brand { font-weight: 800; font-size: 1.2rem; color: var(--text); text-decoration: none; }
 .bar-right { display: flex; gap: 8px; }
-.chip { min-height: 48px; min-width: 48px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--line);
+.chip { min-height: 40px; min-width: 40px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--line);
   background: transparent; color: var(--text); font-size: 1rem; display: inline-flex; align-items: center;
   justify-content: center; text-decoration: none; }
 .foot { text-align: center; color: var(--muted); font-size: .85rem; padding: 16px; }
@@ -35,14 +36,14 @@ h1 { font-size: 1.4rem; margin: 8px 0 12px; }
 h2 { font-size: 1.1rem; margin: 22px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .hint { color: var(--muted); font-size: .9rem; margin: 6px 0 0; }
 
-.big { display: block; width: 100%; min-height: 96px; border: 0; border-radius: 18px; padding: 16px;
+.big { display: block; width: 100%; min-height: 64px; border: 0; border-radius: 14px; padding: 12px 14px;
   font-size: 1.35rem; font-weight: 800; text-align: left; margin: 12px 0; cursor: pointer; }
 .big.primary { background: var(--accent); color: var(--accent-text); }
 .big.secondary { background: var(--panel); color: var(--text); border: 2px solid var(--line); }
 .big:disabled { opacity: .4; cursor: not-allowed; }
 .big small { display: block; font-weight: 500; font-size: .9rem; margin-top: 4px; opacity: .85; }
 
-.btn { min-height: var(--tap); padding: 0 20px; border-radius: 14px; border: 2px solid var(--line);
+.btn { min-height: var(--tap); padding: 0 16px; border-radius: 10px; border: 2px solid var(--line);
   background: var(--panel); color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer; }
 .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .btn.danger { border-color: var(--danger); color: var(--danger); background: transparent; }
@@ -51,22 +52,22 @@ h2 { font-size: 1.1rem; margin: 22px 0 8px; color: var(--muted); text-transform:
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.toggle { min-height: var(--tap); border-radius: 14px; border: 2px solid var(--line); background: transparent;
+.toggle { min-height: var(--tap); border-radius: 10px; border: 2px solid var(--line); background: transparent;
   color: var(--text); font-size: 1rem; font-weight: 600; padding: 8px; cursor: pointer; }
 .toggle.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 
-.capture-btn { min-height: 120px; font-size: 1.2rem; display: flex; flex-direction: column;
+.capture-btn { min-height: 84px; font-size: 1.1rem; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 6px; }
-.capture-btn .icon { font-size: 2.2rem; }
+.capture-btn .icon { font-size: 1.8rem; }
 
 input[type=text], input[type=number], input[type=datetime-local], textarea {
-  width: 100%; min-height: var(--tap); border-radius: 14px; border: 2px solid var(--line);
-  background: #0e2740; color: var(--text); font-size: 1.1rem; padding: 10px 14px; }
-textarea { min-height: 120px; }
+  width: 100%; min-height: var(--tap); border-radius: 10px; border: 2px solid var(--line);
+  background: #0e2740; color: var(--text); font-size: 1rem; padding: 8px 12px; }
+textarea { min-height: 96px; }
 label.field { display: block; margin: 10px 0; }
 label.field span { display: block; color: var(--muted); font-size: .9rem; margin-bottom: 4px; }
 .check { display: flex; align-items: center; gap: 12px; min-height: var(--tap); font-size: 1rem; }
-.check input { width: 32px; height: 32px; flex: 0 0 32px; }
+.check input { width: 24px; height: 24px; flex: 0 0 24px; }
 .check.consent { align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
 
 .card { background: var(--panel); border-radius: 16px; padding: 14px 16px; margin: 10px 0; display: block;
@@ -82,10 +83,10 @@ label.field span { display: block; color: var(--muted); font-size: .9rem; margin
 
 .map { height: 320px; border-radius: 16px; overflow: hidden; margin: 8px 0; }
 .thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
-.thumb { position: relative; width: 96px; height: 96px; border-radius: 12px; overflow: hidden; background: var(--panel);
+.thumb { position: relative; width: 80px; height: 80px; border-radius: 12px; overflow: hidden; background: var(--panel);
   display: flex; align-items: center; justify-content: center; font-size: 2rem; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; }
-.thumb button { position: absolute; top: 2px; right: 2px; width: 36px; height: 36px; border-radius: 50%;
+.thumb button { position: absolute; top: 2px; right: 2px; width: 30px; height: 30px; min-height: 0; border-radius: 50%;
   border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 1.1rem; }
 details summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--muted); }
 .row { display: flex; gap: 10px; }
@@ -96,13 +97,13 @@ details summary { min-height: var(--tap); display: flex; align-items: center; cu
 .grid4 .toggle, .grid5 .toggle, .grid6 .toggle { padding: 4px; }
 fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 8px; }
-.seg .toggle { min-height: 72px; font-size: 1.05rem; }
-.seg-small .toggle { min-height: 52px; font-size: .95rem; }
+.seg .toggle { min-height: 52px; font-size: 1rem; }
+.seg-small .toggle { min-height: 42px; font-size: .9rem; }
 .info { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--accent); font-size: 1.3rem; }
 .test-label { font-family: ui-monospace, Consolas, monospace; font-size: 1.1rem; color: var(--accent); margin: 8px 0; }
 .pit-table { width: 100%; border-collapse: collapse; }
 .pit-table td { border-bottom: 1px solid var(--line); padding: 8px 4px; }
-.wide-toggle { width: 100%; min-height: 64px; font-size: 1.05rem; display: flex; align-items: center; gap: 10px; text-decoration: none; margin: 6px 0; padding: 0 16px; }
+.wide-toggle { width: 100%; min-height: var(--tap); font-size: 1rem; display: flex; align-items: center; gap: 10px; text-decoration: none; margin: 6px 0; padding: 0 16px; }
 
 /* Main map screen (O-20) */
 .mapscreen { position: fixed; inset: 0; }
@@ -157,7 +158,7 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 /* Terrain filter aspect rose (O-24) */
 .rose { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 320px; margin: 0 auto; }
-.rose .toggle { min-height: 64px; font-size: 1.1rem; }
+.rose .toggle { min-height: 48px; font-size: 1rem; }
 .rose-centre { display: flex; align-items: center; justify-content: center; font-size: 1.8rem; }
 
 /* Report period in the settings sheet: a compact segmented control */

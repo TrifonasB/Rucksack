@@ -9,6 +9,9 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
 - **O-01 — Scope: observations only.** A focused field-observation tool, not the full app. Observations land in the database the full app will use later.
 - **O-02 — Made for snow, storms and gloves.**
   - Very large touch targets, high contrast, few taps, readable in bright snow and in a storm; usable with gloves (big buttons, no small sliders or tiny pickers).
+  - *Changed 2026-12-02 (author's request: a more minimal UI):* sizes made compact across the app.
+    - Forms: 16 px type and 46 px touch targets, still above the usual 44 px minimum. The map screen is a little smaller still.
+    - Contrast, few taps and no tiny pickers stay. Whether the targets are big enough with gloves is to be checked in the field with the guide group (D-38 phase 1).
   - **Two ways to report:**
     1. **On site — capture first, describe later.** One tap starts a draft: GPS position and time are taken automatically; the user can just shoot **photos, video or a voice note**, and leave. Back home (or in the hut) they **review, add details and submit**.
     2. **After the fact.** Pick the location on a map, attach photos, video and observations.
