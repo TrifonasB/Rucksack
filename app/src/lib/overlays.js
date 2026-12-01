@@ -61,9 +61,29 @@ function rowLat(z, y, row, size) {
   return (180 / Math.PI) * Math.atan(Math.sinh(n))
 }
 
+// The part of a coarser DEM tile under one over-zoomed map tile, resampled bilinearly to `out`
+// pixels, so lines and shading stay smooth instead of turning into enlarged blocks.
+function resample(h, size, scale, ox, oy, out) {
+  const r = new Float32Array(out * out)
+  const step = size / scale / out
+  for (let row = 0; row < out; row++) {
+    const sy = Math.min(Math.max(oy + (row + 0.5) * step - 0.5, 0), size - 1)
+    const y0 = Math.floor(sy), y1 = Math.min(y0 + 1, size - 1), fy = sy - y0
+    for (let col = 0; col < out; col++) {
+      const sx = Math.min(Math.max(ox + (col + 0.5) * step - 0.5, 0), size - 1)
+      const x0 = Math.floor(sx), x1 = Math.min(x0 + 1, size - 1), fx = sx - x0
+      const top = h[y0 * size + x0] * (1 - fx) + h[y0 * size + x1] * fx
+      const bot = h[y1 * size + x0] * (1 - fx) + h[y1 * size + x1] * fx
+      r[row * out + col] = top * (1 - fy) + bot * fy
+    }
+  }
+  return r
+}
+
 /**
  * A Leaflet layer whose 512 px tiles are painted from the DEM tile at the same position.
- * paint(h, size, z, y, out) fills `out` (RGBA) from heights `h`.
+ * paint(h, size, z, y, out, mapZoom) fills `out` (RGBA) from heights `h`.
+ * opts.smooth: when over-zoomed, resample the heights to full resolution before painting.
  */
 function demLayer(paint, opts = {}) {
   const Layer = L.GridLayer.extend({
@@ -77,8 +97,17 @@ function demLayer(paint, opts = {}) {
       while (z > DEM_MAX_Z) { z -= 1; x = Math.floor(x / 2); y = Math.floor(y / 2); scale *= 2 }
       demTile(z, x, y).then(({ h, size }) => {
         const ctx = canvas.getContext('2d')
+        if (scale > 1 && opts.smooth) {
+          const sub = size / scale
+          const hr = resample(h, size, scale, (coords.x - x * scale) * sub, (coords.y - y * scale) * sub, 512)
+          const img = ctx.createImageData(512, 512)
+          paint(hr, 512, coords.z - 1, coords.y, img.data, coords.z)
+          ctx.putImageData(img, 0, 0)
+          done(null, canvas)
+          return
+        }
         const img = ctx.createImageData(size, size)
-        paint(h, size, z, y, img.data)
+        paint(h, size, z, y, img.data, coords.z)
         if (scale === 1) {
           ctx.putImageData(img, 0, 0)
         } else {
@@ -97,7 +126,7 @@ function demLayer(paint, opts = {}) {
     },
   })
   return new Layer({ tileSize: 512, minZoom: opts.minZoom ?? 9, maxZoom: 18, opacity: opts.opacity ?? 0.55,
-    attribution: DEM_ATTRIBUTION, className: 'terrain-overlay', zIndex: 300 })
+    attribution: DEM_ATTRIBUTION, className: opts.className ?? 'terrain-overlay', zIndex: opts.zIndex ?? 300 })
 }
 
 // Slope and aspect from a 3×3 neighbourhood (Horn's method), edges clamped to the tile.
@@ -156,6 +185,72 @@ export function filterLayer({ aspects, minSlope, minElev }) {
       out[i * 4] = 230; out[i * 4 + 1] = 20; out[i * 4 + 2] = 60; out[i * 4 + 3] = 255
     })
   }, { minZoom: 10, opacity: 0.6 })
+}
+
+// ---- Background relief (drawn by us, so its strength can follow the zoom) ----
+
+// Shaded relief: light from the NW at 45°. Slopes darker than flat ground are shaded, lighter
+// ones get a soft highlight; flat ground stays clear. Kept light when zoomed out.
+const LIGHT_AZ = 315
+const LIGHT_ZEN = 45
+const COS_ZEN = Math.cos((LIGHT_ZEN * Math.PI) / 180)
+const SIN_ZEN = Math.sin((LIGHT_ZEN * Math.PI) / 180)
+
+function reliefStrength(mapZoom) {
+  if (mapZoom <= 8) return 0.22
+  if (mapZoom <= 10) return 0.3
+  if (mapZoom <= 12) return 0.4
+  return 0.48
+}
+
+export function hillshadeLayer() {
+  return demLayer((h, size, z, y, out, mapZoom) => {
+    const dark = reliefStrength(mapZoom) * 255
+    const light = dark * 0.5
+    gradient(h, size, z, y, (i, slope, aspect) => {
+      const s = (slope * Math.PI) / 180
+      const lit = COS_ZEN * Math.cos(s) + SIN_ZEN * Math.sin(s) * Math.cos(((LIGHT_AZ - aspect) * Math.PI) / 180)
+      const d = lit - COS_ZEN
+      if (d < 0) {
+        out[i * 4] = 30; out[i * 4 + 1] = 35; out[i * 4 + 2] = 50
+        out[i * 4 + 3] = Math.min(1, -d / COS_ZEN) * dark
+      } else {
+        out[i * 4] = 255; out[i * 4 + 1] = 255; out[i * 4 + 2] = 250
+        out[i * 4 + 3] = Math.min(1, d / (1 - COS_ZEN)) * light
+      }
+    })
+  }, { minZoom: 6, opacity: 1, smooth: true, className: 'relief-layer', zIndex: 50 })
+}
+
+// Contour lines: none when zoomed far out, sparse and faint at mid zoom, denser and stronger close up.
+// Every index line (bold) is a multiple of the larger interval.
+function contourStyle(mapZoom) {
+  if (mapZoom <= 10) return null
+  if (mapZoom === 11) return { step: 100, index: 500, a: 0.16, ai: 0.3 }
+  if (mapZoom === 12) return { step: 50, index: 250, a: 0.2, ai: 0.36 }
+  if (mapZoom <= 14) return { step: 20, index: 100, a: 0.26, ai: 0.46 }
+  return { step: 10, index: 50, a: 0.3, ai: 0.5 }
+}
+
+export function contourLayer() {
+  return demLayer((h, size, z, y, out, mapZoom) => {
+    const st = contourStyle(mapZoom)
+    if (!st) return
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const i = r * size + c
+        const v = h[i]
+        const right = c + 1 < size ? h[i + 1] : v
+        const down = r + 1 < size ? h[i + size] : v
+        const band = Math.floor(v / st.step)
+        if (band === Math.floor(right / st.step) && band === Math.floor(down / st.step)) continue
+        const ib = Math.floor(v / st.index)
+        const isIndex = ib !== Math.floor(right / st.index) || ib !== Math.floor(down / st.index)
+        out[i * 4] = 120; out[i * 4 + 1] = 85; out[i * 4 + 2] = 50
+        out[i * 4 + 3] = (isIndex ? st.ai : st.a) * 255
+      }
+    }
+  }, { minZoom: 11, opacity: 1, smooth: true, className: 'relief-layer', zIndex: 60 })
 }
 
 // Terrain above the chosen elevation, shaded blue (the bulletin's band boundary, O-24)

@@ -33,6 +33,16 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Map tiles already viewed stay available offline (no bulk download: tile policies, O-20)
         runtimeCaching: [{
+          // OSM's tile policy asks clients to respect its caching headers: keep viewed tiles a week
+          // and refresh them in the background
+          urlPattern: /^https:\/\/tile\.openstreetmap\.org\//,
+          handler: 'StaleWhileRevalidate',
+          options: {
+            cacheName: 'osm-tiles',
+            expiration: { maxEntries: 2000, maxAgeSeconds: 7 * 86400 },
+            cacheableResponse: { statuses: [0, 200] },
+          },
+        }, {
           urlPattern: /^https:\/\/([a-c]\.tile-cyclosm\.openstreetmap\.fr|[a-c]\.tile\.opentopomap\.org|tiles\.maps\.eox\.at|tiles\.mapterhorn\.com)\//,
           handler: 'CacheFirst',
           options: {

@@ -1,10 +1,24 @@
 // Map backgrounds and pin styles (O-20).
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
 import L from 'leaflet'
+import { contourLayer, hillshadeLayer } from './overlays.js'
 
 export const GREECE = [39.0, 22.0]
 
 export const BASES = {
+  // Default: the OpenStreetMap standard map (no relief or contours of its own), softened, with our own
+  // shaded relief and contours on top, light when zoomed out (drawn from the GLO-30 elevation tiles).
+  relief: {
+    label: ['Ανάγλυφο (Rucksack)', 'Relief (Rucksack)'],
+    make: () => L.layerGroup([
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, className: 'base-soft',
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }),
+      hillshadeLayer(),
+      contourLayer(),
+    ]),
+  },
   cyclosm: {
     label: ['CyclOSM', 'CyclOSM'],
     make: () => L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', {
@@ -33,7 +47,7 @@ function storedBase() {
 }
 export function initialBase() {
   const b = storedBase()
-  return BASES[b] ? b : 'cyclosm'
+  return BASES[b] ? b : 'relief'
 }
 export function rememberBase(b) {
   try { localStorage.setItem('base', b) } catch { /* private mode */ }

@@ -152,6 +152,8 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .legend-item i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
 .legend-zoom { margin: 2px 0; color: var(--accent); }
 .terrain-overlay { image-rendering: pixelated; }
+/* Default background: soften the OSM colours (forest, farmland) so relief and overlays read clearly */
+.base-soft { filter: saturate(0.25) brightness(1.08) contrast(0.88); }
 
 /* Pins: conditions = circle, pit = square; red = signs of instability or avalanches (O-20) */
 .pin { width: 22px; height: 22px; border: 3px solid #0b1d2e; background: #ffcc33; box-shadow: 0 0 0 2px rgba(255,255,255,.8); }
