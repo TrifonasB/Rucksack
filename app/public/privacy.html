@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rucksack — Απόρρητο / Privacy</title>
+<style>
+  :root { color-scheme: light dark; --bg: #ffffff; --text: #16202a; --muted: #5b6b7a; --line: #d8e0e7; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0b1d2e; --text: #f4f8fb; --muted: #a9bfd1; --line: #2c4d6b; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.15rem; margin-top: 1.8em; }
+  .muted { color: var(--muted); } hr { border: 0; border-top: 1px solid var(--line); margin: 40px 0; }
+  a { color: inherit; } nav a { margin-right: 16px; }
+</style>
+</head>
+<body>
+<main>
+<nav><a href="#el">Ελληνικά</a><a href="#en">English</a><a href="./">Rucksack</a></nav>
+
+<section id="el" lang="el">
+<h1>Πολιτική απορρήτου — Rucksack, παρατηρήσεις χιονιού</h1>
+<p class="muted">Έκδοση 1 · 1 Δεκεμβρίου 2026</p>
+
+<h2>Ποιος είναι υπεύθυνος</h2>
+<p>Το Rucksack είναι ένα μη εμπορικό έργο ανοιχτού κώδικα (github.com/TrifonasB/Rucksack) για την ασφάλεια στο ελληνικό χειμερινό βουνό. Υπεύθυνος επεξεργασίας είναι ο συντηρητής του έργου. Επικοινωνία: <a href="mailto:tritsosbitsakos@gmail.com">tritsosbitsakos@gmail.com</a>.</p>
+
+<h2>Τι δεδομένα συλλέγουμε</h2>
+<ul>
+<li><strong>Λογαριασμός:</strong> όταν συνδέεστε με Google λαμβάνουμε το email, το όνομα και την εικόνα του λογαριασμού σας. Το email δεν δημοσιεύεται ποτέ. Δημόσιο είναι μόνο το ψευδώνυμο που επιλέγετε.</li>
+<li><strong>Παρατηρήσεις:</strong> θέση (GPS ή σημείο στον χάρτη), ώρα, ό,τι συμπληρώνετε (σημάδια αστάθειας, χιόνι, επιφάνεια, σημειώσεις) και, όταν ενεργοποιηθεί η αποστολή τους, φωτογραφίες, βίντεο και ηχογραφήσεις. Σε βίντεο και ηχογραφήσεις μπορεί να ακούγεται η φωνή σας ή να φαίνονται πρόσωπα — αποφύγετε τρίτα πρόσωπα.</li>
+<li><strong>Πρόχειρα:</strong> μένουν μόνο στο κινητό σας μέχρι να τα στείλετε.</li>
+<li><strong>Τεχνικά:</strong> οι πάροχοι φιλοξενίας καταγράφουν διευθύνσεις IP και στοιχεία συσκευής για λειτουργία και ασφάλεια.</li>
+</ul>
+
+<h2>Γιατί και με ποια βάση</h2>
+<p>Για τη συλλογή παρατηρήσεων πεδίου που βοηθούν στην εκτίμηση του κινδύνου χιονοστιβάδων στα ελληνικά βουνά και στην έρευνα γι' αυτό. Νομική βάση είναι η συγκατάθεσή σας (άρθρο 6 παρ. 1 στοιχ. α΄ ΓΚΠΔ), που δίνετε κατά την εγγραφή και μπορείτε να ανακαλέσετε οποτεδήποτε.</p>
+
+<h2>Τι γίνεται δημόσιο</h2>
+<p>Μετά από έλεγχο, οι παρατηρήσεις δημοσιεύονται σε χάρτη και ως ανοιχτά δεδομένα με άδεια CC BY 4.0, με το ψευδώνυμό σας. Η θέση δημοσιεύεται ακριβής, εκτός αν επιλέξετε στρογγυλοποίηση περίπου 1 χλμ. Μπορείτε να διαγράψετε τις παρατηρήσεις σας. Αντίγραφα που έχουν ήδη κατεβάσει τρίτοι υπό την άδεια CC BY δεν μπορούμε να τα ανακαλέσουμε.</p>
+
+<h2>Πάροχοι</h2>
+<ul>
+<li>Supabase (βάση δεδομένων και σύνδεση· διακομιστές στην ΕΕ)</li>
+<li>Google (σύνδεση με λογαριασμό Google)</li>
+<li>GitHub Pages (φιλοξενία της εφαρμογής)</li>
+<li>Cloudflare R2 (αποθήκευση φωτογραφιών, βίντεο, ήχου — όταν ενεργοποιηθεί)</li>
+<li>Open-Meteo (υπολογισμός υψομέτρου και κλίσης: λαμβάνει τις συντεταγμένες της παρατήρησης, όχι στοιχεία σας)</li>
+<li>OpenStreetMap (πλακίδια χάρτη: λαμβάνει τη διεύθυνση IP σας)</li>
+</ul>
+<p>Ορισμένοι πάροχοι μπορεί να επεξεργάζονται δεδομένα εκτός ΕΕ, με τις εγγυήσεις που προβλέπει ο ΓΚΠΔ (π.χ. τυποποιημένες συμβατικές ρήτρες).</p>
+
+<h2>Πόσο κρατάμε τα δεδομένα</h2>
+<p>Τον λογαριασμό και τις παρατηρήσεις όσο υπάρχει ο λογαριασμός σας ή μέχρι να τα διαγράψετε. Με τη διαγραφή του λογαριασμού διαγράφονται και οι παρατηρήσεις σας από τη βάση.</p>
+
+<h2>Τα δικαιώματά σας</h2>
+<p>Πρόσβαση, διόρθωση, διαγραφή, φορητότητα, περιορισμός, ανάκληση συγκατάθεσης: γράψτε στη διεύθυνση επικοινωνίας. Έχετε επίσης δικαίωμα καταγγελίας στην Αρχή Προστασίας Δεδομένων Προσωπικού Χαρακτήρα (www.dpa.gr).</p>
+
+<h2>Όχι δελτίο χιονοστιβάδων</h2>
+<p>Οι παρατηρήσεις είναι μη επαληθευμένες αναφορές πεδίου, όχι δελτίο κινδύνου. Η απόφαση στο βουνό είναι πάντα δική σας.</p>
+</section>
+
+<hr>
+
+<section id="en" lang="en">
+<h1>Privacy policy — Rucksack snow observations</h1>
+<p class="muted">Version 1 · 1 December 2026</p>
+
+<h2>Who is responsible</h2>
+<p>Rucksack is a non-commercial open-source project (github.com/TrifonasB/Rucksack) for safety in the Greek winter mountains. The controller is the project's maintainer. Contact: <a href="mailto:tritsosbitsakos@gmail.com">tritsosbitsakos@gmail.com</a>.</p>
+
+<h2>What we collect</h2>
+<ul>
+<li><strong>Account:</strong> when you sign in with Google we receive your account's email, name and picture. Your email is never published; only the nickname you choose is public.</li>
+<li><strong>Observations:</strong> position (GPS or a point on the map), time, what you enter (signs of instability, snow, surface, notes) and, once uploading is enabled, photos, video and voice recordings. Videos and recordings may contain your voice or faces; please avoid filming other people.</li>
+<li><strong>Drafts:</strong> stay only on your phone until you send them.</li>
+<li><strong>Technical:</strong> hosting providers log IP addresses and device details for operation and security.</li>
+</ul>
+
+<h2>Why, and on what basis</h2>
+<p>To collect field observations that help assess avalanche danger in the Greek mountains and research it. The legal basis is your consent (GDPR Art. 6(1)(a)), given at sign-up and revocable at any time.</p>
+
+<h2>What becomes public</h2>
+<p>After review, observations are published on a map and as open data under CC BY 4.0, with your nickname. The position is published exactly unless you choose rounding to about 1 km. You can delete your observations. Copies others have already downloaded under CC BY cannot be recalled.</p>
+
+<h2>Providers</h2>
+<ul>
+<li>Supabase (database and sign-in; servers in the EU)</li>
+<li>Google (Google sign-in)</li>
+<li>GitHub Pages (hosting the app)</li>
+<li>Cloudflare R2 (storage for photos, video, audio — once enabled)</li>
+<li>Open-Meteo (elevation and slope lookup: receives the observation's coordinates, not your details)</li>
+<li>OpenStreetMap (map tiles: receives your IP address)</li>
+</ul>
+<p>Some providers may process data outside the EU under the safeguards the GDPR provides (e.g. standard contractual clauses).</p>
+
+<h2>How long we keep data</h2>
+<p>Your account and observations for as long as your account exists or until you delete them. Deleting your account also deletes your observations from the database.</p>
+
+<h2>Your rights</h2>
+<p>Access, rectification, erasure, portability, restriction, withdrawal of consent: write to the contact address. You may also complain to the Hellenic Data Protection Authority (www.dpa.gr).</p>
+
+<h2>Not an avalanche bulletin</h2>
+<p>Observations are unverified field reports, not a danger bulletin. The decision in the mountains is always yours.</p>
+</section>
+</main>
+</body>
+</html>
