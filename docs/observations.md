@@ -73,6 +73,15 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
 - **O-26 — Time (agreed 2026-12-01).** The map shows **today only**. A separate **forecast screen** shows the results day by day (design to follow).
 - **O-27 — Before the model exists (agreed 2026-12-01).** Range outlines are shown with "No rating yet", so the layout is in place from the start.
 - **O-28 — Range outlines (agreed 2026-12-01).** Drawn from the elevation model (area above about 1,200 m around each of the 14 ranges, D-09); the author corrects them on the map.
+- **O-29 — Live map and range alerts (note, 2026-12-01; not designed yet).** New observations should update the map live, and could notify users who are in, or follow, the same range (for example "whumpfs and shooting cracks reported on N slopes at 2,100 m, Vardousia, 20 min ago").
+  - Technically: live database updates to open apps (Supabase Realtime); Web Push notifications to installed apps (needs permission; on iPhone only for apps added to the home screen).
+  - Open questions for the design round:
+    - **Unreviewed or reviewed?** Speed matters for alerts, but O-08 publishes only after review. Possibly: alert immediately for verified observers' reports, after review for others, always labelled.
+    - **Who gets them:** users who choose ranges to follow (no location tracking) versus users currently near the range (needs their position, a privacy question).
+    - **What triggers an alert:** every observation, or only signs of instability and avalanches seen.
+    - **Avoiding alarm fatigue and over-reliance:** an alert is a field report, not a bulletin; no alert never means safe.
+    - **Link to the danger layer:** live observations feed option (2)/(3) of O-24.
+  - Scale note for the wider release (D-38): Realtime connections and push volume limits on the free plan.
 - **O-18 — Snow pits are stored as CAAML v6 profiles** (the standard snow-profile format), so they can be exchanged with other services and, through AWSOME's `Caamofile`, start SNOWPACK runs from an observed Greek pit (D-37). The simple form (thickness, hardness, crust/ice/facets/wet marks, ECT) maps onto CAAML v6; quick observations and media are stored alongside.
 - **O-17 — Keep the backend live.** Supabase free projects pause after 7 days without activity and do **not** resume on their own (the owner restores them from the dashboard; long-paused projects can't be restored there).
   - **Now:** a scheduled GitHub Actions job makes a small real database request every 2–3 days and checks that the app is up; if not, it emails the author. ⚠ Confirm that such a request counts as activity before relying on it; the alert covers a miss either way.
