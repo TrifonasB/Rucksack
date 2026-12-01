@@ -97,6 +97,7 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
 
   Not available from AWSOME: an EAWS Matrix → danger-level step (ours to write; `qmah` has useful size and depth logic but is research code with bugs), the NVE SNOWPACK branch for wind drift, precipitation bias correction, bulletin archive tools.
 - **D-36 — Assumptions register (agreed 2026-11-30).** Every assumption is recorded in [assumptions.md](assumptions.md) with its evidence, test and status (`open` → `testing` → `accepted` / `rejected`). Nothing becomes part of the rule system on an assumption that isn't accepted; acceptance needs the listed test, never a single case. Rules cite the assumption IDs they depend on, and briefings mark anything resting on an unaccepted assumption as "unvalidated".
+- **D-39 — Expert sign-off on the full rule list (agreed 2026-12-01).** No candidate rule is dropped along the way, M1 included: test results are recorded as evidence, not used to discard. When all tests are finished, every candidate rule (each with its assumptions, test results and the model signal that fires it) goes on one list to experts for a final OK. Only rules they approve enter the rule system. This replaces the author's keep/change/drop review of M1–M14 ([sources/avalanche-safety-greece.md](sources/avalanche-safety-greece.md), section 2): all of them stay candidates until the expert review.
 
 ## 6. Testing
 

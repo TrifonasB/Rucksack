@@ -17,10 +17,11 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
    - Chelmos 2022 case; bulletin days in comparison regions (A-05, A-07–A-09).
 3. **Observations app, first draft** ([observations.md](observations.md), O-01–O-17): PWA in Vue, Supabase (database, login) + Cloudflare R2 (media), Google + email login, keep-alive job. **User:** create the accounts following [setup/observations-accounts.md](setup/observations-accounts.md) (steps 1–2 first; 3 when the build reaches media). Launch with Google sign-in only; email login (step 4) waits for the domain (O-14, O-10).
 4. **Assumptions register** ([assumptions.md](assumptions.md), D-36): keep it current; every rule cites the assumptions it depends on.
-5. **Avalanche Safety in Greece bulletins** ([sources/avalanche-safety-greece.md](sources/avalanche-safety-greece.md), A-25): the author reviews mechanisms M1–M14; kept ones become assumptions with tests. First test, done 2026-12-01: on the M1 dates SNOWPACK mostly has new snow on a fresh crust without facets, so M1 is not covered by the facet rule (A-22) and stays a separate candidate. Also:
+5. **Avalanche Safety in Greece bulletins** ([sources/avalanche-safety-greece.md](sources/avalanche-safety-greece.md), A-25): mechanisms M1–M14 all stay candidates (D-39) and each becomes an assumption with a test. First test, done 2026-12-01: on the M1 dates SNOWPACK mostly has new snow on a fresh crust without facets, so M1 is not covered by the facet rule (A-22) and is kept as A-26. Also:
    - an **icy-surface / fall warning** in briefings, separate from avalanche problems (falls on ice after small slides, long rescue times);
    - their climate observations feed the Greek snow-climate classification (T2-4).
 6. Rule sessions, one avalanche problem at a time (D-19). The rules estimate stability, frequency and size per problem, then apply the EAWS Matrix (bibliography, tier 1 key finding).
+7. **Expert sign-off (D-39), after all tests:** one list of every candidate rule (M1–M14, A-22 and the rest), each with its assumptions, test results and model signal, sent to experts for a final OK.
 
 ## Release 1
 
