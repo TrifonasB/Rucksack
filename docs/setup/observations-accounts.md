@@ -29,7 +29,11 @@ Steps 1 and 2 are enough for the first build: Google sign-in and a working datab
    - Organization: your personal one (free plan).
    - Name: `rucksack`.
    - Database password: generate a strong one and keep it in your password manager. 🔴 It's needed only for direct database access; the app never uses it.
-   - Region: **Central EU (Frankfurt)**, the closest to Greece and inside the EU (GDPR).
+   - Region: **Europe** (or Central EU / Frankfurt where listed): close to Greece and inside the EU (GDPR).
+   - Security options:
+     - **Enable Data API: on.** The app reads and writes through it.
+     - **Automatically expose new tables: off.** Each table is opened explicitly in the database scripts, so nothing becomes reachable by accident.
+     - **Automatic RLS on new tables: on.** Every table starts locked; the scripts add the access rules.
 3. Wait until the project is ready (about 2 minutes).
 4. **Project Settings → API** (or "Data API" / "API Keys"), and note:
    - Project URL, `https://<ref>.supabase.co` 🟢
