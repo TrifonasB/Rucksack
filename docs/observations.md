@@ -62,6 +62,17 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
   - Photo, video and voice in both.
 - **O-22 — Quick and detailed forms (agreed 2026-12-01).** Each report opens as a one-screen quick form; a "Detailed" switch keeps what was entered. The detailed pit form (grain type and size, temperatures, density, CT / Rutschblock / PST; CAAML v6) is built together with the quick one, because the first users are IFMGA guides.
 - **O-23 — Test instructions later (agreed 2026-12-01).** ⓘ slots next to every test field now; the texts (safe pit site, digging, hand hardness, ECT, CT) are written for the wider release and reviewed by one of the guides.
+- **O-24 — Map overlays (agreed 2026-12-01).** Each can be switched on and combined:
+  - **slope angle** (< 27°, 27–30° amber per T-05, 30–35, 35–40, 40–45, > 45°), **aspect** (8 colours), **elevation bands**: computed once from the Copernicus 30 m model as self-hosted tiles (A-21 applies);
+  - **avalanche danger** per range and elevation band (not per slope: EAWS-SCALE), shown per O-19 / D-38;
+  - **"where today's problems are"**: slopes over 30° matching the day's problem aspects and elevations, presented as terrain where the problem applies, not as a level per slope;
+  - **avalanche terrain** (release areas and runouts; AWSOME `avapra` / `terragrids`, D-37 step 5), after a check against known Greek avalanche paths (an assumption to register).
+  - Proposed build order: slope / aspect / elevation → danger (when the first rules exist) → problem terrain → avalanche terrain.
+  - Observations and danger, proposed: (1) recent observations shown in the range panel now; (2) reviewer adjustment with a written reason ("adjusted by observation") with the danger layer; (3) automatic adjustment later, as a rule through D-36 / D-38.
+- **O-25 — Range panel (agreed 2026-12-01).** Tapping a range shows, in EAWS information-pyramid order: level per elevation band; avalanche problems with their aspect-elevation rose; stability, frequency and size behind each level; the "why" of every rule that fired (D-21); recent observations in the range; "Experimental — model under test, not a bulletin".
+- **O-26 — Time (agreed 2026-12-01).** The map shows **today only**. A separate **forecast screen** shows the results day by day (design to follow).
+- **O-27 — Before the model exists (agreed 2026-12-01).** Range outlines are shown with "No rating yet", so the layout is in place from the start.
+- **O-28 — Range outlines (agreed 2026-12-01).** Drawn from the elevation model (area above about 1,200 m around each of the 14 ranges, D-09); the author corrects them on the map.
 - **O-18 — Snow pits are stored as CAAML v6 profiles** (the standard snow-profile format), so they can be exchanged with other services and, through AWSOME's `Caamofile`, start SNOWPACK runs from an observed Greek pit (D-37). The simple form (thickness, hardness, crust/ice/facets/wet marks, ECT) maps onto CAAML v6; quick observations and media are stored alongside.
 - **O-17 — Keep the backend live.** Supabase free projects pause after 7 days without activity and do **not** resume on their own (the owner restores them from the dashboard; long-paused projects can't be restored there).
   - **Now:** a scheduled GitHub Actions job makes a small real database request every 2–3 days and checks that the app is up; if not, it emails the author. ⚠ Confirm that such a request counts as activity before relying on it; the alert covers a miss either way.
