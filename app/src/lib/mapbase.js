@@ -142,10 +142,6 @@ const RASTERS = {
     tiles: ['a', 'b', 'c'].map((s) => `https://${s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png`), maxzoom: 18,
     attribution: '<a href="https://www.cyclosm.org">CyclOSM</a> | © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   },
-  satellite: {
-    tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], maxzoom: 15,
-    attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016)',
-  },
 }
 
 // Esri World Imagery (sharp aerial photos, mostly summer). Needs an ArcGIS Location Platform API key
@@ -161,8 +157,7 @@ const ESRI_CACHE_DAYS = 7
 export const BASES = {
   relief: { label: ['Ανάγλυφο (Rucksack)', 'Relief (Rucksack)'] },
   cyclosm: { label: ['CyclOSM', 'CyclOSM'] },
-  ...(ARCGIS_KEY ? { esri: { label: ['Δορυφορικός υψηλής ανάλυσης (Esri)', 'Satellite, high resolution (Esri)'] } } : {}),
-  satellite: { label: ['Δορυφορικός (Sentinel-2)', 'Satellite (Sentinel-2)'] },
+  ...(ARCGIS_KEY ? { esri: { label: ['Δορυφορικός (Esri)', 'Satellite (Esri)'] } } : {}),
 }
 
 function buildStyle(lang) {
