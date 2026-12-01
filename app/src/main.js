@@ -21,6 +21,8 @@ const router = createRouter({
     { path: '/account', component: Account },
     { path: '/review', component: Review },
     { path: '/map', component: PublicMap },
+    // Unknown address (e.g. an older cached app opening a newer link): go home instead of a blank page.
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
