@@ -108,6 +108,22 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
   - Chelmos 5–6 Feb 2022 (mechanism unclear).
   - Olympus 28 Jan 2021 and Vasilitsa Jan 2021 (at the edge of the archive).
   - Extra details from the user as needed.
+- **D-38 — Release gate for the public danger layer (agreed 2026-12-01).** Until every condition below holds, the danger layer is shown only to reviewers and verified observers (O-19).
+
+  | | Condition | Pass mark |
+  |---|---|---|
+  | G1 | Dangerous days caught: comparison-region days rated 3 or higher on which we show 3 or higher | at least 85% |
+  | G2 | Overall agreement: exact level / within one level | at least 55% / at least 90% |
+  | G3 | Each avalanche problem scored separately (hits and false alarms); a problem that fails stays out of the public layer | per problem |
+  | G4 | No region collapses: leave-one-region-out, G1 in every region | at least 75% |
+  | G5 | Greek cases: Vardousia flagged (persistent problem on N–E, level 3 or higher); the other cases plausible; ASG problems and aspects matched on most bulletin days | reviewed by the author |
+  | G6 | Every assumption behind a public rule is `accepted` (D-36) | all |
+  | G7 | Disclaimer, lawyer check (O-09), published realistic expectations (D-28) | done |
+
+  - **Staged opening:** problems go public one at a time as each passes G1–G6 (e.g. new snow and wind slab first), with the layer marked as partial.
+  - **Phases:**
+    1. **Development MVP:** a small group of well-trained IFMGA guides uses the app and sees the experimental layer; their observations and feedback drive development.
+    2. **Before any wider release:** the system must scale and be safe for the public; **every benchmark above is re-run, strictly**, on the then-current pipeline and data, before the public sees a danger level.
 - **D-28 — Realistic expectations, published.** Research models with dense stations and SNOWPACK match Swiss danger levels 70–78% of the time. A rules-only system on coarse grids should expect about 55–65%, and weakest on persistent weak layers. The site states this.
 
 ## 7. Running and publishing

@@ -29,6 +29,7 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
 - **O-08 — Quality:** the author reviews each new observer's first reports before they go public; implausible values are flagged; certified people (guides, instructors, rescue teams) can be marked "verified observer"; every observation is labelled "unverified field report".
 - **O-09 — Legal minimum before launch:** privacy notice and consent at sign-up, the "not a bulletin" disclaimer, terms making submissions CC BY 4.0; Greek and English.
 - **O-10 — Rollout:** week 1 the author and trusted partners; then clubs, guides, EOOA instructors. GitHub Pages address for now, a proper domain later.
+  - **Refined 2026-12-01 (D-38):** the MVP is a development tool for a **small group of well-trained IFMGA guides**. A wider release waits until the system scales, is safe for the public, and passes the D-38 benchmarks again, strictly.
 
 - **O-11 — Points and badges that never reward risk.**
   - Points are awarded **after review**, weighted by usefulness: quick observation < pit with hardness and ECT < narrated video; a bonus for clear, useful reports.
