@@ -147,6 +147,9 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .base-name { font-size: .8rem; color: var(--muted); }
 .base-btn.on .base-thumb { border-color: var(--accent); }
 .base-btn.on .base-name { color: var(--accent); font-weight: 700; }
+.show-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-size: 1rem; }
+.show-row + .show-row { border-top: 1px solid var(--line); }
+.layers-sheet .hint + .filter-head, .show-row + .filter-head { margin-top: 16px; }
 .filter-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 6px; }
 .switch { position: relative; width: 60px; height: 34px; flex: none; border-radius: 17px; border: 0;
   background: var(--line); cursor: pointer; transition: background .15s; }

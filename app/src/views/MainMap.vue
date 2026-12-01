@@ -36,6 +36,39 @@ const stored = storedOverlays()
 const ov = ref({ filter: { ...DEFAULT_FILTER, ...(stored.filter || {}) } })
 const zoom = ref(START_ZOOM)
 
+// What the map shows (remembered on this phone): range names, the range highlight (fill), field reports.
+// With names and reports both on, names show when zoomed out and reports from SWITCH_ZOOM in, so the
+// two don't crowd each other; either one alone shows at every zoom.
+const SWITCH_ZOOM = 9
+function storedShow() {
+  try { return JSON.parse(localStorage.getItem('mapShow')) || {} } catch { return {} }
+}
+const show = ref({ labels: true, highlight: true, reports: true, ...storedShow() })
+const both = () => show.value.labels && show.value.reports
+
+function applyShow() {
+  if (!map) return
+  const vis = (on) => (on ? 'visible' : 'none')
+  for (const id of ['ranges-fill', 'ranges-edge']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(show.value.highlight))
+  if (map.getLayer('ranges-label')) {
+    map.setLayoutProperty('ranges-label', 'visibility', vis(show.value.labels))
+    map.setLayerZoomRange('ranges-label', 5.5, both() ? SWITCH_ZOOM : 24)
+  }
+  for (const id of ['blur-fill', 'blur-line']) {
+    if (!map.getLayer(id)) continue
+    map.setLayoutProperty(id, 'visibility', vis(show.value.reports))
+    map.setLayerZoomRange(id, both() ? SWITCH_ZOOM : 0, 24)
+  }
+  updatePins()
+  try { localStorage.setItem('mapShow', JSON.stringify(show.value)) } catch { /* private mode */ }
+}
+function updatePins() {
+  const visible = show.value.reports && (!both() || (map && map.getZoom() >= SWITCH_ZOOM))
+  for (const m of pins) m.getElement().style.display = visible ? '' : 'none'
+  if (!visible) for (const m of pins) if (m.getPopup()?.isOpen()) m.togglePopup()
+}
+function toggleShow(k) { show.value[k] = !show.value[k]; applyShow() }
+
 // Background thumbnails, loaded the first time the map settings open
 const thumbs = ref({})
 watch(() => sheet.value, (s) => {
@@ -137,6 +170,7 @@ async function drawRanges() {
     })
     map.on('mouseenter', 'ranges-label', () => { map.getCanvas().style.cursor = 'pointer' })
     map.on('mouseleave', 'ranges-label', () => { map.getCanvas().style.cursor = '' })
+    applyShow()
   } catch (e) {
     error.value = e.message
   }
@@ -161,7 +195,7 @@ onMounted(async () => {
   await nextTick()
   map = createMap(mapEl.value, { lang: lang.value, base: base.value })
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
-  map.on('zoomend', () => { zoom.value = map.getZoom() })
+  map.on('zoomend', () => { zoom.value = map.getZoom(); updatePins() })
   map.on('style.load', () => {
     map.addSource('blur', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
     map.addLayer({ id: 'blur-fill', type: 'fill', source: 'blur', paint: { 'fill-color': '#ffcc33', 'fill-opacity': 0.08 } })
@@ -220,6 +254,7 @@ async function load() {
     pins.push(new maplibregl.Marker({ element: pinElement(o) }).setLngLat(ll).setPopup(popupEl).addTo(map))
   }
   map.getSource('blur')?.setData({ type: 'FeatureCollection', features: blurred })
+  updatePins()
 }
 
 function locateMe() {
@@ -272,6 +307,15 @@ async function newReport() {
           <span class="base-name">{{ b.short[lang === 'en' ? 1 : 0] }}</span>
         </button>
       </div>
+
+      <!-- What the map shows -->
+      <div v-for="row in [['labels', '🏷️', 'showLabels'], ['highlight', '🟧', 'showHighlight'], ['reports', '📍', 'showReports']]"
+        :key="row[0]" class="show-row">
+        <span>{{ row[1] }} {{ t(row[2]) }}</span>
+        <button :class="['switch', { on: show[row[0]] }]" role="switch" :aria-checked="show[row[0]]" :aria-label="t(row[2])"
+          @click="toggleShow(row[0])"><span></span></button>
+      </div>
+      <p v-if="show.labels && show.reports" class="hint">{{ t('showBoth') }}</p>
 
       <div class="filter-head">
         <h2>🎯 {{ t('terrainFilter') }}</h2>

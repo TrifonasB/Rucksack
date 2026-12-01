@@ -31,6 +31,7 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
   - The background is chosen from one row of thumbnails (Relief, Topo, Satellite), Google-Maps style, all showing the same spot on Olympus.
     - The Topo and Satellite thumbnails are live tiles from their own servers.
     - The Relief thumbnail is drawn in the browser from the cached elevation tile.
+  - Switches for what the map shows: range names, range highlight, field reports (remembered on the phone). With names and reports both on, names show when zoomed out and reports from zoom 9.
   - Below it is the terrain filter, with an on/off switch. The separate slope, aspect and "terrain above" layers were removed on 2026-12-02, because the filter does the same job.
 
 - **Ranges (O-27, O-28):** 43 Greek ranges, each filled with a warm tint (lighter close up, faint under a terrain overlay), with their names in pills; names that would overlap are hidden, higher ranges first. A banner says there is no danger rating yet. Tapping a range's name opens the range panel (a tap elsewhere just moves the map): approximate summit and area, "No rating yet", and recent observations inside the range for the chosen period (O-24 option 1). Outlines are a draft from `tools/ranges/build_ranges.py`, to be corrected.
