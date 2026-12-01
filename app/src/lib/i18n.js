@@ -43,7 +43,7 @@ const T = {
   media: ['Αρχεία', 'Media'],
   mediaPending: ['Οι φωτογραφίες, τα βίντεο και η φωνή μένουν στο κινητό· η αποστολή τους έρχεται σύντομα.', 'Photos, video and voice stay on the phone for now; uploading them comes soon.'],
   where: ['Πού', 'Where'],
-  tapMap: ['Πατήστε στον χάρτη ή σύρετε την πινέζα.', 'Tap the map or drag the pin.'],
+  tapMap: ['Πατήστε στον χάρτη για μεγέθυνση, μετά πατήστε το σημείο ή σύρετε την πινέζα.', 'Tap the map to zoom in, then tap the spot or drag the pin.'],
   when: ['Πότε', 'When'],
   signs: ['Σημάδια αστάθειας', 'Signs of instability'],
   whumpf: ['Υπόκωφος ήχος (whumpf)', 'Whumpf'],

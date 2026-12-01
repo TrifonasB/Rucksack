@@ -69,7 +69,11 @@ function initMap() {
   }).addTo(map)
   if (loc) placeMarker(loc.lat, loc.lon)
   if (!sent.value) {
-    map.on('click', (e) => setLocation(e.latlng.lat, e.latlng.lng))
+    map.on('click', (e) => {
+      // A tap on the zoomed-out map only zooms in; the pin is placed once the map is close enough.
+      if (map.getZoom() < 12) { map.setView(e.latlng, Math.min(map.getZoom() + 4, 13)); return }
+      setLocation(e.latlng.lat, e.latlng.lng)
+    })
   }
 }
 
