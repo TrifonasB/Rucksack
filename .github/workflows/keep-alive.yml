@@ -1,0 +1,35 @@
+# Keep the free Supabase project from pausing after 7 idle days (O-17), and check the app is up.
+# A failed run emails the repo owner (GitHub's default notification for failed workflows).
+# Uses only public values from app/.env.
+name: keep-alive
+
+on:
+  schedule:
+    - cron: '17 6 */2 * *'  # every 2 days, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: app/.env
+          sparse-checkout-cone-mode: false
+      - name: Query the database through the Data API
+        run: |
+          set -a; . app/.env; set +a
+          code=$(curl -s -o /tmp/body -w '%{http_code}' \
+            "$VITE_SUPABASE_URL/rest/v1/published_observations?select=id&limit=1" \
+            -H "apikey: $VITE_SUPABASE_PUBLISHABLE_KEY")
+          echo "Data API answered $code"
+          cat /tmp/body; echo
+          test "$code" = 200
+      - name: Check the app page
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://trifonasb.github.io/Rucksack/)
+          echo "App answered $code"
+          test "$code" = 200

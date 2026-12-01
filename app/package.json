@@ -1,0 +1,25 @@
+{
+  "name": "rucksack-observations",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Rucksack field observations: snow and avalanche reports from Greek mountains",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "idb-keyval": "^6.3.0",
+    "leaflet": "^1.9.4",
+    "vue": "^3.5.46",
+    "vue-router": "^5.6.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.11",
+    "vite": "^8.4.0",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

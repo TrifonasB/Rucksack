@@ -9,6 +9,11 @@ vendor/
 __pycache__/
 *.pyc
 
+# Observations app (Node)
+node_modules/
+app/dist/
+app/dev-dist/
+
 # Trial and run outputs (regenerated from code)
 runs/
 

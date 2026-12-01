@@ -59,7 +59,7 @@ Free plan, as of this check: 500 MB database, 1 GB file storage, 5 GB transfer a
    - Audience: **External**.
    - Developer contact email: yours.
    - Leave the logo empty for now (adding a logo triggers Google's brand verification).
-   - Authorized domains: `supabase.co` and `github.io`.
+   - Authorized domains: `<ref>.supabase.co` (the full project domain) and `trifonasb.github.io`. Google rejects plain `supabase.co` and `github.io` ("must be a top private domain") because both are public suffixes.
 3. **Data Access (scopes):** only `openid`, `.../auth/userinfo.email` and `.../auth/userinfo.profile`. These basic scopes need no Google review.
 4. **Audience → Publish app** ("In production"). In testing mode only listed test users can sign in.
 5. **Clients → Create client:**
