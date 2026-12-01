@@ -48,6 +48,7 @@ Last reviewed: 2026-11-30.
 
 | A-23 | The Swiss layer-instability model (`punstable`, Mayer et al. 2022; threshold about 0.77) and `pwl` find persistent weak layers correctly in SNOWPACK runs driven by Open-Meteo for Greece | D-37 | Trained on Swiss station-driven SNOWPACK; tested by AWSOME against 40 seasons of their output. **Vardousia (2026-11-30):** with the persistent-grain condition, flags the weak layer on N/E at the right depth, not on S. **Counter-signal:** gives fresh new snow 0.7–0.86 everywhere, so it can't be used without the grain condition | Comparison regions (bulletin persistent-problem days vs others); more Greek cases | testing |
 | A-24 | AWSOME's Tirol operational setup (longwave from cloud cover inside SNOWPACK, 38° slopes, their filters) suits Greek runs | D-37 | Operational in Tyrol | Ninth Vardousia variant against the eight existing; comparison regions | open |
+| A-25 | The bulletins of Avalanche Safety in Greece (ANENA-certified guides, 2024–2026) are usable test labels for Greek days: danger level, problems, aspects, elevations ([sources/avalanche-safety-greece.md](sources/avalanche-safety-greece.md)) | D-24, rule sessions | 19 labelled posts; EAWS terms from 2026. **Caveats:** one team's desk forecasts for all of Greece, irregular, no pits published; one level (1 Feb 2026) was disputed with field data and the authors agreed specific slopes were nearer 3 | Compare with reported avalanches (Stefani 2024, Gerontovrachos and Gomarostalo 2026), resort bulletins (Kalavrita, Parnassos) and observations; ask the authors which bulletins rested on field visits | open |
 
 ## Terrain
 
@@ -60,3 +61,4 @@ Last reviewed: 2026-11-30.
 - 2026-11-30 — Register created with A-01 to A-21; A-05, A-07–A-10 moved to `testing` by the Vardousia trial.
 - 2026-11-30 — AVAPRO run on the Vardousia trial: A-15 to `testing` (partly failing); A-22 added (candidate whole-profile persistent-layer rule).
 - 2026-11-30 — `punstable` whole-profile search on the Vardousia trial: A-22 and A-23 to `testing` (promising, one case).
+- 2026-12-01 — A-25 added: Avalanche Safety in Greece bulletins as Greek test labels; their 14 described mechanisms (M1–M14) are candidate rules awaiting review.
