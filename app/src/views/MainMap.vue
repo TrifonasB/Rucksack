@@ -1,7 +1,7 @@
 <!-- Main screen: the map (O-20). Pins of published observations, background switch, menu, one ➕ (O-21).
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, featureBounds, gpsElement, initialBase, maplibregl,
@@ -10,7 +10,8 @@ import {
 import { ASPECTS, addOverlay, removeOverlay } from '../lib/overlays.js'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
-import { isReviewer, session, supabase } from '../lib/supabase.js'
+import { isReviewer, profile, session, signInWithGoogle, supabase } from '../lib/supabase.js'
+import Icon from '../components/Icon.vue'
 import { aspectName } from '../lib/terrain.js'
 import { lang, setLang, t } from '../lib/i18n.js'
 
@@ -21,6 +22,20 @@ const base = ref(initialBase())
 const sheet = ref(null) // null | 'menu' | 'layers'
 const draftCount = ref(0)
 const error = ref(null)
+const baseUrl = import.meta.env.BASE_URL
+
+// Who is signed in: Google picture (if any), public nickname, initials as the fallback avatar
+const avatarFailed = ref(false)
+const avatarUrl = computed(() => {
+  const m = session.value?.user?.user_metadata
+  return !avatarFailed.value && (m?.avatar_url || m?.picture) || null
+})
+const displayName = computed(() => profile.value?.nickname || session.value?.user?.user_metadata?.full_name
+  || session.value?.user?.email || '')
+const initials = computed(() => displayName.value.split(/[\s@._-]+/).filter(Boolean).slice(0, 2)
+  .map((w) => w[0].toUpperCase()).join('') || '?')
+watch(() => session.value?.user?.id, () => { avatarFailed.value = false })
+
 let map = null
 let pins = [] // maplibregl.Marker[]
 let me = null
@@ -298,12 +313,16 @@ async function newReport() {
 
     <div class="map-top">
       <div class="chips">
-        <button class="chip chip-map" @click="sheet = sheet === 'menu' ? null : 'menu'" :aria-label="t('menu')">
-          ☰<span v-if="draftCount" class="count">{{ draftCount }}</span>
+        <button :class="['chip', 'chip-map', 'menu-btn', { 'has-avatar': avatarUrl }]" @click="sheet = sheet === 'menu' ? null : 'menu'"
+          :aria-label="t('menu')">
+          <img v-if="avatarUrl" :src="avatarUrl" alt="" referrerpolicy="no-referrer" @error="avatarFailed = true">
+          <Icon v-else name="menu" />
+          <span v-if="draftCount" class="count">{{ draftCount }}</span>
         </button>
       </div>
       <div class="chips">
-        <button class="chip chip-map" @click="sheet = sheet === 'layers' ? null : 'layers'" :aria-label="t('mapLayers')">🗺️</button>
+        <button class="chip chip-map" @click="sheet = sheet === 'layers' ? null : 'layers'" :aria-label="t('mapLayers')">
+          <Icon name="layers" /></button>
       </div>
     </div>
 
@@ -389,13 +408,61 @@ async function newReport() {
       </router-link>
       <p class="hint">{{ t('outlineDraft') }}</p>
     </div>
-    <div v-if="sheet === 'menu'" class="sheet">
-      <router-link to="/drafts" class="toggle wide-toggle">📝 {{ t('drafts') }} <span v-if="draftCount" class="count">{{ draftCount }}</span></router-link>
-      <router-link to="/account" class="toggle wide-toggle">👤 {{ session ? t('account') : t('signIn') }}</router-link>
-      <router-link v-if="isReviewer" to="/review" class="toggle wide-toggle">✔ {{ t('review') }}</router-link>
-      <router-link to="/credits" class="toggle wide-toggle">ⓘ {{ t('credits') }}</router-link>
-      <button class="toggle wide-toggle" @click="setLang(lang === 'el' ? 'en' : 'el')">🌐 {{ lang === 'el' ? 'English' : 'Ελληνικά' }}</button>
-      <p class="hint">{{ t('unverified') }}</p>
-    </div>
+    <!-- App menu: a panel from the left with the profile on top, the main pages, small settings at the foot -->
+    <nav v-if="sheet === 'menu'" class="drawer" :aria-label="t('menu')">
+      <div class="drawer-head">
+        <span class="drawer-brand">Rucksack</span>
+        <button class="icon-btn" :aria-label="t('close')" @click="sheet = null"><Icon name="close" /></button>
+      </div>
+
+      <router-link v-if="session" to="/account" class="profile-card">
+        <span class="avatar">
+          <img v-if="avatarUrl" :src="avatarUrl" alt="" referrerpolicy="no-referrer" @error="avatarFailed = true">
+          <template v-else>{{ initials }}</template>
+        </span>
+        <span class="profile-text">
+          <strong>{{ displayName }}</strong>
+          <small>{{ session.user.email }}</small>
+        </span>
+        <Icon name="chevron" size="18" class="muted" />
+      </router-link>
+      <div v-else class="signin-card">
+        <p>{{ t('signInWhy') }}</p>
+        <button class="google-btn" @click="signInWithGoogle">
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.6c-.5 2.9-2.2 5.4-4.7 7l7.6 5.9c4.4-4.1 7-10.1 7-17.4z"/>
+            <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/>
+            <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/>
+          </svg>
+          {{ t('continueWithGoogle') }}
+        </button>
+        <p class="fine">{{ t('signInNotice') }}
+          <a :href="`${baseUrl}privacy.html`" target="_blank" rel="noopener">{{ t('privacyPolicy') }}</a> ·
+          <a :href="`${baseUrl}terms.html`" target="_blank" rel="noopener">{{ t('termsOfUse') }}</a></p>
+      </div>
+
+      <div class="drawer-list">
+        <router-link to="/drafts" class="drawer-item">
+          <Icon name="drafts" /><span>{{ t('drafts') }}</span>
+          <span v-if="draftCount" class="pill">{{ draftCount }}</span>
+        </router-link>
+        <router-link v-if="isReviewer" to="/review" class="drawer-item">
+          <Icon name="review" /><span>{{ t('review') }}</span>
+        </router-link>
+      </div>
+
+      <div class="drawer-foot">
+        <div class="foot-row">
+          <Icon name="globe" size="16" />
+          <div class="seg-mini" role="radiogroup" :aria-label="t('language')">
+            <button :class="{ on: lang === 'el' }" role="radio" :aria-checked="lang === 'el'" @click="setLang('el')">EL</button>
+            <button :class="{ on: lang === 'en' }" role="radio" :aria-checked="lang === 'en'" @click="setLang('en')">EN</button>
+          </div>
+        </div>
+        <router-link to="/credits" class="foot-link"><Icon name="info" size="16" />{{ t('credits') }}</router-link>
+        <p class="fine">{{ t('unverified') }}</p>
+      </div>
+    </nav>
   </div>
 </template>

@@ -1,0 +1,24 @@
+<!-- Minimal line icons (24×24 grid, stroke = currentColor), drawn for Rucksack.
+     Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
+<script setup>
+defineProps({ name: { type: String, required: true }, size: { type: [Number, String], default: 20 } })
+
+const PATHS = {
+  menu: ['M4 7h16', 'M4 12h16', 'M4 17h16'],
+  user: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5'],
+  drafts: ['M7 3h7l5 5v13H7z', 'M14 3v5h5', 'M10 13h6', 'M10 17h6'],
+  review: ['M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z', 'M9 12l2 2 4-4'],
+  globe: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M3 12h18', 'M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z'],
+  info: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 11v6', 'M12 7.5v.01'],
+  chevron: ['M9 6l6 6-6 6'],
+  close: ['M6 6l12 12', 'M18 6L6 18'],
+  layers: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5'],
+}
+</script>
+
+<template>
+  <svg :width="size" :height="size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon">
+    <path v-for="(d, i) in PATHS[name]" :key="i" :d="d" />
+  </svg>
+</template>
