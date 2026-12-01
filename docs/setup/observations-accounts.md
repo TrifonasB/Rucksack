@@ -1,0 +1,158 @@
+# Observations app: account setup (for the author)
+
+Step-by-step setup of the outside services the observations app uses ([observations.md](../observations.md), O-03 to O-17). Only the account owner can do these steps: they need sign-ups, a payment method, and secret keys.
+
+Checked 2026-12-01. Dashboards change; if a menu name differs, look for the nearest match and note it here.
+
+## The rule for keys
+
+Some values are **public**, which means it's fine to paste them into the chat or the code. Others are **secret**: never paste them into the chat, an issue or a commit. Instead, put them straight into the secret store named in each step (Supabase secrets or GitHub Actions secrets). Each value below is marked 🟢 public or 🔴 secret.
+
+## Order
+
+| Step | Service | Time | Cost |
+|---|---|---|---|
+| 1 | Supabase: project, database, login | 15 min | free |
+| 2 | Google sign-in | 20 min | free |
+| 3 | Cloudflare R2: media storage | 20 min | free within 10 GB; **asks for a payment method** |
+| 4 | Email login link: domain + Brevo | 30 min + DNS wait | domain about €10–15 a year; Brevo free |
+| 5 | GitHub: Pages and secrets | 10 min | free |
+
+Steps 1 and 2 are enough for the first build: Google sign-in and a working database. Steps 3 and 4 can follow when the build reaches photos and email login.
+
+---
+
+## Step 1 — Supabase
+
+1. Go to **supabase.com** and sign up with GitHub (the TrifonasB account), so the project sits next to the repo. Turn on two-factor authentication (Account → Security).
+2. **New project:**
+   - Organization: your personal one (free plan).
+   - Name: `rucksack`.
+   - Database password: generate a strong one and keep it in your password manager. 🔴 It's needed only for direct database access; the app never uses it.
+   - Region: **Central EU (Frankfurt)**, the closest to Greece and inside the EU (GDPR).
+3. Wait until the project is ready (about 2 minutes).
+4. **Project Settings → API** (or "Data API" / "API Keys"), and note:
+   - Project URL, `https://<ref>.supabase.co` 🟢
+   - Publishable key (older name: `anon` key) 🟢. It's built into the app; row-level security protects the data.
+   - Secret key (older name: `service_role`) 🔴. **Don't copy it anywhere.** The server-side functions read it from Supabase itself.
+5. **Authentication → URL Configuration:**
+   - Site URL: `https://trifonasb.github.io/Rucksack/`
+   - Redirect URLs, add: `https://trifonasb.github.io/Rucksack/**` and `http://localhost:5173/**` (for local development).
+6. **Database → Extensions:** enable `postgis` (needed for map positions).
+
+Free plan, as of this check: 500 MB database, 1 GB file storage, 5 GB transfer a month, 50,000 monthly active users, at most 2 active projects. **The project pauses after 7 days of low activity and doesn't resume on its own** (you'll get a warning email a week before). The keep-alive job in step 5 handles this (O-17). The free plan has no backups, so the build will include a weekly export.
+
+**Send me:** the Project URL and the publishable key (both 🟢).
+
+---
+
+## Step 2 — Google sign-in
+
+1. Go to **console.cloud.google.com** with the Google account you want listed as the app's owner. Create a project named `Rucksack`.
+2. **Google Auth Platform → Branding** (formerly "OAuth consent screen"):
+   - App name: `Rucksack`.
+   - User support email: an address you're happy to show to users at sign-in.
+   - Audience: **External**.
+   - Developer contact email: yours.
+   - Leave the logo empty for now (adding a logo triggers Google's brand verification).
+   - Authorized domains: `supabase.co` and `github.io`.
+3. **Data Access (scopes):** only `openid`, `.../auth/userinfo.email` and `.../auth/userinfo.profile`. These basic scopes need no Google review.
+4. **Audience → Publish app** ("In production"). In testing mode only listed test users can sign in.
+5. **Clients → Create client:**
+   - Type: **Web application**, name `Rucksack web`.
+   - Authorized JavaScript origins: `https://trifonasb.github.io` and `http://localhost:5173`.
+   - Authorized redirect URIs: the **callback URL shown in Supabase** under Authentication → Providers (Sign In / Providers) → Google. It looks like `https://<ref>.supabase.co/auth/v1/callback`. Copy it exactly: a missing `s` or an extra `/` gives "redirect_uri_mismatch".
+   - Create, then note the **Client ID** 🟢 and **Client secret** 🔴.
+6. Back in **Supabase → Authentication → Providers → Google:** enable it and paste the Client ID and Client secret. The secret goes straight from Google into Supabase, nowhere else.
+
+**Send me:** the Client ID (🟢). **Check:** once the first build is up, sign in with Google on the test page.
+
+---
+
+## Step 3 — Cloudflare R2 (photos, video, voice notes)
+
+1. Go to **dash.cloudflare.com**, sign up, and turn on two-factor authentication.
+2. **Add a payment method** first (Manage Account → Billing). R2 asks for one before you can create a bucket, even when usage stays within the free tier. Within the free tier the charge is €0: 10 GB stored, 1 million uploads and 10 million reads a month, and no download fees. You add the card yourself; I never handle payment details.
+3. **R2 Object Storage → Overview → enable R2** (a checkout page showing €0 for the free plan).
+4. **Create bucket:**
+   - Name: `rucksack-media`
+   - Location: Automatic, or the location hint **Eastern Europe (EEUR)**.
+   - Default storage class: Standard.
+   - Leave **public access off**. The app uploads and shows media through short-lived signed links (O-12).
+5. **Bucket → Settings → CORS policy.** Paste this, so the browser can upload directly:
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://trifonasb.github.io", "http://localhost:5173"],
+       "AllowedMethods": ["PUT", "GET", "HEAD"],
+       "AllowedHeaders": ["content-type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+6. **R2 → Manage API tokens → Create API token:**
+   - Name `rucksack-uploads`.
+   - Permission **Object Read & Write**.
+   - Apply to **this bucket only** (`rucksack-media`).
+   - TTL: forever (or a year, and note the renewal date).
+   - Note: **Account ID** 🟢, **Access Key ID** 🔴, **Secret Access Key** 🔴 (shown once).
+7. **Put the two keys into Supabase:** Edge Functions → Secrets (or Project Settings → Edge Functions), add:
+   - `R2_ACCOUNT_ID` = the Account ID
+   - `R2_ACCESS_KEY_ID` = the Access Key ID
+   - `R2_SECRET_ACCESS_KEY` = the Secret Access Key
+   - `R2_BUCKET` = `rucksack-media`
+   
+   The upload-link function will read them there. Delete the note where you copied them.
+8. **Billing → Notifications:** set a usage alert (for example at 8 GB stored), so you hear about it before the free tier runs out.
+
+**Send me:** only "done" and the Account ID (🟢).
+
+---
+
+## Step 4 — Email login link (domain + Brevo)
+
+**Why a domain:** Supabase's built-in email reaches only the project team (2 emails an hour). A sending service is needed (O-14). Brevo replaces a Gmail sender address with its own and Gmail files such mail as spam, so **the login emails need to come from a domain we own.** That brings forward the domain O-10 had planned for later.
+
+1. **Buy a domain** (decision: name and registrar). Options:
+   - `.gr`: through a Greek registrar, about €15 a year; needs your details registered with the Greek registry.
+   - `.org` / `.app` / `.eu` etc. through **Cloudflare Registrar**, sold at cost (about $10–15 a year) and managed in the same Cloudflare account as R2.
+   
+   Later the domain can also host the app instead of the GitHub Pages address (O-10).
+2. **brevo.com**, sign up (free plan), turn on two-factor authentication.
+3. **Senders, Domains & Dedicated IPs → Domains → Add a domain** (the new domain). Brevo shows DNS records: a Brevo code, DKIM and DMARC. Add them in Cloudflare DNS (Brevo can add them automatically if the domain is on Cloudflare). Wait until Brevo shows **Authenticated** (minutes to a few hours).
+4. **Senders → Add sender:** name `Rucksack`, address `no-reply@<domain>`.
+5. **SMTP & API → SMTP → Generate a new SMTP key**, name `supabase` 🔴. This is the SMTP key, **not** the API key; the SMTP login is shown on the same page.
+6. **Supabase → Authentication → Emails → SMTP Settings → Enable custom SMTP:**
+   - Sender email: `no-reply@<domain>`; Sender name: `Rucksack`
+   - Host `smtp-relay.brevo.com`, port `587`
+   - Username: the Brevo SMTP login; Password: the SMTP key
+7. **Supabase → Authentication → Rate Limits:** custom SMTP raises the email limit to 30 an hour by default, which is plenty for season one.
+8. **Check:** request a login link to your own address. It should arrive in the inbox, not in spam.
+
+**Send me:** the domain name (🟢) once Brevo shows it authenticated.
+
+---
+
+## Step 5 — GitHub
+
+1. **Repo → Settings → Pages:** Source **GitHub Actions** (the build workflow will publish the app).
+2. **Repo → Settings → Secrets and variables → Actions → Variables** (not secrets, because these are public):
+   - `SUPABASE_URL` = the Project URL
+   - `SUPABASE_PUBLISHABLE_KEY` = the publishable key
+   
+   The keep-alive job (O-17) and the build read them.
+3. **Settings → Notifications:** make sure failed-workflow emails reach you. The keep-alive job alerts by failing.
+
+---
+
+## What I build once each step is done
+
+| After step | Build |
+|---|---|
+| 1 | Database tables (observations, pits as CAAML v6, media, users' public nicknames), row-level security, the keep-alive job |
+| 2 | The app shell with Google sign-in, offline drafts, the quick-observation form |
+| 3 | Photo, video and voice upload via signed links; phone-side compression |
+| 4 | Email login link as the second sign-in option |
+| 5 | Publishing to `https://trifonasb.github.io/Rucksack/` |
+
+Legal texts (privacy notice, consent, disclaimer, CC BY 4.0 terms, O-09) come before anyone outside the trusted group signs up.
