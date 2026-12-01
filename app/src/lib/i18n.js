@@ -88,8 +88,6 @@ const T = {
   observationsCount: ['παρατηρήσεις', 'observations'],
   legendSigns: ['σημάδια αστάθειας', 'signs of instability'],
   legendOther: ['άλλες', 'other'],
-  downloadData: ['Λήψη δεδομένων (GeoJSON)', 'Download data (GeoJSON)'],
-  licenseNote: ['Ανοιχτά δεδομένα με άδεια CC BY 4.0 — αναφέρετε «Rucksack contributors».', 'Open data under CC BY 4.0 — credit "Rucksack contributors".'],
   review: ['Έλεγχος', 'Review'],
   reviewTitle: ['Έλεγχος παρατηρήσεων', 'Review observations'],
   notReviewer: ['Μόνο για ελεγκτές.', 'Reviewers only.'],

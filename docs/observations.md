@@ -19,6 +19,7 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
 - **O-04 — Data storage:** Supabase (hosted PostgreSQL + PostGIS, login, row-level security, file storage). ⚠ Free-tier limits and terms to verify before building, especially for video.
 - **O-05 — Accounts:** quick sign-in with existing accounts (Google and others, see O-14 under discussion) or an emailed link; no passwords stored (P-07). Public nickname, private email. Login needed to submit, not to read.
 - **O-06 — Open data:** observations public on a map and downloadable under CC BY 4.0. Exact location public by default; observers can blur it to about 1 km; observers can delete their reports.
+  - **No download button in the app (2026-12-01):** it doesn't help mountaineers using the app. The data stay CC BY 4.0; researchers and partners get them on request (later possibly a periodic dataset in the repo).
 - **O-07 — Forms follow the standards, but only what people actually record.**
   - In practice Greek mountaineers mostly do **hand hardness** and the **ECT**; few identify grain types.
   - So the pit form centres on layers with **thickness and hand hardness**, simple layer marks anyone recognises (**crust, ice, sugary/facets, wet**), and **stability tests (ECT first, CT optional)** in standard notation, e.g. `ECTP 11 @40cm↓`.

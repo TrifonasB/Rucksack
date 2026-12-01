@@ -14,7 +14,7 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
 - Greek and English.
 - **Review screen** (reviewers only, "Έλεγχος" in the header): waiting / published / rejected; every detail of an observation, a map link, warning flags for implausible values (future time, older than 30 days, GPS worse than 100 m, below 800 m, slope above 60°, new snow above 150 cm, corrected values far from the automatic ones, outside Greece, no content); publish or reject with a note; send back to waiting; mark an observer as verified (O-08). Needs `supabase/migrations/20261201000002_review.sql`.
 
-- **Public map** (no sign-in needed): published observations of the last 7 days, 30 days or year; red where signs of instability were reported; blurred positions drawn as a circle of about 1 km; download as GeoJSON under CC BY 4.0 (O-06).
+- **Public map** (no sign-in needed): published observations of the last 7 days, 30 days or year; red where signs of instability were reported; blurred positions drawn as a circle of about 1 km (O-06). No download button: the data stay CC BY 4.0, and researchers or partners get them on request.
 
 ## Not yet
 

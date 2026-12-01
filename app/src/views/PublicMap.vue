@@ -1,4 +1,4 @@
-<!-- Public map of published observations, open data under CC BY 4.0 (O-06).
+<!-- Public map of published observations (O-06).
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -78,24 +78,6 @@ function draw() {
   }
 }
 
-function download() {
-  const fc = {
-    type: 'FeatureCollection',
-    license: 'CC BY 4.0 — Rucksack contributors (https://github.com/TrifonasB/Rucksack)',
-    note: 'Unverified field reports, not an avalanche bulletin. Blurred positions are rounded to about 1 km.',
-    features: rows.value.map(({ lat, lon, ...props }) => ({
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: [Number(lon), Number(lat)] },
-      properties: props,
-    })),
-  }
-  const url = URL.createObjectURL(new Blob([JSON.stringify(fc, null, 2)], { type: 'application/geo+json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `rucksack-observations-${new Date().toISOString().slice(0, 10)}.geojson`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 </script>
 
 <template>
@@ -112,6 +94,4 @@ function download() {
     <span style="color:#ff6b6b">●</span> {{ t('legendSigns') }} ·
     <span style="color:#ffcc33">●</span> {{ t('legendOther') }}
   </p>
-  <button class="btn wide" :disabled="!rows.length" @click="download">⬇ {{ t('downloadData') }}</button>
-  <p class="hint">{{ t('licenseNote') }}</p>
 </template>
