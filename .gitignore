@@ -13,6 +13,8 @@ __pycache__/
 node_modules/
 app/dist/
 app/dev-dist/
+# Local-only settings, e.g. VITE_ARCGIS_KEY for the Esri satellite background (the deploy build gets it from a GitHub variable)
+app/.env.local
 
 # Trial and run outputs (regenerated from code)
 runs/

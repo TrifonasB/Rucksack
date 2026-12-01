@@ -32,6 +32,10 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - run: npm run build
+        env:
+          # Esri satellite background (O-20). Browser-visible by nature; kept out of the repo so it isn't
+          # trivially reused. Repo Settings → Secrets and variables → Actions → Variables → ARCGIS_KEY.
+          VITE_ARCGIS_KEY: ${{ vars.ARCGIS_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist

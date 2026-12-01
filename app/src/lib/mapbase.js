@@ -148,9 +148,20 @@ const RASTERS = {
   },
 }
 
+// Esri World Imagery (sharp aerial photos, mostly summer). Needs an ArcGIS Location Platform API key
+// (VITE_ARCGIS_KEY, from the GitHub variable ARCGIS_KEY at build time). Its style is fetched only when
+// the background is chosen, and kept a week, because each style request counts as a "basemap session"
+// (1,000 free a month); tiles count separately (2 million free a month). Pay-as-you-go stays off, so
+// the free tier can't turn into a bill (O-30).
+const ARCGIS_KEY = import.meta.env.VITE_ARCGIS_KEY
+const ESRI_STYLES = ['arcgis/imagery/standard', 'arcgis/imagery'] // first that answers; only its raster sources are used
+const ESRI_CREDIT = 'Powered by <a href="https://www.esri.com">Esri</a>'
+const ESRI_CACHE_DAYS = 7
+
 export const BASES = {
   relief: { label: ['Ανάγλυφο (Rucksack)', 'Relief (Rucksack)'] },
   cyclosm: { label: ['CyclOSM', 'CyclOSM'] },
+  ...(ARCGIS_KEY ? { esri: { label: ['Δορυφορικός υψηλής ανάλυσης (Esri)', 'Satellite, high resolution (Esri)'] } } : {}),
   satellite: { label: ['Δορυφορικός (Sentinel-2)', 'Satellite (Sentinel-2)'] },
 }
 
@@ -196,8 +207,42 @@ export function rememberBase(b) {
   try { localStorage.setItem('base', b) } catch { /* private mode */ }
 }
 
+async function esriStyle() {
+  try {
+    const c = JSON.parse(localStorage.getItem('esri-style') || 'null')
+    if (c && Date.now() - c.at < ESRI_CACHE_DAYS * 86400000) return c.style
+  } catch { /* no cache */ }
+  for (const path of ESRI_STYLES) {
+    const url = `https://basemapstyles-api.arcgis.com/arcgis/rest/services/styles/v2/styles/${path}?token=${encodeURIComponent(ARCGIS_KEY)}`
+    const r = await fetch(url)
+    if (!r.ok) continue
+    const style = await r.json()
+    if (!Object.values(style.sources || {}).some((s) => s.type === 'raster')) continue
+    try { localStorage.setItem('esri-style', JSON.stringify({ at: Date.now(), style })) } catch { /* full or private */ }
+    return style
+  }
+  throw new Error('Esri imagery style not available (check the ArcGIS key)')
+}
+
+/** Add Esri's imagery (raster sources only) under the relief layers, hidden; once per map. */
+async function addEsri(map) {
+  if (map.getLayer('esri-0')) return
+  const style = await esriStyle()
+  let n = 0
+  for (const [id, src] of Object.entries(style.sources)) {
+    if (src.type !== 'raster') continue
+    const credit = src.attribution ? `${src.attribution} | ${ESRI_CREDIT}` : `Esri and its data providers | ${ESRI_CREDIT}`
+    const { url, tiles, tileSize, maxzoom, minzoom } = src
+    map.addSource(`esri-${id}`, { type: 'raster', ...(url ? { url } : { tiles }), tileSize: tileSize ?? 256,
+      ...(maxzoom != null ? { maxzoom } : {}), ...(minzoom != null ? { minzoom } : {}), attribution: credit })
+    map.addLayer({ id: `esri-${n++}`, type: 'raster', source: `esri-${id}`, metadata: { 'rk:group': 'esri' },
+      layout: { visibility: 'none' } }, 'landcover-wood')
+  }
+}
+
 /** Show one background: the relief style's layers, or one raster. */
-export function setBase(map, key) {
+export async function setBase(map, key) {
+  if (key === 'esri') await addEsri(map)
   for (const layer of map.getStyle().layers) {
     const g = layer.metadata?.['rk:group']
     if (g) map.setLayoutProperty(layer.id, 'visibility', g === key ? 'visible' : 'none')
@@ -234,7 +279,7 @@ export function createMap(container, { center = GREECE, zoom = START_ZOOM, lang 
     if (msg.includes('404') && (elevationSource || msg.includes('mapterhorn'))) return
     console.error(e.error || e)
   })
-  map.once('style.load', () => setBase(map, base))
+  map.once('style.load', () => setBase(map, base).catch((e) => { console.error(e); setBase(map, 'relief') }))
   return map
 }
 

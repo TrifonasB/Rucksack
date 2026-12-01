@@ -54,6 +54,9 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
 - **O-20 — Main screen is the map (agreed 2026-12-01).**
   - Full-screen map. Background **CyclOSM** (attribution "CyclOSM | © OpenStreetMap contributors"; light use under the OSM tile policy, fine for the guide group); layer toggle with **OpenTopoMap** (contours) and **Sentinel-2 cloudless** satellite. Later an optional slope layer (> 30°, T-05).
   - *Updated 2026-12-02:* the map runs on MapLibre with our own "Relief" style as the default: OpenFreeMap data, our relief and contours from GLO-30, toned down. CyclOSM and Sentinel-2 remain as alternatives. **OpenTopoMap was removed**, since CyclOSM covers the same topographic need. The slope layer exists (O-24).
+  - *Satellite, 2026-12-02:* Esri World Imagery (well under 1 m in most of Greece, mostly summer photos) is added as a high-resolution background once an ArcGIS key exists; Sentinel-2 stays as the key-free option.
+    - The Hellenic Cadastre's orthophotos were the first choice, but were dropped for now. Their open WMS works only in EPSG:4326, sends no CORS headers (so a WebGL map can't load it), and stamps a watermark. Their terms allow reproduction with "Πηγή δεδομένων: Ν.Π.Δ.Δ. ΕΛΛΗΝΙΚΟ ΚΤΗΜΑΤΟΛΟΓΙΟ" but don't mention use in an app.
+    - A possible later request to them: enable CORS on `wmsopen`, or give permission for a relay.
   - **Danger layer** painted on the map (shown per O-19); drawing details in the next decision round.
   - **Observation pins**, default last 7 days, chips 7 days / 30 days / season; pin style by report type, red when signs of instability were reported; tap → short summary, "more" → full report.
   - **Menu** top right: drafts (with count), account, review (reviewers), language. No bottom tab bar.

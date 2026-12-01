@@ -151,6 +151,23 @@ Free plan, as of this check: 500 MB database, 1 GB file storage, 5 GB transfer a
 
 ---
 
+## Step 6 — Esri satellite background (optional)
+
+Sharp aerial photos (Esri World Imagery) as a map background next to Sentinel-2. Checked 2026-12-02 on location.arcgis.com: free tier of **2 million basemap tiles and 1,000 basemap sessions a month**; **pay-as-you-go is off by default**, and without it the service stops at the free tier instead of billing. "Powered by Esri" must stay visible (the app adds it).
+
+1. Go to **location.arcgis.com** → *Get started for free*: create an **ArcGIS Location Platform** account. Turn on two-factor authentication. **Don't add a payment method and don't enable pay-as-you-go.**
+2. **Developer credentials → New credential → API key** (dashboard names may differ slightly):
+   - Name: `rucksack-map`.
+   - Privileges: **basemaps** only (`premium:user:basemaps`), nothing else.
+   - **Referrer restriction**, if the form offers it: `https://trifonasb.github.io` and `http://localhost:5173`, `http://localhost:5181`. The key is visible to anyone using the app, so this keeps others from spending your free tier.
+   - Expiry: the longest offered; note the renewal date.
+3. Copy the key 🟢-ish: it ends up in the app, so it isn't a secret, but keep it out of the repo.
+   - **GitHub → Settings → Secrets and variables → Actions → Variables → New repository variable:** name `ARCGIS_KEY`, value the key. The deploy build reads it.
+   - For local testing only: a file `app/.env.local` with the line `VITE_ARCGIS_KEY=<the key>` (ignored by git).
+4. Tell me "done", and I'll check the background locally. It then appears on the next deploy as **"Satellite, high resolution (Esri)"**. Without a key, the option simply doesn't show.
+
+---
+
 ## Usage alerts: before any free tier runs out (O-30)
 
 Checked 2026-12-02. Which service could ever charge, and what warns you first:
@@ -160,6 +177,7 @@ Checked 2026-12-02. Which service could ever charge, and what warns you first:
 | **Cloudflare R2** | **Yes: your card is on file** (once step 3 is done) | 10 GB stored, 1 M uploads, 10 M reads a month | **Cloudflare billing notification (A below)**; our weekly job will add R2 once it's switched on |
 | Supabase (free plan) | No: the free plan doesn't charge; over a limit, the project can be restricted. It charges only if you upgrade | 500 MB database, 1 GB files, 5 GB transfer a month, 50,000 monthly users | **Weekly `usage-watch` job (B below)** at 70%; Supabase also emails when a quota is exceeded |
 | GitHub (Pages, Actions) | No: public repository, free | Pages: 1 GB site, about 100 GB transfer a month (soft limits) | Not needed; check that Actions spending stays $0 (C) |
+| Esri (satellite background, step 6) | Only if you turn on pay-as-you-go with a card; **keep it off** | 2 M basemap tiles and 1,000 sessions a month | Without pay-as-you-go it stops, never bills. Check the usage page in the Location Platform dashboard now and then; the app keeps Esri's style for a week to save sessions |
 | Google Cloud (sign-in only) | No: no billing account is attached | – | Only if billing is ever attached: a budget alert (D) |
 | Open-Meteo, OpenFreeMap, Mapterhorn, CyclOSM, EOX | No: free services; over a limit they refuse requests, they never charge | Open-Meteo: 10,000 calls a day for non-commercial use | Not needed now; the scheduled model job (D-29) will log its call count |
 | Brevo (later, step 4) | No: free plan stops sending | 300 emails a day | Add when step 4 is done |

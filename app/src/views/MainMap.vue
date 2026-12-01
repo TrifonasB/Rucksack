@@ -171,9 +171,9 @@ onBeforeUnmount(() => { if (map) map.remove() })
 watch(period, load)
 
 function setBase(b) {
-  showBase(map, b)
   base.value = b
   rememberBase(b)
+  showBase(map, b).catch((e) => { error.value = e.message; setBase('relief') })
 }
 
 function esc(s) {
