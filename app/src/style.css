@@ -163,6 +163,53 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .rose .toggle { min-height: 64px; font-size: 1.1rem; }
 .rose-centre { display: flex; align-items: center; justify-content: center; font-size: 1.8rem; }
 
+/* Report period in the settings sheet: a compact segmented control */
+.period-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px;
+  border-top: 1px solid var(--line); }
+.period-label { color: var(--muted); }
+.seg-mini { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.seg-mini button { border: 0; background: transparent; color: var(--text); padding: 6px 10px; font-size: 13px; cursor: pointer; }
+.seg-mini button + button { border-left: 1px solid var(--line); }
+.seg-mini button.on { background: var(--accent); color: var(--accent-text); font-weight: 700; }
+
+/* Minimal map screen (author's request, 2026-12-02): smaller controls and type than the field forms,
+   which stay large for gloves. Placed last so it overrides the general sizes above. */
+.mapscreen { font-size: 15px; }
+.mapscreen .chip { min-height: 38px; min-width: 38px; padding: 0 10px; border-width: 1px; border-radius: 10px; font-size: 16px; }
+.mapscreen .count { min-width: 18px; height: 18px; top: -5px; right: -5px; font-size: 11px; }
+.mapscreen .fab { min-height: 50px; padding: 0 20px; border-radius: 25px; font-size: 20px;
+  bottom: max(18px, env(safe-area-inset-bottom)); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.mapscreen .fab span { font-size: 15px; }
+.mapscreen .locate { width: 42px; height: 42px; border-radius: 21px; border-width: 1px; font-size: 20px;
+  bottom: max(22px, env(safe-area-inset-bottom)); }
+.mapscreen .rating-banner { top: calc(max(10px, env(safe-area-inset-top)) + 6px); font-size: 12px; padding: 3px 10px;
+  max-width: calc(100% - 120px); white-space: normal; text-align: center; } /* between the corner buttons on a phone */
+.mapscreen .map-msg { top: 56px; font-size: 14px; }
+.mapscreen .maplibregl-ctrl-group button { width: 34px !important; height: 34px !important; }
+.mapscreen .maplibregl-ctrl-bottom-right { margin-bottom: 80px; }
+.mapscreen .legend { left: 62px; right: 56px; bottom: max(84px, calc(env(safe-area-inset-bottom) + 70px)); font-size: 12px; }
+.mapscreen .sheet { font-size: 15px; padding: 12px 14px max(18px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; }
+.mapscreen .sheet h1 { font-size: 19px; margin: 4px 0 8px; }
+.mapscreen .sheet h2 { font-size: 12px; margin: 14px 0 6px; }
+.mapscreen .layers-sheet h2 { margin: 0; }
+.mapscreen .hint { font-size: 12.5px; }
+.mapscreen .toggle { min-height: 40px; border-width: 1px; border-radius: 10px; font-size: 14px; padding: 4px; }
+.mapscreen .rose { max-width: 240px; gap: 6px; }
+.mapscreen .rose .toggle { min-height: 40px; font-size: 14px; }
+.mapscreen .rose-centre { font-size: 1.2rem; }
+.mapscreen .wide-toggle { min-height: 44px; font-size: 15px; margin: 4px 0; padding: 0 12px; }
+.mapscreen .btn { min-height: 42px; font-size: 15px; border-width: 1px; border-radius: 10px; }
+.mapscreen .status { font-size: 14px; }
+.mapscreen .card { font-size: 14px; }
+.mapscreen .base-row { gap: 12px; margin-bottom: 10px; }
+.mapscreen .base-thumb { width: 58px; height: 58px; border-radius: 11px; border-width: 2px; }
+.mapscreen .base-name { font-size: 12px; }
+.mapscreen .show-row { min-height: 40px; font-size: 15px; }
+.mapscreen .switch { width: 44px; height: 26px; border-radius: 13px; }
+.mapscreen .switch span { top: 3px; left: 3px; width: 20px; height: 20px; }
+.mapscreen .switch.on span { transform: translateX(18px); }
+.mapscreen .filter-head h2 { font-size: 13px; }
+
 /* Overlay legend (O-24) */
 .legend { position: absolute; z-index: 1000; left: 76px; right: 70px; bottom: max(150px, calc(env(safe-area-inset-bottom) + 130px));
   background: rgba(11, 29, 46, .88); border-radius: 12px; padding: 6px 10px; font-size: .8rem; }

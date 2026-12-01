@@ -279,14 +279,12 @@ async function newReport() {
 
     <div class="map-top">
       <div class="chips">
-        <button v-for="p in ['d7', 'd30', 'season']" :key="p" :class="['chip', 'chip-map', { on: period === p }]"
-          @click="period = p">{{ t(p) }}</button>
-      </div>
-      <div class="chips">
-        <button class="chip chip-map" @click="sheet = sheet === 'layers' ? null : 'layers'" :aria-label="t('mapLayers')">🗺️</button>
         <button class="chip chip-map" @click="sheet = sheet === 'menu' ? null : 'menu'" :aria-label="t('menu')">
           ☰<span v-if="draftCount" class="count">{{ draftCount }}</span>
         </button>
+      </div>
+      <div class="chips">
+        <button class="chip chip-map" @click="sheet = sheet === 'layers' ? null : 'layers'" :aria-label="t('mapLayers')">🗺️</button>
       </div>
     </div>
 
@@ -314,6 +312,13 @@ async function newReport() {
         <span>{{ row[1] }} {{ t(row[2]) }}</span>
         <button :class="['switch', { on: show[row[0]] }]" role="switch" :aria-checked="show[row[0]]" :aria-label="t(row[2])"
           @click="toggleShow(row[0])"><span></span></button>
+      </div>
+      <div v-if="show.reports" class="period-row" role="radiogroup" :aria-label="t('reportsFrom')">
+        <span class="period-label">{{ t('reportsFrom') }}</span>
+        <div class="seg-mini">
+          <button v-for="p in ['d7', 'd30', 'season']" :key="p" :class="{ on: period === p }" role="radio"
+            :aria-checked="period === p" @click="period = p">{{ t(p) }}</button>
+        </div>
       </div>
       <p v-if="show.labels && show.reports" class="hint">{{ t('showBoth') }}</p>
 
