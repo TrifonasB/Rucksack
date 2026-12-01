@@ -83,6 +83,10 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
     - The tint is stronger zoomed out and lighter close up, and fades while a terrain overlay is on, so the overlay's colours stay true.
     - Names are map labels in dark pills; overlapping ones are hidden, higher ranges first.
     - Only a tap on a name opens the range, so taps elsewhere still move the map.
+- **O-30 — Warn before any free tier runs out (agreed 2026-12-02).** No service may start charging unnoticed.
+  - Services that can bill get their own billing alert, set by the author in their dashboard. Today that is only Cloudflare R2, once it is switched on.
+  - A weekly GitHub Actions job (`usage-watch`) checks Supabase's database, file storage and monthly users against the free plan. It fails at 70%, which emails the author.
+  - Each new service is added to the table in [setup/observations-accounts.md](setup/observations-accounts.md) ("Usage alerts") before it is used, with its limits and its alert.
 - **O-29 — Live map and range alerts (note, 2026-12-01; not designed yet).** New observations should update the map live, and could notify users who are in, or follow, the same range (for example "whumpfs and shooting cracks reported on N slopes at 2,100 m, Vardousia, 20 min ago").
   - Technically: live database updates to open apps (Supabase Realtime); Web Push notifications to installed apps (needs permission; on iPhone only for apps added to the home screen).
   - Open questions for the design round:

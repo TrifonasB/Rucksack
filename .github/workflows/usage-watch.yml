@@ -1,0 +1,63 @@
+# Free-tier watch (O-30): every Monday, compare usage with the free plans' limits.
+# Fails (and GitHub emails the repo owner) when anything reaches WARN_PCT of its limit, or when the
+# check can't run (for example the secret is missing), so silence always means "checked and fine".
+#
+# Supabase: database size, file storage, users active in the last 30 days, via public.usage_report()
+#   (supabase/migrations/20261202000005_usage_report.sql), called with the SUPABASE_SECRET_KEY secret.
+# Cloudflare R2 is not checked here yet: it isn't switched on. Until it is, Cloudflare's own billing
+#   notification is the alert (docs/setup/observations-accounts.md, "Usage alerts").
+name: usage-watch
+
+on:
+  schedule:
+    - cron: '41 7 * * 1'  # Mondays, 07:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WARN_PCT: 70
+  # Supabase free plan, as checked 2026-12-01 (docs/setup/observations-accounts.md, step 1)
+  LIMIT_DB_BYTES: 524288000        # 500 MB
+  LIMIT_STORAGE_BYTES: 1073741824  # 1 GB
+  LIMIT_MAU: 50000
+
+jobs:
+  supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: app/.env
+          sparse-checkout-cone-mode: false
+      - name: Read usage and compare with the free plan
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -a; . app/.env; set +a
+          if [ -z "$SUPABASE_SECRET_KEY" ]; then
+            echo "::error::Secret SUPABASE_SECRET_KEY is not set (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          code=$(curl -s -o /tmp/usage.json -w '%{http_code}' -X POST \
+            "$VITE_SUPABASE_URL/rest/v1/rpc/usage_report" \
+            -H "apikey: $SUPABASE_SECRET_KEY" -H "Content-Type: application/json" -d '{}')
+          if [ "$code" != 200 ]; then
+            echo "::error::usage_report answered $code (is migration 0005 applied?)"; cat /tmp/usage.json; exit 1
+          fi
+          cat /tmp/usage.json; echo
+          fail=0
+          check() { # name, value, limit, unit divisor, unit
+            pct=$(( $2 * 100 / $3 ))
+            line="$1: $(( $2 / $4 )) of $(( $3 / $4 )) $5 ($pct%)"
+            echo "$line"; echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$pct" -ge "$WARN_PCT" ]; then
+              echo "::error::$1 is at $pct% of the Supabase free plan ($WARN_PCT% warning level)"; fail=1
+            fi
+          }
+          echo "### Supabase free plan usage" >> "$GITHUB_STEP_SUMMARY"
+          check "Database"     "$(jq -r .db_bytes /tmp/usage.json)"      "$LIMIT_DB_BYTES"      1048576 MB
+          check "File storage" "$(jq -r .storage_bytes /tmp/usage.json)" "$LIMIT_STORAGE_BYTES" 1048576 MB
+          check "Active users (30 days)" "$(jq -r .active_30d /tmp/usage.json)" "$LIMIT_MAU" 1 users
+          exit $fail

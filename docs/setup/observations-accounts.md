@@ -151,6 +151,35 @@ Free plan, as of this check: 500 MB database, 1 GB file storage, 5 GB transfer a
 
 ---
 
+## Usage alerts: before any free tier runs out (O-30)
+
+Checked 2026-12-02. Which service could ever charge, and what warns you first:
+
+| Service | Can it bill? | Free limits (as checked) | Alert |
+|---|---|---|---|
+| **Cloudflare R2** | **Yes: your card is on file** (once step 3 is done) | 10 GB stored, 1 M uploads, 10 M reads a month | **Cloudflare billing notification (A below)**; our weekly job will add R2 once it's switched on |
+| Supabase (free plan) | No: the free plan doesn't charge; over a limit, the project can be restricted. It charges only if you upgrade | 500 MB database, 1 GB files, 5 GB transfer a month, 50,000 monthly users | **Weekly `usage-watch` job (B below)** at 70%; Supabase also emails when a quota is exceeded |
+| GitHub (Pages, Actions) | No: public repository, free | Pages: 1 GB site, about 100 GB transfer a month (soft limits) | Not needed; check that Actions spending stays $0 (C) |
+| Google Cloud (sign-in only) | No: no billing account is attached | – | Only if billing is ever attached: a budget alert (D) |
+| Open-Meteo, OpenFreeMap, Mapterhorn, CyclOSM, OpenTopoMap, EOX | No: free services; over a limit they refuse requests, they never charge | Open-Meteo: 10,000 calls a day for non-commercial use | Not needed now; the scheduled model job (D-29) will log its call count |
+| Brevo (later, step 4) | No: free plan stops sending | 300 emails a day | Add when step 4 is done |
+| Domain (later) | Yearly renewal | – | Registrar's renewal email |
+
+**A. Cloudflare (do this together with step 3, before the first upload):**
+1. **Notifications → Add → "Usage Based Billing"**, product **R2**: alert on storage at 7 GB and on Class A operations at 700,000 a month (70% of the free amounts).
+2. Optional: **Billing → Billing notifications** for any invoice above €0.
+
+**B. Supabase weekly watch (do now):**
+1. Run `supabase/migrations/20261202000005_usage_report.sql` in the SQL Editor.
+2. **GitHub → repo → Settings → Secrets and variables → Actions → New repository secret:** name `SUPABASE_SECRET_KEY`, value: the Supabase **secret key** (Project Settings → API Keys; older name `service_role`) 🔴. It goes straight from Supabase into GitHub, nowhere else.
+3. **Actions → usage-watch → Run workflow** once to check it. Every Monday after that it compares database size, file storage and monthly users with the free plan, and fails at 70%. GitHub emails you about a failed run (step 5, item 3). A missing secret also fails it, so silence means "checked and fine".
+
+**C. GitHub:** Settings → Billing and plans → Spending limits: keep **Actions** at **$0**, the default.
+
+**D. Google Cloud:** nothing while no billing account is attached. If one is ever added, Billing → Budgets & alerts: a €1 budget with alerts at 50% and 90%.
+
+---
+
 ## What I build once each step is done
 
 | After step | Build |

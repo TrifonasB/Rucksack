@@ -53,7 +53,7 @@ npm run build
 
 ## Database
 
-Run each file in `supabase/migrations/` once, in order, in the Supabase SQL Editor (0001 schema, 0002 review, 0003 conditions and pit reports, 0004 consent and account deletion). To make yourself a reviewer:
+Run each file in `supabase/migrations/` once, in order, in the Supabase SQL Editor (0001 schema, 0002 review, 0003 conditions and pit reports, 0004 consent and account deletion, 0005 usage figures for the weekly free-tier watch, O-30). To make yourself a reviewer:
 
 ```sql
 insert into public.reviewers (user_id)
