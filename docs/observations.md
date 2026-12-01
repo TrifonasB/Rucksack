@@ -73,6 +73,7 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
 - **O-26 — Time (agreed 2026-12-01).** The map shows **today only**. A separate **forecast screen** shows the results day by day (design to follow).
 - **O-27 — Before the model exists (agreed 2026-12-01).** Range outlines are shown with "No rating yet", so the layout is in place from the start.
 - **O-28 — Range outlines (agreed 2026-12-01).** Drawn from the elevation model (area above about 1,200 m around each of the 14 ranges, D-09); the author corrects them on the map.
+  - **First draft built 2026-12-01** by `tools/ranges/build_ranges.py` → `app/public/ranges.geojson`: Copernicus GLO-30 (Mapterhorn, ~150 m grid), area ≥ 1,200 m connected to each summit, ground shared by neighbouring ranges split by nearest summit, capped at 25 km. Marked `draft: true` until corrected. Correction: edit the file in geojson.io (or describe the change) and the script's output is replaced by the corrected file.
 - **O-29 — Live map and range alerts (note, 2026-12-01; not designed yet).** New observations should update the map live, and could notify users who are in, or follow, the same range (for example "whumpfs and shooting cracks reported on N slopes at 2,100 m, Vardousia, 20 min ago").
   - Technically: live database updates to open apps (Supabase Realtime); Web Push notifications to installed apps (needs permission; on iPhone only for apps added to the home screen).
   - Open questions for the design round:

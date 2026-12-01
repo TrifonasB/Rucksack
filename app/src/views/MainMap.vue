@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import L from 'leaflet'
 import { BASES, GREECE, gpsIcon, initialBase, pinIcon, rememberBase } from '../lib/mapbase.js'
 import { ASPECTS, SLOPE_CLASSES, aspectLayer, elevationLayer, slopeLayer } from '../lib/overlays.js'
+import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
 import { aspectName } from '../lib/terrain.js'
@@ -42,6 +43,29 @@ function applyOverlays() {
 function toggleOverlay(k) { ov.value[k] = !ov.value[k]; applyOverlays() }
 function setElev(v) { ov.value.elev = ov.value.elev === v ? null : v; applyOverlays() }
 const anyOverlay = () => ov.value.slope || ov.value.aspect || ov.value.elev
+
+// Ranges (O-27, O-28) and the range panel (O-25): no rating yet, recent observations in the range
+const observations = ref([])
+const range = ref(null) // selected range feature
+const rangeObs = () => (range.value ? observations.value.filter((o) => inRange(range.value, Number(o.lat), Number(o.lon))) : [])
+
+async function drawRanges() {
+  try {
+    const fc = await loadRanges()
+    L.geoJSON(fc, {
+      style: { color: '#ffffff', weight: 2, dashArray: '6 6', fillColor: '#9fb3c8', fillOpacity: 0.08 },
+      onEachFeature: (f, layer) => {
+        layer.bindTooltip(() => rangeName(f, lang.value),
+          { permanent: true, direction: 'center', className: 'range-label', interactive: true })
+        const open = (e) => { L.DomEvent.stopPropagation(e); range.value = f; sheet.value = 'range' }
+        layer.on('click', open)
+        layer.getTooltip().on('click', open) // the name label is tappable too
+      },
+    }).addTo(map)
+  } catch (e) {
+    error.value = e.message
+  }
+}
 const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
 
 function seasonStart() {
@@ -60,7 +84,10 @@ onMounted(async () => {
   L.control.zoom({ position: 'bottomright' }).addTo(map)
   setBase(base.value)
   applyOverlays()
-  map.on('zoomend', () => { zoom.value = map.getZoom() })
+  const labelVisibility = () => map.getContainer().classList.toggle('hide-range-labels', map.getZoom() < 8)
+  map.on('zoomend', () => { zoom.value = map.getZoom(); labelVisibility() })
+  labelVisibility()
+  drawRanges()
   pins = L.layerGroup().addTo(map)
   load()
   draftCount.value = (await listDrafts()).filter((d) => d.status !== 'submitted').length
@@ -103,6 +130,7 @@ async function load() {
   const { data, error: e } = await supabase.from('published_observations').select('*')
     .gte('observed_at', since().toISOString()).order('observed_at', { ascending: false }).limit(1000)
   if (e) { error.value = e.message; return }
+  observations.value = data
   pins.clearLayers()
   for (const o of data) {
     const ll = [Number(o.lat), Number(o.lon)]
@@ -144,6 +172,7 @@ async function newReport() {
       </div>
     </div>
 
+    <div class="rating-banner">⏳ {{ t('noDangerYet') }}</div>
     <div v-if="error" class="status err map-msg">{{ error }}</div>
 
     <button class="locate" @click="locateMe" aria-label="GPS">◎</button>
@@ -176,6 +205,19 @@ async function newReport() {
       <div v-if="ov.elev" class="legend-row">
         <span class="legend-item"><i style="background: rgb(60,140,255)"></i>&gt; {{ ov.elev }} m</span>
       </div>
+    </div>
+    <div v-if="sheet === 'range' && range" class="sheet">
+      <h1>{{ rangeName(range, lang) }}</h1>
+      <p class="hint">{{ t('summitApprox') }} {{ range.properties.summit_m }} m · {{ range.properties.area_km2 }} km²</p>
+      <div class="status">⏳ {{ t('noRatingYet') }} — {{ t('noRatingWhy') }}</div>
+      <h2>{{ t('recentObs') }} ({{ t(period) }})</h2>
+      <p v-if="!rangeObs().length" class="hint">{{ t('nothingHere') }}</p>
+      <router-link v-for="o in rangeObs()" :key="o.id" :to="`/obs/${o.id}`" class="card">
+        <strong>{{ o.kind === 'pit' ? t('pitTests') : t('conditions') }}</strong> · {{ when(o.observed_at) }}
+        <div class="meta">{{ o.elevation_m ?? '–' }} m · {{ o.slope_deg ?? '–' }}° · {{ aspectName(o.aspect_deg) }}
+          <template v-if="(o.signs || []).some((s) => s !== 'none') || o.avalanches?.length"> · ⚠</template></div>
+      </router-link>
+      <p class="hint">{{ t('outlineDraft') }}</p>
     </div>
     <div v-if="sheet === 'menu'" class="sheet">
       <router-link to="/drafts" class="toggle wide-toggle">📝 {{ t('drafts') }} <span v-if="draftCount" class="count">{{ draftCount }}</span></router-link>

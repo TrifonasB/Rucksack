@@ -19,9 +19,11 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
 
 - **Terrain overlays (O-24)** in the map sheet: slope angle (27–30° amber, then 30–35, 35–40, 40–45, > 45°), aspect (8 colours, flat ground left clear) and terrain above 1,600 / 1,800 / 2,000 / 2,200 m, each switchable and combinable, with a legend. Computed in the browser from Copernicus GLO-30 elevation tiles served by Mapterhorn; slope and aspect from map zoom 10. Known cosmetic issue: faint lines at some tile edges.
 
+- **Range outlines (O-27, O-28):** the 14 ranges as dashed outlines with their names (from zoom 8); a banner says there is no danger rating yet. Tapping a range or its name opens the range panel: approximate summit and area, "No rating yet", and recent observations inside the range for the chosen period (O-24 option 1). Outlines are a draft from `tools/ranges/build_ranges.py`, to be corrected.
+
 ## Not yet
 
-- Danger, problem-terrain and avalanche-terrain overlays (O-24) and range outlines with "No rating yet" (O-27, O-28).
+- Danger, problem-terrain and avalanche-terrain overlays (O-24).
 - Uploading photos, video and voice (Cloudflare R2, setup step 3).
 - Test instruction texts (O-23), points and badges (O-11), consent at sign-up and the CC BY terms (O-09; the privacy page is up), live updates and alerts (O-29).
 
