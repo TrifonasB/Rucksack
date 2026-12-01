@@ -119,9 +119,6 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
   bottom: max(24px, env(safe-area-inset-bottom)); min-height: 72px; padding: 0 28px; border-radius: 36px; border: 0;
   background: var(--accent); color: var(--accent-text); font-size: 1.6rem; font-weight: 800; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
 .fab span { font-size: 1.1rem; }
-.locate { position: absolute; z-index: 1000; left: 10px; bottom: max(34px, env(safe-area-inset-bottom));
-  width: 56px; height: 56px; border-radius: 28px; border: 2px solid rgba(255,255,255,.3);
-  background: rgba(11, 29, 46, .88); color: var(--text); font-size: 1.6rem; }
 .map-msg { position: absolute; z-index: 1000; top: 80px; left: 10px; right: 10px; }
 .sheet-backdrop { position: absolute; inset: 0; z-index: 1100; background: rgba(0,0,0,.35); }
 .sheet { position: absolute; z-index: 1200; left: 0; right: 0; bottom: 0; background: var(--bg);
@@ -180,14 +177,13 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .mapscreen .fab { min-height: 50px; padding: 0 20px; border-radius: 25px; font-size: 20px;
   bottom: max(18px, env(safe-area-inset-bottom)); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 .mapscreen .fab span { font-size: 15px; }
-.mapscreen .locate { width: 42px; height: 42px; border-radius: 21px; border-width: 1px; font-size: 20px;
-  bottom: max(22px, env(safe-area-inset-bottom)); }
+.locate-btn { display: flex !important; align-items: center; justify-content: center; color: #333; }
 .mapscreen .rating-banner { top: calc(max(10px, env(safe-area-inset-top)) + 6px); font-size: 12px; padding: 3px 10px;
   max-width: calc(100% - 120px); white-space: normal; text-align: center; } /* between the corner buttons on a phone */
 .mapscreen .map-msg { top: 56px; font-size: 14px; }
 .mapscreen .maplibregl-ctrl-group button { width: 34px !important; height: 34px !important; }
 .mapscreen .maplibregl-ctrl-bottom-right { margin-bottom: 80px; }
-.mapscreen .legend { left: 62px; right: 56px; bottom: max(84px, calc(env(safe-area-inset-bottom) + 70px)); font-size: 12px; }
+.mapscreen .legend { left: 10px; right: 56px; bottom: max(84px, calc(env(safe-area-inset-bottom) + 70px)); font-size: 12px; }
 .mapscreen .sheet { font-size: 15px; padding: 12px 14px max(18px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; }
 .mapscreen .sheet h1 { font-size: 19px; margin: 4px 0 8px; }
 .mapscreen .sheet h2 { font-size: 12px; margin: 14px 0 6px; }

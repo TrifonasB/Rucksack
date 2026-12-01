@@ -195,6 +195,25 @@ onMounted(async () => {
   await nextTick()
   map = createMap(mapEl.value, { lang: lang.value, base: base.value })
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
+  // "My location", in the same stack: MapLibre puts later bottom controls above earlier ones
+  map.addControl({
+    onAdd() {
+      const box = document.createElement('div')
+      box.className = 'maplibregl-ctrl maplibregl-ctrl-group'
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'locate-btn'
+      b.title = t('myLocation')
+      b.setAttribute('aria-label', t('myLocation'))
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">'
+        + '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>'
+        + '<path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>'
+      b.addEventListener('click', locateMe)
+      box.appendChild(b)
+      return box
+    },
+    onRemove() {},
+  }, 'bottom-right')
   map.on('zoomend', () => { zoom.value = map.getZoom(); updatePins() })
   map.on('style.load', () => {
     map.addSource('blur', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
@@ -291,7 +310,6 @@ async function newReport() {
     <div class="rating-banner">⏳ {{ t('noDangerYet') }}</div>
     <div v-if="error" class="status err map-msg">{{ error }}</div>
 
-    <button class="locate" @click="locateMe" aria-label="GPS">◎</button>
     <button class="fab" @click="newReport">＋ <span>{{ t('newReport') }}</span></button>
 
     <div v-if="sheet" class="sheet-backdrop" @click="sheet = null"></div>

@@ -138,6 +138,7 @@ const T = {
   showLabels: ['Ονόματα οροσειρών', 'Range names'],
   showHighlight: ['Επισήμανση οροσειρών', 'Highlight ranges'],
   showReports: ['Αναφορές πεδίου', 'Field reports'],
+  myLocation: ['Η θέση μου', 'My location'],
   reportsFrom: ['Αναφορές από', 'Reports from'],
   showBoth: ['Ονόματα όταν βλέπετε από μακριά, αναφορές όταν μεγεθύνετε.', 'Names when zoomed out, reports when you zoom in.'],
   filterWhat: ['Χρωματίζει τις πλαγιές με την κλίση, τον προσανατολισμό και το υψόμετρο που επιλέγετε.', 'Paints the slopes with the angle, aspect and elevation you choose.'],
