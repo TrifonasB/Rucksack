@@ -61,9 +61,36 @@ function gradient(h, size, z, y, cb) {
   }
 }
 
-function set(out, i, rgb) {
-  out[i * 4] = rgb[0]; out[i * 4 + 1] = rgb[1]; out[i * 4 + 2] = rgb[2]; out[i * 4 + 3] = 255
+function set(out, i, rgb, alpha = 255) {
+  out[i * 4] = rgb[0]; out[i * 4 + 1] = rgb[1]; out[i * 4 + 2] = rgb[2]; out[i * 4 + 3] = alpha
 }
+
+// Box blur of the heights (separable, radius r, edges clamped). The 30 m model is noisy; without
+// this the aspect flips back and forth along class edges and the overlay looks speckled.
+function blur(h, size, r) {
+  const tmp = new Float32Array(h.length)
+  const out = new Float32Array(h.length)
+  const n = 2 * r + 1
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let s = 0
+      for (let k = -r; k <= r; k++) s += h[y * size + Math.min(Math.max(x + k, 0), size - 1)]
+      tmp[y * size + x] = s / n
+    }
+  }
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let s = 0
+      for (let k = -r; k <= r; k++) s += tmp[Math.min(Math.max(y + k, 0), size - 1) * size + x]
+      out[y * size + x] = s / n
+    }
+  }
+  return out
+}
+
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+const ASPECT_BLEND = 0.18 // share of each 45° class, at each edge, blended with the neighbour (≈8°)
+const FLAT_FROM = 8, FLAT_TO = 12 // slope (°) over which flat ground fades in
 
 // Painters: (heights, size, z, y, params, out RGBA)
 const PAINTERS = {
@@ -73,9 +100,22 @@ const PAINTERS = {
       if (k) set(out, i, k.color)
     })
   },
+  // Smoothed: heights blurred a little, colours blended across each class edge, and flat ground
+  // (no meaningful aspect) fading in between FLAT_FROM and FLAT_TO degrees.
   aspect(h, size, z, y, _p, out) {
-    gradient(h, size, z, y, (i, slope, aspect) => {
-      if (slope >= 10) set(out, i, ASPECTS[Math.round(aspect / 45) % 8].color) // flat ground has no aspect
+    gradient(blur(h, size, 2), size, z, y, (i, slope, aspect) => {
+      if (slope < FLAT_FROM) return
+      const p = aspect / 45
+      const k = Math.round(p)
+      const d = p - k // −0.5 … 0.5 within the class
+      let rgb = ASPECTS[k % 8].color
+      const edge = 0.5 - ASPECT_BLEND
+      if (Math.abs(d) > edge) {
+        const nb = ASPECTS[(k + Math.sign(d) + 8) % 8].color
+        rgb = lerp(rgb, nb, (Math.abs(d) - edge) / (2 * ASPECT_BLEND)) // reaches 50/50 at the edge
+      }
+      const a = Math.min(1, (slope - FLAT_FROM) / (FLAT_TO - FLAT_FROM))
+      set(out, i, rgb, Math.round(255 * a))
     })
   },
   // Terrain above the chosen elevation (the bulletin's band boundary)
@@ -136,7 +176,7 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
 // Source and layer for one overlay. MapLibre zoom levels are one less than Leaflet's for the same view.
 const OVERLAY_STYLE = {
   slope: { minzoom: 9, opacity: 0.55 },
-  aspect: { minzoom: 9, opacity: 0.45 },
+  aspect: { minzoom: 9, opacity: 0.45, resampling: 'linear' }, // smooth when zoomed past the elevation data
   elev: { minzoom: 7, opacity: 0.4 },
   filter: { minzoom: 9, opacity: 0.6 },
 }
@@ -155,7 +195,7 @@ export function addOverlay(map, kind, params, beforeId) {
   })
   map.addLayer({
     id, type: 'raster', source: id, minzoom: st.minzoom,
-    paint: { 'raster-opacity': st.opacity, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
+    paint: { 'raster-opacity': st.opacity, 'raster-resampling': st.resampling ?? 'nearest', 'raster-fade-duration': 0 },
   }, beforeId)
 }
 
