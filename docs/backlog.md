@@ -15,7 +15,7 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
    - run AVAPRO on the trial output (A-15);
    - slab density and deposition dates for 24 Dec (A-10);
    - Chelmos 2022 case; bulletin days in comparison regions (A-05, A-07–A-09).
-3. **Observations app, first draft** ([observations.md](observations.md), O-01–O-17): PWA in Vue, Supabase (database, login) + Cloudflare R2 (media), Google + email login, keep-alive job. **User:** create the accounts following [setup/observations-accounts.md](setup/observations-accounts.md) (steps 1–2 first; 3–4 when the build reaches media and email login). Email login needs our own domain (Brevo rewrites Gmail senders), which brings O-10's domain forward.
+3. **Observations app, first draft** ([observations.md](observations.md), O-01–O-17): PWA in Vue, Supabase (database, login) + Cloudflare R2 (media), Google + email login, keep-alive job. **User:** create the accounts following [setup/observations-accounts.md](setup/observations-accounts.md) (steps 1–2 first; 3 when the build reaches media). Launch with Google sign-in only; email login (step 4) waits for the domain (O-14, O-10).
 4. **Assumptions register** ([assumptions.md](assumptions.md), D-36): keep it current; every rule cites the assumptions it depends on.
 5. **Avalanche Safety in Greece bulletins** ([sources/avalanche-safety-greece.md](sources/avalanche-safety-greece.md), A-25): the author reviews mechanisms M1–M14; kept ones become assumptions with tests. First test: on the M1 dates, does SNOWPACK grow facets at the crust (their "poor bond on ice" versus the literature's facets)? Also:
    - an **icy-surface / fall warning** in briefings, separate from avalanche problems (falls on ice after small slides, long rescue times);

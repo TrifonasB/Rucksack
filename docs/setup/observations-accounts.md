@@ -111,6 +111,8 @@ Free plan, as of this check: 500 MB database, 1 GB file storage, 5 GB transfer a
 
 ## Step 4 — Email login link (domain + Brevo)
 
+**Deferred (2026-12-01):** the app launches with Google sign-in only; do this step when the domain is bought (O-14, O-10).
+
 **Why a domain:** Supabase's built-in email reaches only the project team (2 emails an hour). A sending service is needed (O-14). Brevo replaces a Gmail sender address with its own and Gmail files such mail as spam, so **the login emails need to come from a domain we own.** That brings forward the domain O-10 had planned for later.
 
 1. **Buy a domain** (decision: name and registrar). Options:
