@@ -126,15 +126,16 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .sheet-backdrop { position: absolute; inset: 0; z-index: 1100; background: rgba(0,0,0,.35); }
 .sheet { position: absolute; z-index: 1200; left: 0; right: 0; bottom: 0; background: var(--bg);
   border-radius: 20px 20px 0 0; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); max-height: 75vh; overflow: auto; }
-.leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 44px !important; font-size: 22px !important; }
-.mapscreen .leaflet-bottom.leaflet-right { margin-bottom: 110px; }
-.locmap .leaflet-control-attribution { font-size: 9px; }
+.maplibregl-ctrl-group button { width: 44px !important; height: 44px !important; }
+.mapscreen .maplibregl-ctrl-bottom-right { margin-bottom: 110px; }
+.maplibregl-ctrl-attrib { font-size: 10px; color: #333; }
+.maplibregl-ctrl-attrib a { color: #333; }
+.maplibregl-popup-content { color: #0b1d2e; font-size: .9rem; line-height: 1.35; }
 
-/* Range outlines (O-27) */
-.leaflet-tooltip.range-label { background: rgba(11, 29, 46, .8); color: #fff; border: 0; box-shadow: none;
-  font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 14px; white-space: nowrap; cursor: pointer; }
-.leaflet-tooltip.range-label::before { display: none; }
-.hide-range-labels .leaflet-tooltip.range-label { display: none; }
+/* Range outlines (O-27): name pills */
+.range-label { background: rgba(11, 29, 46, .8); color: #fff; font-size: 13px; font-weight: 700; padding: 6px 12px;
+  border-radius: 14px; white-space: nowrap; cursor: pointer; }
+.hide-range-labels .range-label { display: none; }
 .rating-banner { position: absolute; z-index: 1000; top: calc(max(10px, env(safe-area-inset-top)) + 58px); left: 50%;
   transform: translateX(-50%); background: rgba(11, 29, 46, .85); color: var(--muted); font-size: .8rem;
   padding: 4px 12px; border-radius: 12px; white-space: nowrap; pointer-events: none; }
@@ -151,9 +152,6 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .legend-item { display: inline-flex; align-items: center; gap: 4px; }
 .legend-item i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
 .legend-zoom { margin: 2px 0; color: var(--accent); }
-.terrain-overlay { image-rendering: pixelated; }
-/* Default background: soften the OSM colours (forest, farmland) so relief and overlays read clearly */
-.base-soft { filter: saturate(0.25) brightness(1.08) contrast(0.88); }
 
 /* Pins: conditions = circle, pit = square; red = signs of instability or avalanches (O-20) */
 .pin { width: 22px; height: 22px; border: 3px solid #0b1d2e; background: #ffcc33; box-shadow: 0 0 0 2px rgba(255,255,255,.8); }

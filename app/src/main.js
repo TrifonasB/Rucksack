@@ -2,7 +2,7 @@
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
 import { createApp } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
-import 'leaflet/dist/leaflet.css'
+import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import App from './App.vue'
 import MainMap from './views/MainMap.vue'

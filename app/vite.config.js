@@ -7,6 +7,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   // Served from https://trifonasb.github.io/Rucksack/ (O-10)
   base: '/Rucksack/',
+  // MapLibre's worker is an ES module (imported with ?worker&url in src/lib/mapbase.js)
+  worker: { format: 'es' },
   plugins: [
     vue(),
     VitePWA({
@@ -33,12 +35,12 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Map tiles already viewed stay available offline (no bulk download: tile policies, O-20)
         runtimeCaching: [{
-          // OSM's tile policy asks clients to respect its caching headers: keep viewed tiles a week
-          // and refresh them in the background
-          urlPattern: /^https:\/\/tile\.openstreetmap\.org\//,
+          // OpenFreeMap (vector tiles, fonts): viewed tiles only, kept a week and refreshed in the
+          // background; its terms say nothing on browser caching, so we stay modest
+          urlPattern: /^https:\/\/tiles\.openfreemap\.org\//,
           handler: 'StaleWhileRevalidate',
           options: {
-            cacheName: 'osm-tiles',
+            cacheName: 'openfreemap',
             expiration: { maxEntries: 2000, maxAgeSeconds: 7 * 86400 },
             cacheableResponse: { statuses: [0, 200] },
           },

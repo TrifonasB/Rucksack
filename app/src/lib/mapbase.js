@@ -1,45 +1,193 @@
-// Map backgrounds and pin styles (O-20).
+// The map (O-20): MapLibre with our own toned-down topographic style, plus raster alternatives.
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
-import L from 'leaflet'
-import { contourLayer, hillshadeLayer } from './overlays.js'
+//
+// "Relief" (default) is drawn by us from open data, so every colour is ours:
+//   - streets, water, forest, paths, places and peaks: OpenFreeMap vector tiles (OpenMapTiles schema,
+//     free, no key: https://openfreemap.org);
+//   - shaded relief and contour lines: Mapterhorn's Copernicus GLO-30 elevation tiles, the same ones
+//     the slope and aspect overlays use. Contours are made in the browser (maplibre-contour).
+// Zoom levels are MapLibre's (one less than Leaflet's for the same view).
+import * as maplibregl from 'maplibre-gl'
+// MapLibre 6 runs its worker as a separate ES module; let Vite bundle it (with its shared chunk) and
+// tell MapLibre where it is, since the default "sibling of the main module" path breaks under bundling.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import mlcontour from 'maplibre-contour'
 
-export const GREECE = [39.0, 22.0]
+maplibregl.setWorkerUrl(workerUrl)
+import { DEM_ATTRIBUTION, DEM_MAX_Z, DEM_URL, registerTerrainProtocol } from './overlays.js'
 
-export const BASES = {
-  // Default: the OpenStreetMap standard map (no relief or contours of its own), softened, with our own
-  // shaded relief and contours on top, light when zoomed out (drawn from the GLO-30 elevation tiles).
-  relief: {
-    label: ['Ανάγλυφο (Rucksack)', 'Relief (Rucksack)'],
-    make: () => L.layerGroup([
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, className: 'base-soft',
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      }),
-      hillshadeLayer(),
-      contourLayer(),
-    ]),
-  },
+export const GREECE = [22.0, 39.0] // [lon, lat]
+export const START_ZOOM = 6
+
+// One elevation source shared by contours, hillshade and the overlays (cached once)
+// sparse: Mapterhorn leaves out tiles over open sea (404); fall back to a lower zoom instead of failing
+const dem = new mlcontour.DemSource({ url: DEM_URL, encoding: 'terrarium', maxzoom: DEM_MAX_Z, minzoom: 0, sparse: true, worker: true, cacheSize: 200 })
+let protocolsReady = false
+function setupProtocols() {
+  if (protocolsReady) return
+  dem.setupMaplibre(maplibregl)
+  registerTerrainProtocol(maplibregl, (z, x, y, abort) => dem.getDemTile(z, x, y, abort))
+  protocolsReady = true
+}
+
+// Toned-down palette: light greys, pale water, faint forest; colour is left for the overlays and pins.
+const C = {
+  land: '#f3f2ef', wood: '#e4e8e0', grass: '#eef0ea', rock: '#ebe8e4', ice: '#f7f9fb', urban: '#e9e7e3',
+  water: '#cddde8', waterLine: '#b3c9d8', waterText: '#6f8a9c',
+  road: '#ffffff', roadCase: '#d3cfc8', minor: '#e3e0da', track: '#b9ab98', path: '#9a7a5c',
+  border: '#9d97a6', text: '#4f5357', textSoft: '#7a7d80', halo: 'rgba(255,255,255,0.9)',
+  contour: '#8c7558', peak: '#6b5a48', shadow: '#55606e',
+}
+const FONT = ['Noto Sans Regular']
+const FONT_BOLD = ['Noto Sans Bold']
+const FONT_ITALIC = ['Noto Sans Italic']
+
+// Place names: Greek or English, falling back to the local name
+export function nameField(lang) {
+  return lang === 'en'
+    ? ['coalesce', ['get', 'name_en'], ['get', 'name:latin'], ['get', 'name']]
+    : ['coalesce', ['get', 'name:el'], ['get', 'name']]
+}
+
+const R = { metadata: { 'rk:group': 'relief' } }
+const lineWidth = (stops) => ['interpolate', ['exponential', 1.4], ['zoom'], ...stops]
+
+function reliefLayers(lang) {
+  const name = nameField(lang)
+  const roads = (classes) => ['all', ['==', ['geometry-type'], 'LineString'], ['match', ['get', 'class'], classes, true, false]]
+  return [
+    { ...R, id: 'landcover-wood', type: 'fill', source: 'omt', 'source-layer': 'landcover',
+      filter: ['==', ['get', 'class'], 'wood'], paint: { 'fill-color': C.wood, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.4, 12, 0.7] } },
+    { ...R, id: 'landcover-grass', type: 'fill', source: 'omt', 'source-layer': 'landcover',
+      filter: ['match', ['get', 'class'], ['grass', 'farmland'], true, false], paint: { 'fill-color': C.grass, 'fill-opacity': 0.5 } },
+    { ...R, id: 'landcover-rock', type: 'fill', source: 'omt', 'source-layer': 'landcover',
+      filter: ['match', ['get', 'class'], ['rock', 'sand'], true, false], paint: { 'fill-color': C.rock, 'fill-opacity': 0.6 } },
+    { ...R, id: 'landcover-ice', type: 'fill', source: 'omt', 'source-layer': 'landcover',
+      filter: ['==', ['get', 'class'], 'ice'], paint: { 'fill-color': C.ice } },
+    { ...R, id: 'landuse-urban', type: 'fill', source: 'omt', 'source-layer': 'landuse', minzoom: 9,
+      filter: ['match', ['get', 'class'], ['residential', 'suburb', 'neighbourhood', 'commercial', 'industrial'], true, false],
+      paint: { 'fill-color': C.urban, 'fill-opacity': 0.7 } },
+    { ...R, id: 'hillshade', type: 'hillshade', source: 'dem',
+      paint: {
+        'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.12, 8, 0.2, 11, 0.3, 13, 0.38],
+        'hillshade-shadow-color': C.shadow, 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': C.shadow,
+        'hillshade-illumination-direction': 315,
+      } },
+    { ...R, id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': C.water } },
+    { ...R, id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 9,
+      paint: { 'line-color': C.waterLine, 'line-width': lineWidth([9, 0.5, 15, 2]) } },
+    { ...R, id: 'contours', type: 'line', source: 'contours', 'source-layer': 'contours',
+      paint: {
+        'line-color': C.contour,
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], 10, ['match', ['get', 'level'], 1, 0.26, 0.13], 13, ['match', ['get', 'level'], 1, 0.42, 0.22]],
+        'line-width': ['match', ['get', 'level'], 1, 1, 0.6],
+      } },
+    { ...R, id: 'boundary-country', type: 'line', source: 'omt', 'source-layer': 'boundary',
+      filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]],
+      paint: { 'line-color': C.border, 'line-width': 1.2, 'line-dasharray': [3, 2] } },
+    { ...R, id: 'road-path', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 11,
+      filter: roads(['path']), paint: { 'line-color': C.path, 'line-width': lineWidth([11, 0.6, 16, 1.6]), 'line-dasharray': [3, 2] } },
+    { ...R, id: 'road-track', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 11,
+      filter: roads(['track']), paint: { 'line-color': C.track, 'line-width': lineWidth([11, 0.6, 16, 2]), 'line-dasharray': [4, 2] } },
+    { ...R, id: 'road-minor', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 10,
+      filter: roads(['minor', 'service', 'tertiary']), paint: { 'line-color': C.minor, 'line-width': lineWidth([10, 0.5, 16, 4]) } },
+    { ...R, id: 'road-major-case', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 6,
+      filter: roads(['motorway', 'trunk', 'primary', 'secondary']),
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': C.roadCase, 'line-width': lineWidth([6, 0.6, 10, 2, 16, 9]) } },
+    { ...R, id: 'road-major', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 8,
+      filter: roads(['motorway', 'trunk', 'primary', 'secondary']),
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': C.road, 'line-width': lineWidth([8, 0.5, 10, 1.2, 16, 7]) } },
+    { ...R, id: 'building', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 14,
+      paint: { 'fill-color': '#e2dfda', 'fill-outline-color': '#d6d2cb' } },
+    // ---- labels (the overlays are inserted below this point) ----
+    { ...R, id: 'label-water', type: 'symbol', source: 'omt', 'source-layer': 'water_name',
+      layout: { 'text-field': name, 'text-font': FONT_ITALIC, 'text-size': 12 },
+      paint: { 'text-color': C.waterText, 'text-halo-color': C.halo, 'text-halo-width': 1 } },
+    { ...R, id: 'label-contour', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 12,
+      filter: ['>', ['get', 'level'], 0],
+      layout: { 'symbol-placement': 'line', 'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'], 'text-font': FONT, 'text-size': 10 },
+      paint: { 'text-color': C.contour, 'text-halo-color': C.halo, 'text-halo-width': 1 } },
+    { ...R, id: 'label-path', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 13,
+      filter: ['match', ['get', 'class'], ['path', 'track'], true, false],
+      layout: { 'symbol-placement': 'line', 'text-field': name, 'text-font': FONT, 'text-size': 10 },
+      paint: { 'text-color': C.path, 'text-halo-color': C.halo, 'text-halo-width': 1 } },
+    { ...R, id: 'label-peak', type: 'symbol', source: 'omt', 'source-layer': 'mountain_peak', minzoom: 10,
+      layout: {
+        'text-field': ['format', '▲ ', {}, ['coalesce', name, ''], {}, '\n', {},
+          ['case', ['has', 'ele'], ['concat', ['to-string', ['get', 'ele']], ' m'], ''], { 'font-scale': 0.85 }],
+        'text-font': FONT, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, -0.5],
+      },
+      paint: { 'text-color': C.peak, 'text-halo-color': C.halo, 'text-halo-width': 1.2 } },
+    { ...R, id: 'label-village', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 10,
+      filter: ['match', ['get', 'class'], ['village', 'hamlet'], true, false],
+      layout: { 'text-field': name, 'text-font': FONT, 'text-size': 11 },
+      paint: { 'text-color': C.textSoft, 'text-halo-color': C.halo, 'text-halo-width': 1.2 } },
+    { ...R, id: 'label-town', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 7,
+      filter: ['match', ['get', 'class'], ['town', 'city'], true, false],
+      layout: { 'text-field': name, 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 7, 11, 12, 14] },
+      paint: { 'text-color': C.text, 'text-halo-color': C.halo, 'text-halo-width': 1.4 } },
+    { ...R, id: 'label-country', type: 'symbol', source: 'omt', 'source-layer': 'place', maxzoom: 7,
+      filter: ['==', ['get', 'class'], 'country'],
+      layout: { 'text-field': name, 'text-font': FONT_BOLD, 'text-size': 13, 'text-transform': 'uppercase', 'text-letter-spacing': 0.1 },
+      paint: { 'text-color': C.textSoft, 'text-halo-color': C.halo, 'text-halo-width': 1.4 } },
+  ]
+}
+export const FIRST_LABEL = 'label-water'
+
+// Raster alternatives (their own style, relief and labels)
+const RASTERS = {
   cyclosm: {
-    label: ['CyclOSM', 'CyclOSM'],
-    make: () => L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', {
-      subdomains: 'abc', maxZoom: 18,
-      attribution: '<a href="https://www.cyclosm.org">CyclOSM</a> | © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }),
+    tiles: ['a', 'b', 'c'].map((s) => `https://${s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png`), maxzoom: 18,
+    attribution: '<a href="https://www.cyclosm.org">CyclOSM</a> | © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   },
   topo: {
-    label: ['Τοπογραφικός (OpenTopoMap)', 'Topographic (OpenTopoMap)'],
-    make: () => L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-      subdomains: 'abc', maxZoom: 17,
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | style © <a href="https://opentopomap.org">OpenTopoMap</a> (CC BY-SA)',
-    }),
+    tiles: ['a', 'b', 'c'].map((s) => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`), maxzoom: 17,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | style © <a href="https://opentopomap.org">OpenTopoMap</a> (CC BY-SA)',
   },
   satellite: {
-    label: ['Δορυφορικός (Sentinel-2)', 'Satellite (Sentinel-2)'],
-    make: () => L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', {
-      maxZoom: 15,
-      attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016)',
-    }),
+    tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], maxzoom: 15,
+    attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016)',
   },
+}
+
+export const BASES = {
+  relief: { label: ['Ανάγλυφο (Rucksack)', 'Relief (Rucksack)'] },
+  cyclosm: { label: ['CyclOSM', 'CyclOSM'] },
+  topo: { label: ['Τοπογραφικός (OpenTopoMap)', 'Topographic (OpenTopoMap)'] },
+  satellite: { label: ['Δορυφορικός (Sentinel-2)', 'Satellite (Sentinel-2)'] },
+}
+
+function buildStyle(lang) {
+  const sources = {
+    omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+    dem: { type: 'raster-dem', encoding: 'terrarium', tiles: [dem.sharedDemProtocolUrl], tileSize: 512, maxzoom: DEM_MAX_Z, attribution: DEM_ATTRIBUTION },
+    contours: {
+      type: 'vector', maxzoom: 15,
+      tiles: [dem.contourProtocolUrl({
+        // zoom: [minor, major] in metres; none below zoom 10
+        thresholds: { 10: [100, 500], 11: [50, 250], 12: [20, 100], 14: [10, 50] },
+        contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level', overzoom: 1,
+      })],
+    },
+  }
+  const rasterLayers = []
+  for (const [key, r] of Object.entries(RASTERS)) {
+    sources[`raster-${key}`] = { type: 'raster', tiles: r.tiles, tileSize: 256, maxzoom: r.maxzoom, attribution: r.attribution }
+    rasterLayers.push({ id: `raster-${key}`, type: 'raster', source: `raster-${key}`, metadata: { 'rk:group': key },
+      layout: { visibility: 'none' } })
+  }
+  return {
+    version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources,
+    layers: [
+      { id: 'background', type: 'background', paint: { 'background-color': C.land } },
+      ...rasterLayers,
+      ...reliefLayers(lang),
+    ],
+  }
 }
 
 function storedBase() {
@@ -53,21 +201,83 @@ export function rememberBase(b) {
   try { localStorage.setItem('base', b) } catch { /* private mode */ }
 }
 
+/** Show one background: the relief style's layers, or one raster. */
+export function setBase(map, key) {
+  for (const layer of map.getStyle().layers) {
+    const g = layer.metadata?.['rk:group']
+    if (g) map.setLayoutProperty(layer.id, 'visibility', g === key ? 'visible' : 'none')
+  }
+}
+
+/** Switch the relief style's labels between Greek and English. */
+export function setMapLang(map, lang) {
+  const name = nameField(lang)
+  for (const id of ['label-water', 'label-path', 'label-village', 'label-town', 'label-country']) {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'text-field', name)
+  }
+  if (map.getLayer('label-peak')) {
+    map.setLayoutProperty('label-peak', 'text-field', ['format', '▲ ', {}, ['coalesce', name, ''], {}, '\n', {},
+      ['case', ['has', 'ele'], ['concat', ['to-string', ['get', 'ele']], ' m'], ''], { 'font-scale': 0.85 }])
+  }
+}
+
+/** A map with the Rucksack style, the chosen background, no rotation (simpler on a phone). */
+export function createMap(container, { center = GREECE, zoom = START_ZOOM, lang = 'el', base = initialBase(), compactAttribution = false } = {}) {
+  setupProtocols()
+  const map = new maplibregl.Map({
+    container, center, zoom, style: buildStyle(lang),
+    attributionControl: compactAttribution ? false : { compact: false },
+    dragRotate: false, pitchWithRotate: false, maxPitch: 0,
+  })
+  map.touchZoomRotate.disableRotation()
+  map.keyboard.disableRotation()
+  if (compactAttribution) map.addControl(new maplibregl.AttributionControl({ compact: true }))
+  // Mapterhorn has no elevation tiles over open sea (404): expected, not an error. Log everything else.
+  map.on('error', (e) => {
+    const msg = String(e.error?.message ?? e.error ?? '')
+    const elevationSource = e.sourceId === 'dem' || e.sourceId === 'contours' || String(e.sourceId).startsWith('ov-')
+    if (msg.includes('404') && (elevationSource || msg.includes('mapterhorn'))) return
+    console.error(e.error || e)
+  })
+  map.once('style.load', () => setBase(map, base))
+  return map
+}
+
 export function hasInstability(o) {
   return (o.signs || []).some((s) => s !== 'none') || (o.avalanches || []).length > 0
 }
 
 // Pit reports are squares, conditions are circles; red when signs of instability or avalanches were seen.
-export function pinIcon(o) {
-  const red = hasInstability(o)
-  const shape = o.kind === 'pit' ? 'pin-pit' : 'pin-cond'
-  return L.divIcon({
-    className: '',
-    html: `<div class="pin ${shape} ${red ? 'pin-red' : ''}"></div>`,
-    iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12],
-  })
+export function pinElement(o) {
+  const el = document.createElement('div')
+  el.className = `pin ${o.kind === 'pit' ? 'pin-pit' : 'pin-cond'} ${hasInstability(o) ? 'pin-red' : ''}`
+  return el
 }
 
-export function gpsIcon() {
-  return L.divIcon({ className: '', html: '<div class="pin-me"></div>', iconSize: [28, 28], iconAnchor: [14, 14] })
+export function gpsElement() {
+  const el = document.createElement('div')
+  el.className = 'pin-me'
+  return el
 }
+
+/** A circle of `radius` metres around [lon, lat], as a GeoJSON polygon (blurred positions). */
+export function circlePolygon([lon, lat], radius, n = 48) {
+  const ring = []
+  const dLat = radius / 111320
+  const dLon = radius / (111320 * Math.cos((lat * Math.PI) / 180))
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * 2 * Math.PI
+    ring.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)])
+  }
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }
+}
+
+/** Bounding box [[w, s], [e, n]] of a GeoJSON feature. */
+export function featureBounds(f) {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity
+  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
+  for (const p of polys) for (const [x, y] of p[0]) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y) }
+  return [[w, s], [e, n]]
+}
+
+export { maplibregl }

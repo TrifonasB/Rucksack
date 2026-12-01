@@ -3,9 +3,11 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import L from 'leaflet'
-import { BASES, GREECE, gpsIcon, initialBase, pinIcon, rememberBase } from '../lib/mapbase.js'
-import { ASPECTS, SLOPE_CLASSES, aspectLayer, elevationLayer, filterLayer, slopeLayer } from '../lib/overlays.js'
+import {
+  BASES, FIRST_LABEL, START_ZOOM, circlePolygon, createMap, featureBounds, gpsElement, initialBase, maplibregl,
+  pinElement, rememberBase, setBase as showBase, setMapLang,
+} from '../lib/mapbase.js'
+import { ASPECTS, SLOPE_CLASSES, addOverlay, removeOverlay } from '../lib/overlays.js'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
@@ -20,9 +22,9 @@ const sheet = ref(null) // null | 'menu' | 'layers'
 const draftCount = ref(0)
 const error = ref(null)
 let map = null
-let baseLayer = null
-let pins = null
+let pins = [] // maplibregl.Marker[]
 let me = null
+let rangeLabels = [] // maplibregl.Marker[] (name pills, tappable)
 
 // Terrain overlays (O-24), remembered on this phone
 const ELEV_CHOICES = [1600, 1800, 2000, 2200]
@@ -32,19 +34,20 @@ function storedOverlays() {
 const DEFAULT_FILTER = { on: false, aspects: ['N', 'NE', 'E'], minSlope: 30, minElev: null }
 const stored = storedOverlays()
 const ov = ref({ slope: false, aspect: false, elev: null, ...stored, filter: { ...DEFAULT_FILTER, ...(stored.filter || {}) } })
-const zoom = ref(7)
-const layers = { slope: null, aspect: null, elev: null, filter: null }
+const zoom = ref(START_ZOOM)
 
 // Compass layout for the aspect rose (null = centre cell)
 const ROSE = ['NW', 'N', 'NE', 'W', null, 'E', 'SW', 'S', 'SE']
 const SLOPE_MIN_CHOICES = [27, 30, 35, 40]
 
+// Overlays sit under the labels, in this order (filter on top)
 function applyOverlays() {
-  for (const k of Object.keys(layers)) { if (layers[k]) { map.removeLayer(layers[k]); layers[k] = null } }
-  if (ov.value.slope) layers.slope = slopeLayer().addTo(map)
-  if (ov.value.aspect) layers.aspect = aspectLayer().addTo(map)
-  if (ov.value.elev) layers.elev = elevationLayer(ov.value.elev).addTo(map)
-  if (ov.value.filter.on) layers.filter = filterLayer(ov.value.filter).addTo(map)
+  for (const k of ['slope', 'aspect', 'elev', 'filter']) removeOverlay(map, k)
+  const f = ov.value.filter
+  if (ov.value.slope) addOverlay(map, 'slope', {}, FIRST_LABEL)
+  if (ov.value.aspect) addOverlay(map, 'aspect', {}, FIRST_LABEL)
+  if (ov.value.elev) addOverlay(map, 'elev', { min: ov.value.elev }, FIRST_LABEL)
+  if (f.on) addOverlay(map, 'filter', { a: f.aspects.join(','), s: f.minSlope, e: f.minElev }, FIRST_LABEL)
   try { localStorage.setItem('overlays', JSON.stringify(ov.value)) } catch { /* private mode */ }
 }
 function toggleOverlay(k) { ov.value[k] = !ov.value[k]; applyOverlays() }
@@ -69,27 +72,43 @@ const range = ref(null) // selected range feature
 const rangeObs = () => (range.value ? observations.value.filter((o) => inRange(range.value, Number(o.lat), Number(o.lon))) : [])
 
 function zoomToRange() {
-  map.fitBounds(L.geoJSON(range.value).getBounds(), { padding: [20, 20] })
+  map.fitBounds(featureBounds(range.value), { padding: 20 })
   sheet.value = null
 }
 
+function openRange(f) { range.value = f; sheet.value = 'range' }
+
+// Outline (dashed) and a faint fill that is tappable; the name is an HTML pill at the centre of the
+// range's bounding box, also tappable, hidden when zoomed far out.
 async function drawRanges() {
   try {
     const fc = await loadRanges()
-    L.geoJSON(fc, {
-      style: { color: '#ffffff', weight: 2, dashArray: '6 6', fillColor: '#9fb3c8', fillOpacity: 0.08 },
-      onEachFeature: (f, layer) => {
-        layer.bindTooltip(() => rangeName(f, lang.value),
-          { permanent: true, direction: 'center', className: 'range-label', interactive: true })
-        const open = (e) => { L.DomEvent.stopPropagation(e); range.value = f; sheet.value = 'range' }
-        layer.on('click', open)
-        layer.getTooltip().on('click', open) // the name label is tappable too
-      },
-    }).addTo(map)
+    fc.features.forEach((f, i) => { f.id = i })
+    map.addSource('ranges', { type: 'geojson', data: fc })
+    map.addLayer({ id: 'ranges-fill', type: 'fill', source: 'ranges', paint: { 'fill-color': '#9fb3c8', 'fill-opacity': 0.08 } }, FIRST_LABEL)
+    map.addLayer({ id: 'ranges-line', type: 'line', source: 'ranges',
+      paint: { 'line-color': '#5f7387', 'line-width': 1.2, 'line-dasharray': [3, 3], 'line-opacity': 0.5 } }, FIRST_LABEL)
+    map.on('click', 'ranges-fill', (e) => {
+      const hit = e.features?.[0]
+      if (hit) openRange(fc.features[hit.id])
+    })
+    for (const f of fc.features) {
+      const [[w, s], [e, n]] = featureBounds(f)
+      const el = document.createElement('div')
+      el.className = 'range-label'
+      el.textContent = rangeName(f, lang.value)
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); openRange(f) })
+      rangeLabels.push(new maplibregl.Marker({ element: el }).setLngLat([(w + e) / 2, (s + n) / 2]).addTo(map))
+      el._feature = f
+    }
   } catch (e) {
     error.value = e.message
   }
 }
+watch(lang, (l) => {
+  for (const m of rangeLabels) m.getElement().textContent = rangeName(m.getElement()._feature, l)
+  if (map) setMapLang(map, l)
+})
 const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
 
 function seasonStart() {
@@ -104,24 +123,26 @@ function since() {
 
 onMounted(async () => {
   await nextTick()
-  map = L.map(mapEl.value, { zoomControl: false, attributionControl: true }).setView(GREECE, 7)
-  L.control.zoom({ position: 'bottomright' }).addTo(map)
-  setBase(base.value)
-  applyOverlays()
-  const labelVisibility = () => map.getContainer().classList.toggle('hide-range-labels', map.getZoom() < 8)
+  map = createMap(mapEl.value, { lang: lang.value, base: base.value })
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
+  const labelVisibility = () => map.getContainer().classList.toggle('hide-range-labels', map.getZoom() < 7)
   map.on('zoomend', () => { zoom.value = map.getZoom(); labelVisibility() })
   labelVisibility()
-  drawRanges()
-  pins = L.layerGroup().addTo(map)
-  load()
+  map.on('style.load', () => {
+    map.addSource('blur', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+    map.addLayer({ id: 'blur-fill', type: 'fill', source: 'blur', paint: { 'fill-color': '#ffcc33', 'fill-opacity': 0.08 } })
+    map.addLayer({ id: 'blur-line', type: 'line', source: 'blur', paint: { 'line-color': '#ffcc33', 'line-width': 1 } })
+    applyOverlays()
+    drawRanges()
+    load()
+  })
   draftCount.value = (await listDrafts()).filter((d) => d.status !== 'submitted').length
 })
 onBeforeUnmount(() => { if (map) map.remove() })
 watch(period, load)
 
 function setBase(b) {
-  if (baseLayer) map.removeLayer(baseLayer)
-  baseLayer = BASES[b].make().addTo(map)
+  showBase(map, b)
   base.value = b
   rememberBase(b)
 }
@@ -155,20 +176,24 @@ async function load() {
     .gte('observed_at', since().toISOString()).order('observed_at', { ascending: false }).limit(1000)
   if (e) { error.value = e.message; return }
   observations.value = data
-  pins.clearLayers()
+  for (const m of pins) m.remove()
+  pins = []
+  const blurred = []
   for (const o of data) {
-    const ll = [Number(o.lat), Number(o.lon)]
-    if (o.blur_location) L.circle(ll, { radius: 600, color: '#ffcc33', weight: 1, fillOpacity: 0.08, interactive: false }).addTo(pins)
-    L.marker(ll, { icon: pinIcon(o) }).bindPopup(popup(o)).addTo(pins)
+    const ll = [Number(o.lon), Number(o.lat)]
+    if (o.blur_location) blurred.push(circlePolygon(ll, 600))
+    const popupEl = new maplibregl.Popup({ offset: 14, maxWidth: '280px' }).setHTML(popup(o))
+    pins.push(new maplibregl.Marker({ element: pinElement(o) }).setLngLat(ll).setPopup(popupEl).addTo(map))
   }
+  map.getSource('blur')?.setData({ type: 'FeatureCollection', features: blurred })
 }
 
 function locateMe() {
   if (!('geolocation' in navigator)) return
   navigator.geolocation.getCurrentPosition((p) => {
-    const ll = [p.coords.latitude, p.coords.longitude]
-    if (me) me.setLatLng(ll); else me = L.marker(ll, { icon: gpsIcon(), interactive: false }).addTo(map)
-    map.setView(ll, Math.max(map.getZoom(), 13))
+    const ll = [p.coords.longitude, p.coords.latitude]
+    if (me) me.setLngLat(ll); else me = new maplibregl.Marker({ element: gpsElement() }).setLngLat(ll).addTo(map)
+    map.easeTo({ center: ll, zoom: Math.max(map.getZoom(), 12) })
   }, () => {}, { enableHighAccuracy: true, timeout: 20000 })
 }
 
@@ -242,7 +267,7 @@ async function newReport() {
     </div>
 
     <div v-if="anyOverlay() && !sheet" class="legend">
-      <p v-if="zoom < 10 && (ov.slope || ov.aspect || ov.filter.on)" class="legend-zoom">🔍 {{ t('ovZoomIn') }}</p>
+      <p v-if="zoom < 9 && (ov.slope || ov.aspect || ov.filter.on)" class="legend-zoom">🔍 {{ t('ovZoomIn') }}</p>
       <div v-if="ov.filter.on" class="legend-row">
         <span class="legend-item"><i style="background: rgb(230,20,60)"></i>🎯 {{ filterSummary() }}</span>
       </div>

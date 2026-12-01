@@ -25,6 +25,10 @@ The user-built gear catalog (when it exists) is licensed under the **Open Databa
 | AWSOME tools by the Tyrol avalanche warning service and contributors (`opensmeteo`, `openavy`, `snowpacktools`, `punstable`, `pwl`, `recipes`, `profsnow`), https://gitlab.com/avalanche-warning | AGPL-3.0 | Open-Meteo → SNOWPACK input, SNOWPACK run setup, avalanche problems and layer instability from the output, the Tirol operational settings |
 | SNOWPACK and MeteoIO by the WSL Institute for Snow and Avalanche Research SLF, https://snowpack.slf.ch | LGPL-3.0 | Snow-cover model (installed separately, run as a program) |
 | Weather data by Open-Meteo.com, https://open-meteo.com | CC BY 4.0 | Weather input |
+| MapLibre GL JS, https://maplibre.org | BSD-3-Clause | The app's map |
+| maplibre-contour by onthegomap, https://github.com/onthegomap/maplibre-contour | BSD-3-Clause | Contour lines made in the browser from elevation tiles |
+| Map data: OpenFreeMap vector tiles (OpenMapTiles schema) of OpenStreetMap data, https://openfreemap.org | ODbL (data), shown with attribution on the map | Base map of the app |
+| Elevation: Mapterhorn tiles of Copernicus GLO-30, https://mapterhorn.com | see https://mapterhorn.com/attribution, shown on the map | Relief, contours, slope and aspect overlays |
 
 ## Not covered
 

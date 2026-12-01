@@ -2,9 +2,8 @@
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import L from 'leaflet'
-import { BASES, GREECE, gpsIcon, initialBase } from '../lib/mapbase.js'
-import { t } from '../lib/i18n.js'
+import { GREECE, START_ZOOM, createMap, gpsElement, maplibregl } from '../lib/mapbase.js'
+import { lang, t } from '../lib/i18n.js'
 
 const props = defineProps({ draft: Object, readonly: Boolean })
 const emit = defineEmits(['moved'])
@@ -19,14 +18,15 @@ let stopTimer = null
 onMounted(async () => {
   await nextTick()
   const loc = props.draft.location
-  map = L.map(mapEl.value, { zoomControl: true }).setView(loc ? [loc.lat, loc.lon] : GREECE, loc ? 15 : 7)
-  BASES[initialBase()].make().addTo(map)
+  map = createMap(mapEl.value, { center: loc ? [loc.lon, loc.lat] : GREECE, zoom: loc ? 14 : START_ZOOM,
+    lang: lang.value, compactAttribution: true })
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left')
   if (loc) place(loc.lat, loc.lon, false)
   if (!props.readonly) {
     map.on('click', (e) => {
       // A tap on the zoomed-out map only zooms in; the position is set once the map is close enough.
-      if (map.getZoom() < 12) { map.setView(e.latlng, Math.min(map.getZoom() + 4, 14)); return }
-      move(e.latlng.lat, e.latlng.lng)
+      if (map.getZoom() < 11) { map.easeTo({ center: e.lngLat, zoom: Math.min(map.getZoom() + 4, 13) }); return }
+      move(e.lngLat.lat, e.lngLat.lng)
     })
     if (!loc || loc.source === 'gps') startGps()
   }
@@ -34,12 +34,12 @@ onMounted(async () => {
 onBeforeUnmount(() => { stopGps(); if (map) map.remove() })
 
 function place(lat, lon, pan = true) {
-  if (marker) marker.setLatLng([lat, lon])
+  if (marker) marker.setLngLat([lon, lat])
   else {
-    marker = L.marker([lat, lon], { draggable: !props.readonly, icon: gpsIcon() }).addTo(map)
-    marker.on('dragend', () => { const p = marker.getLatLng(); move(p.lat, p.lng) })
+    marker = new maplibregl.Marker({ element: gpsElement(), draggable: !props.readonly }).setLngLat([lon, lat]).addTo(map)
+    marker.on('dragend', () => { const p = marker.getLngLat(); move(p.lat, p.lng) })
   }
-  if (pan) map.setView([lat, lon], Math.max(map.getZoom(), 15))
+  if (pan) map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 14) })
 }
 
 // The observer moved the position: it now comes from the map, and GPS stops overriding it.
@@ -78,7 +78,7 @@ function backToGps() {
   startGps()
 }
 
-watch(expanded, async () => { await nextTick(); map.invalidateSize() })
+watch(expanded, async () => { await nextTick(); map.resize() })
 </script>
 
 <template>

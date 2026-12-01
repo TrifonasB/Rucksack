@@ -6,7 +6,16 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
 
 ## What works in this version
 
-- **Main screen is the map (O-20):** full screen. The default background, "Relief", is the OpenStreetMap standard map with its colours muted (forest a pale grey-green), plus our own shaded relief and contours, drawn from the GLO-30 elevation tiles. Both get stronger as you zoom in: the relief stays light when zoomed out, and contours start at zoom 11 (100 m), then 50 m, 20 m and 10 m, with a bold line at every larger step. You can switch to CyclOSM, OpenTopoMap or Sentinel-2 satellite. Viewed tiles are kept for offline use: OSM tiles for a week, refreshed in the background, as its tile policy asks. Published observations as pins for the last 7 days (default), 30 days or the season: circles for conditions, squares for pits, red where signs of instability or avalanches were reported; blurred positions get a ~1 km circle. Tap a pin for a summary, "more" for the full report. Menu: drafts, account, review (reviewers), language. GPS button shows your position.
+- **Main screen is the map (O-20):** full screen, drawn with **MapLibre GL**.
+  - **Default background, "Relief":** our own toned-down style in `src/lib/mapbase.js`, so every colour can be changed there.
+    - Base data from OpenFreeMap vector tiles (OpenStreetMap data; free, no key).
+    - Light grey land, pale water, a faint hint of forest, roads in greys, footpaths dashed brown, peaks with their heights, names in Greek or English with the app language.
+  - **Relief and contours:** drawn from the Mapterhorn GLO-30 elevation tiles.
+    - The shaded relief is light when zoomed out and stronger close up.
+    - Contours are generated in the browser (`maplibre-contour`). They start at zoom 10 with 100 m lines, then go to 50, 20 and 10 m, with a stronger line and a height label at each larger step.
+  - **Other backgrounds:** CyclOSM, OpenTopoMap or Sentinel-2 satellite.
+  - **Offline:** viewed tiles are kept for offline use; OpenFreeMap tiles for a week, refreshed in the background.
+  - **No rotation**, to keep the map simple on a phone. Published observations as pins for the last 7 days (default), 30 days or the season: circles for conditions, squares for pits, red where signs of instability or avalanches were reported; blurred positions get a ~1 km circle. Tap a pin for a summary, "more" for the full report. Menu: drafts, account, review (reviewers), language. GPS button shows your position.
 - **One ➕ to report (O-21):** takes the GPS position at once and shows it on a map preview; tap or drag to move it (the first tap on a zoomed-out map zooms in); expand the map to full screen; latitude, longitude and elevation shown, with "back to GPS". **Conditions / weather** is the default, **Snow pit & tests** the option.
 - **Quick and detailed forms (O-22):**
   - Conditions quick: signs of instability, new snow, surface, wind transport. Detailed adds sky, precipitation, wind, air temperature, foot / ski penetration and avalanches seen (count, size, type, trigger, aspect, elevation).
@@ -17,7 +26,7 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
 - **Review screen** (reviewers only): waiting / published / rejected, all details, warning flags for implausible values, publish or reject with a note, back to waiting, mark an observer verified.
 - Greek and English.
 
-- **Terrain overlays (O-24)** in the map sheet: slope angle (27–30° amber, then 30–35, 35–40, 40–45, > 45°), aspect (8 colours, flat ground left clear) and terrain above 1,600 / 1,800 / 2,000 / 2,200 m, each switchable and combinable, with a legend. Computed in the browser from Copernicus GLO-30 elevation tiles served by Mapterhorn; slope and aspect from map zoom 10. Known cosmetic issue: faint lines at some tile edges.
+- **Terrain overlays (O-24)** in the map sheet: slope angle (27–30° amber, then 30–35, 35–40, 40–45, > 45°), aspect (8 colours, flat ground left clear) and terrain above 1,600 / 1,800 / 2,000 / 2,200 m, each switchable and combinable, with a legend. Computed in the browser from Copernicus GLO-30 elevation tiles served by Mapterhorn. They reach MapLibre as raster tiles through an `rk-terrain://` protocol (`src/lib/overlays.js`) and share the cached elevation tiles with the relief and contours. Slope and aspect appear from map zoom 9 (MapLibre's zoom numbers are one lower than Leaflet's for the same view). Known cosmetic issue: faint lines at some tile edges.
 
 - **Range outlines (O-27, O-28):** the 14 ranges as dashed outlines with their names (from zoom 8); a banner says there is no danger rating yet. Tapping a range or its name opens the range panel: approximate summit and area, "No rating yet", and recent observations inside the range for the chosen period (O-24 option 1). Outlines are a draft from `tools/ranges/build_ranges.py`, to be corrected.
 
