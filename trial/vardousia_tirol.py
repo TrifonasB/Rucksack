@@ -95,8 +95,9 @@ def tirol_ini(ini_path: str, smet_dir: str, sno_dir: str, out_dir: str, referenc
         cfg.write(f)
 
 
-def run_snowpack(snowpack: str, ini: str, out_dir: str, end: str) -> tuple[int, list[str]]:
-    cmd = [snowpack, "-b", RUN_BEGIN, "-e", end, "-c", ini]
+def run_snowpack(snowpack: str, ini: str, out_dir: str, end: str,
+                 begin: str = RUN_BEGIN) -> tuple[int, list[str]]:
+    cmd = [snowpack, "-b", begin, "-e", end, "-c", ini]
     log = os.path.join(out_dir, "snowpack.log")
     with open(log, "w", encoding="utf-8") as lf:
         # stdin closed: on Windows SNOWPACK waits for a keypress after an error.

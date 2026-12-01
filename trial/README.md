@@ -59,3 +59,17 @@ Outputs go to `runs/` (git-ignored).
 - Runs start one day after the data, because SNOWPACK reads precipitation one step back.
 - Time-series output is switched on in SMET format, which AVAPRO reads.
 - Each aspect is simulated separately: `openavy`'s wind-drift mode needs the NVE SNOWPACK branch (assumption A-11).
+
+## M1 test — facets at the crust on the ASG M1 dates
+
+Mechanism M1 of [Avalanche Safety in Greece](../docs/sources/avalanche-safety-greece.md): new snow bonds poorly to an ice crust. The test checks whether SNOWPACK grows facets at that crust on the four M1 bulletin dates. The criteria were fixed before the runs and are listed at the top of the script. It uses the same setup as Vardousia, with seven variants (the six that passed, plus Tirol) and N, NE and E slopes at 2,000 and 2,300 m on Olympus, Tymfi and Vardousia.
+
+```
+.venv/Scripts/python trial/m1_crust.py            # fetch the three seasons, run 7 variants × 3 cases
+.venv/Scripts/python trial/m1_crust.py --report   # uppermost buried crust and the grains within 3 cm, per bulletin date
+.venv/Scripts/python trial/m1_crust.py --detail tymfi-2026/ecmwf_ifs_iswr_p1.2/TYM2300N/2026-01-09   # one profile
+```
+
+Outputs go to `runs/m1/` (git-ignored). Results: [docs/sources/avalanche-safety-greece.md](../docs/sources/avalanche-safety-greece.md), section 3.
+
+**Known crash:** SNOWPACK 3.7.0 exits with an access violation (`0xC0000005`, nothing in the log) on the Olympus 2,000 m slopes with ICON-EU and the −0.5 °C rain line, in late November 2023. A crash stops every station after it, so the script then reruns a variant one station at a time (`-s`) and names the stations that crash. `--variants a,b` reruns only those variants.

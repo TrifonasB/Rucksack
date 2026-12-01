@@ -98,8 +98,10 @@ def tau_cld_from_cloud(cloud_pct: float) -> float:
 
 
 def write_smet(path: str, station_id: str, elevation: int, slope_azi: float, slope_angle: float,
-               data: dict, with_ilwr: bool, with_tau_cld: bool = False) -> int:
-    """Write one SMET input file; returns the number of hours with a missing value."""
+               data: dict, with_ilwr: bool, with_tau_cld: bool = False,
+               lat: float = LAT, lon: float = LON) -> int:
+    """Write one SMET input file; returns the number of hours with a missing value.
+    lat/lon go in the header, where MeteoIO reads them for the sun's position."""
     h = data["hourly"]
     fields = (["timestamp", "TA", "RH", "TSG", "VW", "DW", "ISWR", "PSUM"] + (["ILWR"] if with_ilwr else [])
               + (["TAU_CLD"] if with_tau_cld else []))
@@ -129,7 +131,7 @@ def write_smet(path: str, station_id: str, elevation: int, slope_azi: float, slo
     header = (
         "SMET 1.1 ASCII\n[HEADER]\n"
         f"station_id = {station_id}\nstation_name = {station_id}\n"
-        f"latitude = {LAT}\nlongitude = {LON}\naltitude = {elevation:.1f}\n"
+        f"latitude = {lat}\nlongitude = {lon}\naltitude = {elevation:.1f}\n"
         f"slope_azi = {slope_azi:.1f}\nslope_angle = {slope_angle:.1f}\ncanopy = false\n"
         "nodata = -999\ntz = 0\n"
         f"fields = {' '.join(fields)}\n[DATA]\n"

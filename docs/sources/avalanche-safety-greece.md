@@ -63,7 +63,7 @@ Each one is a **candidate**. Per D-36 it needs: (a) the author's review here, (b
 
 | ID | Verdict | Sources and notes |
 |---|---|---|
-| M1 | **Different explanation** | ASG attributes the instability to poor bonding on smooth ice, made worse by cold. The literature and the Vardousia report attribute it to **facets at the crust** (`COLBECK-2001`, `JAMIESON-2006`); thin crusts (0.2–1.6 cm) grew none. Same warning, different trigger. **Test:** on the M1 dates, does SNOWPACK grow facets at the crust? If yes, the facet rule (A-22) covers M1; if not, a separate "new snow on smooth crust" rule is needed. |
+| M1 | **Different explanation** | ASG attributes the instability to poor bonding on smooth ice, made worse by cold. The literature and the Vardousia report attribute it to **facets at the crust** (`COLBECK-2001`, `JAMIESON-2006`); thin crusts (0.2–1.6 cm) grew none. Same warning, different trigger. **Test:** on the M1 dates, does SNOWPACK grow facets at the crust? If yes, the facet rule (A-22) covers M1; if not, a separate "new snow on smooth crust" rule is needed. **Result (2026-12-01): mostly not** (6 of 64 fresh crusts had facets); see the M1 test below. |
 | M2 | Agrees, incomplete | `JAMIESON-2006`: moist snow on a wet surface bonds. Within a narrow elevation band between two storms' freezing levels, **dry** snow on a still-wet layer grows facets within a day (the worst case). The rule needs that band. |
 | M3 | Agrees | EAWS wet-snow problem; sun crusts and wetting first on SE–SW (`JAMIESON-2006`); consolidation after wetting and refreezing. No onset threshold in our sources; ECMWF's cold midday bias (`HNMS-ECMWF`) may delay the warming signal. |
 | M4 | Agrees | Lee loading (`EAWS-AP`, `MOTT-2018`); sublimation shrinking drifts in dry spells (`FAYAD-2017`); crusted surfaces give the wind almost nothing (`LI-1997`). "10 cm can build 1 m" not quantified in our sources. |
@@ -78,6 +78,35 @@ Each one is a **candidate**. Per D-36 it needs: (a) the author's review here, (b
 | M13 | Agrees | Cornice problem (`EAWS-AP`, optional). |
 | M14 | Agrees | Rain on snow (`JAMIESON-2006`, `BONSOMS-2024`). |
 | Levels | **Differs from EAWS practice** | Level 4 for wet snow, where forecasters usually go lower (`EAWS-MX25`, definitions p. 9); level 1 while describing a wind slab, although level 1 means generally good stability. One level for all of Greece averages out local danger (`TECHEL-2018`, queued). **Their problems, aspects and elevations are stronger labels than their levels.** |
+
+### M1 test: does SNOWPACK grow facets at the crust? (run 2026-12-01)
+
+**Setup:** SNOWPACK runs from 1 October to each M1 bulletin date, on the same Open-Meteo setup as Vardousia. Seven variants: the six that passed Vardousia, plus Tirol. Points: N, NE and E slopes at 2,000 and 2,300 m on Olympus (2024-03-06), Tymfi (2026-01-09) and Vardousia (2026-01-23 and 2026-02-01). Script: `trial/m1_crust.py`.
+
+**Criterion, fixed before the runs:** the uppermost buried crust (MFcr or ice) with new snow on top, and facets (FC, DH, SH or FCxr) within 3 cm of it, above or below, at 09:00 UTC on the bulletin date.
+
+**One condition was added after the first report run.** The first run counted crusts lying under weeks of old snow, which isn't the "new snow on the crust" of the plan. "New snow" now means that everything above the crust fell within the last 7 days. The cut-off doesn't change any result between 6.1 and 9.7 days: no point has snow on its crust of an age in that range.
+
+| Date (bulletin) | Fresh crust, no facets | Fresh crust, facets | Old crust (snow on it older than 7 days) | No crust | No run |
+|---|---|---|---|---|---|
+| 2024-03-06, Olympus | **26** | 2 | 2 | 6 | 6 |
+| 2026-01-09, Tymfi | **24** | 0 | 15 | 3 | 0 |
+| 2026-01-23, Vardousia | 0 | 0 | **42** | 0 | 0 |
+| 2026-02-01, Vardousia | 8 | 4 | **24** | 6 | 0 |
+| **All** | **58** | **6** | 83 | 15 | 6 |
+
+Counts are slope-points (7 variants × 6 slopes per date).
+
+**What it shows:**
+- **Where SNOWPACK puts new snow on a fresh crust, it almost never has facets at that crust: 6 of 64.** On Olympus and Tymfi the new snow is 1.5–2 days old, 13–40 cm deep, on crusts of 1–8 cm. That is the bulletins' situation, and too soon for facets to grow. **So the facet rule (A-22) doesn't cover M1 as ASG describes it, and M1 needs its own "new snow on a crust" rule.** The literature's facet explanation and ASG's poor-bonding explanation don't compete here: on the bulletin day there hasn't been time for facets.
+- **Where the crust is older, facets are there.** On Vardousia on 23 Jan (all 42 points) and on most points on 1 Feb, and on Tymfi at 2,300 m, the uppermost crust lies under 10–48 days of snow, with FC, FCxr or DH next to it. That is a persistent weak layer on an old crust, which A-22 covers. It matches ASG's own label for 23 Jan ("old snow", PW on N and shaded).
+- **On Tymfi at 2,300 m (2026-01-09)** no variant has a fresh crust under the new snow, except ICON-EU with the −0.5 °C rain line. Whether a crust formed there in reality is unknown.
+- **Variants disagree most at 2,000 m and on 1 Feb,** where the rain line decides whether a crust forms at all.
+- **SNOWPACK crashed** on all three Olympus slopes at 2,000 m with ICON-EU and the −0.5 °C rain line (both longwave methods), in late November 2023: a SNOWPACK 3.7.0 fault, not a data gap. Those six points are left out.
+
+**Limits:** these are model results against a team's desk bulletins: neither side observed the crusts. The crust's existence and the bond itself are unverified. Four dates are a small sample. A "new snow on crust" rule needs its own test: how often it fires on days without a bulletin problem.
+
+**Consequence for the review (section 6):** M1 is worth keeping as a separate candidate rule, distinct from A-22, if the author keeps it.
 
 ## 4. What they show about the Greek snow climate
 
@@ -118,5 +147,5 @@ These are practitioner statements, not evidence: like section 2, anything that f
 ## 6. Next steps
 
 1. The author reviews section 2: keep, change or drop each mechanism, and fills the Review column.
-2. Each kept mechanism becomes an assumption (A-26 onwards) with a test: run SNOWPACK over the bulletin dates in section 1 and check whether the signal fires where they placed the problem, and stays quiet otherwise. First test: M1 versus facets at the crust (section 3).
+2. Each kept mechanism becomes an assumption (A-26 onwards) with a test: run SNOWPACK over the bulletin dates in section 1 and check whether the signal fires where they placed the problem, and stays quiet otherwise. First test, M1 versus facets at the crust, done 2026-12-01 (section 3): M1 is not covered by A-22.
 3. Ask ASG (info@avalanchesafety.gr) for: their pit and field data, the Vardousia data from the comment thread, whether they'd use the observations app, and permission to quote their bulletins (contacts.md).
