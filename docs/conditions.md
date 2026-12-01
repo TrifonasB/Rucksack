@@ -1,10 +1,21 @@
 # Rucksack — Conditions pillar (snow safety)
 
-Status: agreed design, 2026-11-28. Every decision below came out of a design interview; IDs (D-xx) are stable so later documents can refer to them.
+Status: agreed design, 2026-11-28; brought up to date on 2026-12-01. Every decision below came out of a design interview or a later agreement. The IDs (D-xx) are stable, so later documents can refer to them. A decision that has been replaced is marked as such, not deleted.
 
 This is the Conditions pillar of the Rucksack app — see [product.md](product.md) for the whole product. In the app, this is release 1, slice 1, and it feeds trip planning ([trips.md](trips.md)). The "personal use" scope in D-01 describes this pillar's first stage; the app's audience is set in P-03.
 
 > **Rucksack is experimental and weather-model based. It is not an avalanche bulletin and has no field observations. You are responsible for your own decisions in the mountains.**
+
+## Current state (2026-12-01)
+
+| Part | State |
+|---|---|
+| **Snow model** | **SNOWPACK 3.7.0 through the AWSOME tools is the snow model** (D-35). The simple snow model (D-23) has been dropped. |
+| **Modelling chain** | Built and tested as Python scripts in `trial/`. Open-Meteo (ICON-EU, ECMWF IFS) at the band elevation → SMET input → SNOWPACK on virtual slopes per aspect → `snowpacktools` (AVAPRO), `punstable` and our candidate-rule signals. How it is tested: [model-testing.md](model-testing.md). |
+| **Settings** | A shortlist of three setups: ECMWF with longwave from shortwave and a +1.2 °C rain/snow line; ICON-EU with the same settings; the Tirol setup. All rest on assumptions still in `testing` ([assumptions.md](assumptions.md)). |
+| **Rules** | Candidates only: A-22 (persistent weak layer anywhere in the profile), A-26 (new snow on a fresh crust), and ASG mechanisms M1–M14. They are being tested on Greek bulletin days. None is dropped before the expert sign-off (D-39). |
+| **Benchmarks** | Vardousia 2025 (passed, provisionally) and the ASG bulletins 2024–2026 (test running). Not started: the comparison regions (D-24) and the other Greek cases (D-27). |
+| **Not built yet** | The points for all 14 ranges (D-09, D-10), the scheduled job (D-29), the rules engine and settings file (D-18–D-22), the resort and snow-cover readers (D-15, D-16), the overview, briefings and site (D-03–D-08), and the comparison-region harness (D-24). |
 
 ## 1. Goal
 
@@ -34,12 +45,13 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
 ## 4. Data
 
 - **D-11 — Backbone: Open-Meteo.** The Historical Forecast API joins the first hours of every model run into a continuous record. It covers Greece, back to ~2021–22, with no real lag (verified on Olympus, 2026-11-28). The Forecast API gives the days ahead. Free for non-commercial use, CC BY 4.0, attribution required.
-- **D-12 — Models.** ICON-EU (~7 km), ECMWF IFS 9 km plus IFS 0.25° (the 9 km lacks freezing level and pressure-level wind on this endpoint), and GFS (~13 km). ARPEGE and UKMO only as extra precipitation and wind estimates. Show the middle value and the spread; model disagreement is itself an input.
+- **D-12 — Models.** ICON-EU (~7 km), ECMWF IFS 9 km plus IFS 0.25° (the 9 km lacks freezing level and pressure-level wind on this endpoint), and GFS (~13 km). ARPEGE and UKMO only as extra precipitation and wind estimates. Show the middle value and the spread; model disagreement is itself an input. *So far the SNOWPACK runs use ICON-EU and ECMWF IFS 9 km only; GFS and the 0.25° levels are not used yet.*
 - **D-13 — Leaning cautious on smoothed ridges.** Temperature is adjusted to the band's elevation (the `elevation` parameter, 90 m terrain model); snowfall and wind are not. So:
   - ridge wind is read from the pressure level nearest the band (≈700 hPa alpine, ≈850 hPa lower), not the 10 m wind;
   - the wind-transport thresholds are set low;
   - each briefing states that totals above treeline are probably understated.
-  - **Unvalidated assumption (bibliography T2-2):** no peer-reviewed study was found supporting upper-air wind as a stand-in for ridge-top wind. Briefings say "ridge wind estimated from the 700 hPa level (unvalidated)" until it is tested against the NOA Chelmos station (2,340 m), if access is granted, and against wind-slab days in the analogue regions (tier 4).
+  - **Unvalidated assumption (bibliography T2-2, A-03):** no peer-reviewed study was found supporting upper-air wind as a stand-in for ridge-top wind. Briefings say "ridge wind estimated from the 700 hPa level (unvalidated)" until it is tested against the NOA Chelmos station (2,340 m), if access is granted, and against wind-slab days in the analogue regions (tier 4).
+  - *Current state:* SNOWPACK and the wind-slab test signal (M4) use the 10 m wind at the band elevation. Pressure-level wind isn't fetched yet.
 - **D-14 — No raw-weather archive.** What happened is kept permanently by the Historical Forecast API; what the forecast said 1–7 days earlier is kept by the Previous Runs API (from Jan 2024). We store only:
   1. what Rucksack said each day, with the rules version (needed to audit a public reasoning model);
   2. the resort reports;
@@ -63,34 +75,34 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
 - **D-19 — Rules written together and cited.** Process:
   1. Build the bibliography together (core standards first: EAWS danger scale, matrix and problem definitions; the Conceptual Model of Avalanche Hazard, Statham et al. 2018; SLF publications; then one set of papers per mechanism).
   2. One rule session per problem, in this order: new snow → wind slab → wet snow → persistent weak layer → gliding snow → hazards other than avalanches.
-  3. Each rule has an ID, the problem it feeds, inputs, thresholds, and a written reason with sources. You approve each one.
+  3. Each rule has an ID, the problem it feeds, inputs, thresholds, and a written reason with sources. You approve each one, and experts give the final OK on the full list (D-39).
   4. Following the EAWS workflow, the rules estimate snowpack stability, frequency and avalanche size for each problem, and the danger level is read from the EAWS Matrix (2025). See [bibliography.md](bibliography.md), tier 1.
 - **D-20 — Thresholds in a settings file**, adjustable without code changes.
 - **D-21 — Every flag explains itself:** the rules that fired, the data that triggered them, and why. Example: *"WS-02 fired: 14 h of 700 hPa wind at 12–18 m/s from NW during 35 cm of new snow → loading SE–S at 2,000 m and up. Why: …"*
 - **D-22 — Wind loading from ridge-top wind.** For each hour: falling or recent loose snow, wind strong enough to move it, and its direction give the downwind (lee) slopes being loaded. The result is a loading compass per mountain and band. Post-storm wind that strips windward slopes and loads lee ones is tracked too. It flags direction and how strong the loading is, not slope-by-slope amounts.
-- **D-23 — Simple snow model, with layers and crusts.** A lightweight model gives snow depth, density and days since the surface last changed. It is the system's memory of the snowpack until SNOWPACK arrives. Used by the rules, and later by ML. **Superseded if the D-35 trial passes:** SNOWPACK then becomes the version-1 snow model and this one a quick backup and cross-check.
-  - It must track **layers**, because the Greek weak layers form around crusts (Vardousia), which a depth-only model can't see (bibliography T2-1).
-  - Built from published pieces: rain/snow/sleet split (`JENNINGS-2018`, `DING-2014`), new-snow density (`HEDSTROM-1998`, `LEHNING-2002`), settling (`ASCHAUER-2023` SWE2HS or `ANDERSON-1976`), melt from temperature and radiation (`HOCK-2003`), liquid water and refreezing (`SALORANTA-2012`).
-  - It records **crust events** (melt–freeze, rain on snow, freezing rain) and **faceting windows** (cold, clear spells after a crust; strong gradients in thin snow), which feed the persistent-weak-layer rules.
-  - Checked against Greek snow-cover data (`ALEXOPOULOS-2026`), the FSM benchmark (`ESSERY-2015`) and the Vardousia sequence.
+- **D-23 — Simple snow model: replaced by SNOWPACK (D-35), dropped 2026-12-01.** The plan was a lightweight layered model built from published pieces (bibliography T2-1, section C), to serve until SNOWPACK arrived. SNOWPACK now does that job, so no separate model will be built, not even as a backup. Two ideas from it carry over as signals read from SNOWPACK's output:
+  - **Crust events** (melt–freeze, rain on snow, freezing rain): SNOWPACK forms the crust layers.
+  - **Faceting windows** (cold, clear spells after a crust; strong gradients in thin snow): SNOWPACK computes temperature gradients and grain types.
+  - The Greek snow-cover data (`ALEXOPOULOS-2026`) remains a check, now on SNOWPACK's snow depths.
 - **D-35 — Reuse before rebuild: SNOWPACK through the AWSOME chain (T2-5, agreed 2026-11-30).** No product forecasts avalanches for Greece, but the building blocks are open:
   - **SLF SNOWPACK 3.7.0 + MeteoIO** (LGPL-3.0; ready-built Windows installer and Linux `.deb`; about 10 s per point-season).
-  - **AWSOME** (Tyrol avalanche warning service, also NVE Norway; https://gitlab.com/avalanche-warning; AGPL-3.0): `opensmeteo` (Open-Meteo → SNOWPACK input), `openavy` (runs with a flat site plus N/E/S/W virtual slopes and wind drift), `snowpacktools` (AVAPRO avalanche problems after Reuter et al. 2022; instability indices).
+  - **AWSOME** (Tyrol avalanche warning service, also NVE Norway; https://gitlab.com/avalanche-warning; AGPL-3.0): `opensmeteo` (Open-Meteo → SNOWPACK input), `openavy` (runs with a flat site plus virtual slopes; its wind-drift mode needs the NVE SNOWPACK branch, so we run each slope separately, A-11), `snowpacktools` (AVAPRO avalanche problems after Reuter et al. 2022; instability indices).
   - **Swiss instability model** (Mayer et al. 2022, MIT).
 
   Chain: Open-Meteo → MeteoIO → SNOWPACK → avalanche problems and instability → **EAWS matrix and explanations (ours: nobody has published this step)**.
-  - **Trial first, on Vardousia:** 38.684 N 22.145 E at 2,000 and 2,300 m, flat plus N/E/S/W, 1 Oct–31 Dec 2025, Open-Meteo archive (ICON-EU, ECMWF). Variants: longwave estimated by MeteoIO from shortwave clearness vs from cloud cover, temperature and humidity; rain/snow line +1.2 °C (SNOWPACK default) vs −0.5 °C (`BELLAIRE-2013`). **Pass:** crusts on an icy base with facets around them under 20–30 cm of new snow on 24 Dec, and a persistent problem flagged on N–E slopes.
-  - If it passes, SNOWPACK becomes the version-1 snow model (D-23 becomes the backup). If not, D-23 stands.
-  - **Known gaps:** Open-Meteo has no downward longwave radiation; model precipitation bias is the largest error source in every NWP-driven study, and Canada rescales precipitation with observed snow depth (Horton & Haegeli 2022), which gives the snowreport.gr resort depths a second use (D-15).
+  - **Trial on Vardousia (2026-11-30): provisional pass.** Setup: 2,000 and 2,300 m, flat plus N/E/S/W, Open-Meteo ICON-EU and ECMWF, 8 variants of longwave method and rain/snow line. At 2,300 m, 6 of 8 variants produce the accident's structure: a new-snow slab on facets on a crust or ice. None does at 2,000 m. Misses: the slab is too light (85–117 kg/m³), and AVAPRO labels the problem new snow rather than persistent; the whole-profile `punstable` search finds the weak layer (D-37). Details: [case-studies/vardousia-2025.md](case-studies/vardousia-2025.md); every test so far: [model-testing.md](model-testing.md).
+  - **Adopted as the version-1 snow model.** D-23 is dropped. The setups in use are listed in "Current state" above. Every choice in them is an open or testing assumption ([assumptions.md](assumptions.md), A-05–A-14, A-24) and none is final until accepted there.
+  - **Known gaps:**
+    - Open-Meteo has no downward longwave radiation, so it is generated from shortwave or cloud cover (A-08).
+    - Model precipitation bias is the largest error source in every NWP-driven study. Canada rescales precipitation with observed snow depth (Horton & Haegeli 2022), which gives the snowreport.gr resort depths a second use (D-15, A-20).
+    - SNOWPACK 3.7.0 crashes on a few ICON-EU runs with the −0.5 °C line ([model-testing.md](model-testing.md), section 7).
   - **Explanations stay ours (D-21):** each flag cites the simulated layer, its properties and the rule applied to it.
   - **Licence consequence:** Rucksack's code becomes AGPL-3.0 (T2-6, P-11).
   - **Contact:** the AWSOME team, before building on their work (T2-7, [contacts.md](contacts.md)).
-  - **Trial outcome (2026-11-30): provisional pass.** At 2,300 m, 6 of 8 variants produce the accident's structure (new-snow slab on facets on a crust or ice); none at 2,000 m. Closest: ECMWF, longwave from shortwave clearness, +1.2 °C rain/snow line, with several crusts and facets between them on N and E. Misses: slab too light (85–117 kg/m³), possibly too thick; AVAPRO not yet run. Details: [case-studies/vardousia-2025.md](case-studies/vardousia-2025.md).
-  - **Adopted provisionally as the version-1 snow model,** running both ECMWF and ICON-EU, longwave from shortwave, +1.2 °C as the starting setup. Every one of these choices is an open or testing assumption ([assumptions.md](assumptions.md), A-05–A-14) and none is final until accepted there. D-23 becomes the backup.
-  - **Next, in order:** AVAPRO on the trial output; slab density and deposition dates for 24 Dec; Chelmos 2022 and bulletin days in comparison regions (D-24).
+  - **Open follow-ups:** slab density and deposition dates for 24 Dec (A-10); Chelmos 2022 and the other Greek cases (D-27); bulletin days in the comparison regions (D-24).
 - **D-37 — More AWSOME tools, adopted in order (AW-1, agreed 2026-11-30).** All AGPL-3.0, from https://gitlab.com/avalanche-warning; each enters [assumptions.md](assumptions.md) and is tested on Vardousia before it is trusted.
-  1. **`punstable` + `pwl`** (layer instability probability after Mayer et al. 2022; persistent weak layers anywhere in the profile): re-run Vardousia, test A-22 and A-15.
-  2. **The Tirol operational setup** (`universal/recipes`): longwave generated inside SNOWPACK from cloud cover (CLD), 38° virtual slopes, as a ninth variant; tests A-08, A-13. **Done 2026-12-01:** it reproduces Vardousia as well as the best existing variant (weak layer at 37–39 cm on N/E, against the ECT at 40 cm), with more flags elsewhere; slope angle 30° vs 38° barely matters. It joins the six passing variants for the M1 test, and is not adopted as the default (one case, A-24).
+  1. **`punstable` + `pwl`** (layer instability probability after Mayer et al. 2022; persistent weak layers anywhere in the profile): re-run Vardousia, test A-22 and A-15. **Done 2026-11-30:** with the persistent-grain condition, it finds the weak layer at 37–43 cm on N and E (field ECT: 40 cm) and never on S. It became candidate rule A-22 (A-23 `testing`).
+  2. **The Tirol operational setup** (`universal/recipes`): longwave generated inside SNOWPACK from cloud cover, 38° virtual slopes, as a ninth variant; tests A-08, A-13. **Done 2026-12-01:** it reproduces Vardousia as well as the best existing variant (weak layer at 37–39 cm on N and E, against the ECT at 40 cm), with more flags elsewhere. Slope angle, 30° or 38°, barely matters. It is on the shortlist of three setups, but not the default (one case, A-24).
   3. **`aggregation`** (representative profiles per band, Herla et al. 2021) for the matrix step.
   4. **CAAML v6 as the snow-pit format of the observations app, with `Caamofile`** so observed pits can start SNOWPACK runs (O-18).
   5. Later: `avapra` + `terragrids` (route terrain), `pwet` (wet snow), `incidents` (real events).
@@ -137,8 +149,8 @@ How the model is tested and tuned, the benchmarks, and a log of every test: [mod
 
 ## 8. Roadmap
 
-- **v1:** data pipeline, simple snow model, rules (built from the bibliography), test harness, overview and briefings, static site.
-- **v2:** SNOWPACK physics on Open-Meteo data (needs a converter to SMET/MeteoIO). Also the way in to the open Swiss models (D-33).
+- **v1:** the data pipeline, **SNOWPACK on Open-Meteo data** (moved forward from v2 by D-35; the chain works in `trial/`), the rules (from the bibliography and the tested candidates, after the expert OK, D-39), the test harness, the overview and briefings, and a static site.
+- **v2:** community observations feeding the model (observed pits as SNOWPACK input through CAAML, D-37 step 4); SNOWPACK with wind drift (NVE branch, A-11).
 - **v3:** machine learning. See section 9.
 
 See [backlog.md](backlog.md) for everything parked.
@@ -153,7 +165,7 @@ Starting proposals, to be settled in v3:
   - Mayer et al. 2022 instability model.
   - RAvaFcast (Zenodo 10521973, CC BY).
 
-  All need SNOWPACK features, so they depend on v2.
+  All need SNOWPACK features, which the v1 chain now provides (`punstable` already runs in the tests).
 - **D-34 — Compare A and B** (and both together) on the same test harness.
 - Proposals carried from the interview:
   - ML as a second opinion next to the rules, with disagreements highlighted; the rules stay authoritative.

@@ -22,7 +22,7 @@ The user-built gear catalog (when it exists) is licensed under the **Open Databa
 
 | Work | Licence | Use |
 |---|---|---|
-| AWSOME tools by the Tyrol avalanche warning service and contributors (`opensmeteo`, `openavy`, `snowpacktools`), https://gitlab.com/avalanche-warning | AGPL-3.0 | Open-Meteo → SNOWPACK input, SNOWPACK run setup, avalanche problems from the output |
+| AWSOME tools by the Tyrol avalanche warning service and contributors (`opensmeteo`, `openavy`, `snowpacktools`, `punstable`, `pwl`, `recipes`, `profsnow`), https://gitlab.com/avalanche-warning | AGPL-3.0 | Open-Meteo → SNOWPACK input, SNOWPACK run setup, avalanche problems and layer instability from the output, the Tirol operational settings |
 | SNOWPACK and MeteoIO by the WSL Institute for Snow and Avalanche Research SLF, https://snowpack.slf.ch | LGPL-3.0 | Snow-cover model (installed separately, run as a program) |
 | Weather data by Open-Meteo.com, https://open-meteo.com | CC BY 4.0 | Weather input |
 

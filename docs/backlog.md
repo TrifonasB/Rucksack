@@ -11,10 +11,10 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
    - Papers that couldn't be read online are listed in [papers-to-obtain.md](papers-to-obtain.md); the author gets copies.
    - Tier 4 adds T2-4: classify the Greek snow climate from Rucksack's own output.
    - Next: tier 3, starting with the new-snow mechanism.
-2. **SNOWPACK trial on Vardousia** (D-35): **done 2026-11-30, provisional pass** ([case-studies/vardousia-2025.md](case-studies/vardousia-2025.md)). Follow-ups, in order:
-   - run AVAPRO on the trial output (A-15);
+2. **SNOWPACK model testing** (D-35, D-37; log in [model-testing.md](model-testing.md)). Done: the Vardousia trial, AVAPRO, `punstable`, the Tirol setup, and the M1 test. Running: the ASG mechanisms on their bulletin days (test 6). Next:
    - slab density and deposition dates for 24 Dec (A-10);
-   - Chelmos 2022 case; bulletin days in comparison regions (A-05, A-07–A-09).
+   - the Chelmos 2022 case and the other Greek cases (D-27);
+   - bulletin days in the comparison regions (D-24; A-05, A-07–A-09, A-17).
 3. **Observations app, first draft** ([observations.md](observations.md), O-01–O-17): PWA in Vue, Supabase (database, login) + Cloudflare R2 (media), Google + email login, keep-alive job. **User:** create the accounts following [setup/observations-accounts.md](setup/observations-accounts.md) (steps 1–2 first; 3 when the build reaches media). Launch with Google sign-in only; email login (step 4) waits for the domain (O-14, O-10).
 4. **Assumptions register** ([assumptions.md](assumptions.md), D-36): keep it current; every rule cites the assumptions it depends on.
 5. **Avalanche Safety in Greece bulletins** ([sources/avalanche-safety-greece.md](sources/avalanche-safety-greece.md), A-25): mechanisms M1–M14 all stay candidates (D-39) and each becomes an assumption with a test. First test, done 2026-12-01: on the M1 dates SNOWPACK mostly has new snow on a fresh crust without facets, so M1 is not covered by the facet rule (A-22) and is kept as A-26. Also:
@@ -29,7 +29,7 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
 
 - Pick coordinates and elevations for 2–3 bands on each of the 14 ranges (D-09, D-10).
 - Open-Meteo client and local cache (D-11, D-12, D-14). Check whether ECMWF IFS 0.25° provides freezing level and pressure-level wind on the Historical Forecast API.
-- Simple snow model (D-23).
+- SNOWPACK chain from `trial/` into the pipeline: every range and band, the shortlist of setups, a scheduled run (D-35, D-29). The simple snow model (D-23) has been dropped.
 - Rules engine with a thresholds settings file and explanations (D-18 – D-22).
 - snowreport.gr reader (D-15); Parnassos ski centre page as backup.
 - NOAA IMS and Copernicus snow cover readers (D-16).
@@ -79,10 +79,13 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
 - Gear browser: organic reviews, "real weather comfort", community favourites.
 - Friends, feed and sharing (respecting T-21).
 
-### SNOWPACK (keep track of this one)
+### SNOWPACK extensions
 
-- **Moved forward to release 1 if the trial passes (D-35).** The AWSOME tools already provide the Open-Meteo adapter (`opensmeteo`), the run setup (`openavy`) and avalanche problems from the output (`snowpacktools`).
-- Opens the way to the Swiss ML models (D-33).
+- SNOWPACK itself moved to release 1 (D-35, trial passed 2026-11-30).
+- For version 2:
+  - wind drift between slopes (the NVE SNOWPACK branch, A-11);
+  - observed pits as SNOWPACK input (CAAML, D-37 step 4).
+- The Swiss ML models (D-33) can use the same output.
 
 ## Version 3
 

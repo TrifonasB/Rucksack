@@ -54,7 +54,7 @@ Each slice is useful on its own.
 - Field reports and ECT stability tests (model: Avalanche Canada's Mountain Information Network).
 - Gear browser with organic reviews, "real weather comfort", community favourites.
 - Friends, feed and sharing.
-- SNOWPACK physics in the Conditions pillar.
+- SNOWPACK with wind drift between slopes, and observed pits as model input (SNOWPACK itself moved to release 1, conditions.md D-35).
 
 ### Version 3
 

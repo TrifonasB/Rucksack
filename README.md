@@ -8,7 +8,13 @@ An app for mountaineers, Greece first, built on three pillars on one map:
 
 > **Experimental, weather-model based. Not an avalanche bulletin. No field observations yet. You are responsible for your own decisions in the mountains.**
 
-**Status (30 Nov 2026):** design done, bibliography tiers 1–2 done, and a first trial of the snow model on the fatal Vardousia avalanche of 25 Dec 2025 passed provisionally. Nothing below is operational yet, and every modelling choice is still an assumption under test ([assumptions register](docs/assumptions.md)).
+**Status (1 Dec 2026):**
+- **Done:** the design, and bibliography tiers 1–2.
+- **Snow model:** SNOWPACK is it. It passed a first trial on the fatal Vardousia avalanche of 25 Dec 2025, provisionally.
+- **In testing:** the modelling chain runs as test scripts. It is being checked against Greek bulletin days, and candidate rules are collected for an expert sign-off ([how we test](docs/model-testing.md)).
+- **Not built yet:** the app, the scheduled pipeline and the site.
+
+Every modelling choice is still an assumption under test ([assumptions register](docs/assumptions.md)).
 
 ---
 
@@ -41,8 +47,10 @@ flowchart LR
 ### 2. How the weather is prepared
 
 - **Elevation correction.** Model grids smooth the mountains: a 7–9 km cell is far lower than the summit. Open-Meteo corrects temperature to the elevation we ask for, using a 90 m terrain model. Snowfall and wind are **not** corrected, so summit totals are probably understated (assumptions A-02, A-04).
-- **Aspects.** Each band is simulated as flat ground plus four slopes of 30° facing N, E, S and W. Sunshine and melt depend strongly on aspect.
-- **Missing longwave radiation.** Open-Meteo doesn't provide downward longwave (heat radiated by the sky), which controls how cold the snow surface gets at night, and so crusts and weak layers. It's estimated from how much sunshine gets through compared with a clear sky (MeteoIO's Omstedt method); estimating it from cloud cover is the alternative being tested (A-08).
+- **Aspects.** Each band is simulated as virtual slopes of 30° (38° in the Tirol setup), one per aspect: N, E, S and W, or all 8 in the bulletin tests. Sunshine and melt depend strongly on aspect. Each slope runs on its own, so wind doesn't yet move snow from one slope to another (A-11).
+- **Missing longwave radiation.** Open-Meteo doesn't provide downward longwave (heat radiated by the sky). Longwave controls how cold the snow surface gets at night, and so crusts and weak layers. Two methods are on the shortlist (A-08, A-24):
+  - estimate it from how much sunshine gets through compared with a clear sky (MeteoIO's Omstedt method);
+  - generate it inside SNOWPACK from cloud cover, as the Tyrol service does.
 - **Rain or snow.** Precipitation above +1.2 °C counts as rain, below as snow; −0.5 °C is the tested alternative (A-09). Rain on snow is what makes many Greek crusts.
 - **Format.** Everything is written as SMET files, the input format of the snow model, using tools from the Tyrol avalanche warning service (AWSOME `openavy`).
 
@@ -64,7 +72,9 @@ flowchart LR
    - **wet snow;**
    - **gliding snow.**
 
-   The first pass uses **AVAPRO** (AWSOME `snowpacktools`, after Reuter et al. 2022). Rucksack's own rules are being written on top, one problem at a time, each with cited sources.
+   - **AVAPRO** (AWSOME `snowpacktools`, after Reuter et al. 2022) gives a first pass.
+   - **The Swiss layer-instability model** (`punstable`, Mayer et al. 2022) searches the whole profile for buried weak layers, which AVAPRO can miss.
+   - **Rucksack's own candidate rules** come from the literature and from Greek practitioners' bulletins. Each is tested on Greek days, and experts give the final OK on the full list.
 2. **Stability, frequency, size.** For each problem the rules estimate the three inputs European avalanche services use: how easily it releases (stability), how widespread the weak spots are (frequency), and how big an avalanche could be (size).
 3. **Danger level.** Those three inputs are read off the **EAWS Matrix (2025)**, the official European table, to give a danger level from 1 (Low) to 5 (Very high). The highest level across problems is the result for that mountain, band and aspect.
 4. **Explanation.** Every result shows the problem, where (elevations, aspects) and the reasoning: which layer, which weather caused it, which rule applied, and which assumptions that rule rests on. Results resting on an unaccepted assumption are marked "unvalidated".
@@ -72,7 +82,12 @@ flowchart LR
 
 ### 5. How we know whether it works
 
-- **Greek accident cases**, rebuilt from the weather archive. First case: [Vardousia, 25 Dec 2025](docs/case-studies/vardousia-2025.md). At 2,300 m SNOWPACK reproduced the structure that released, a new-snow slab on facets on a crust, in 6 of 8 test variants; it also showed what's still wrong (the new snow came out too light).
+- **Greek accident cases**, rebuilt from the weather archive. First case: [Vardousia, 25 Dec 2025](docs/case-studies/vardousia-2025.md).
+  - At 2,300 m, SNOWPACK reproduced the structure that released, a new-snow slab on facets on a crust, in 6 of 8 test variants.
+  - The weak-layer search put the weak layer at 37–43 cm, where the field stability test fractured at 40 cm.
+  - It also showed what's still wrong: the new snow came out too light.
+- **Greek bulletins:** the 2024–2026 posts of Avalanche Safety in Greece (a team of certified guides), used as labels for problems, aspects and elevations.
+- **The full test log:** [how we test and tune the model](docs/model-testing.md).
 - **Expert bulletins from similar mountains** (Apennines, Pyrenees, Slovenia, Romania), from the European bulletin archive since 2021: the same pipeline is run there and compared day by day, aiming first at **not missing dangerous days**.
 - **Greek field observations,** planned through an observations app (in design).
 - **The assumptions register.** Nothing becomes part of the rule system until the assumption behind it has passed its test. One case is never enough.
@@ -83,7 +98,7 @@ flowchart LR
 | Work | By | Licence |
 |---|---|---|
 | SNOWPACK, MeteoIO | WSL Institute for Snow and Avalanche Research SLF | LGPL-3.0 |
-| AWSOME tools: `opensmeteo`, `openavy`, `snowpacktools` (AVAPRO) | Tyrol avalanche warning service and contributors | AGPL-3.0 |
+| AWSOME tools: `opensmeteo`, `openavy`, `snowpacktools` (AVAPRO), `punstable`, `pwl`, Tirol settings (`recipes`, `profsnow`) | Tyrol avalanche warning service and contributors | AGPL-3.0 |
 | Weather data | Open-Meteo.com (ICON-EU: DWD; ECMWF IFS: ECMWF) | CC BY 4.0 |
 | EAWS danger scale, avalanche problems, Matrix | European Avalanche Warning Services | public standards |
 
@@ -99,6 +114,8 @@ Sources for every number: [bibliography](docs/bibliography.md).
 - [Planning and trips pillar](docs/trips.md)
 - [Bibliography](docs/bibliography.md) · [papers to obtain](docs/papers-to-obtain.md)
 - [Assumptions register](docs/assumptions.md) — what the model assumes, and how each assumption is being tested
+- [Model testing](docs/model-testing.md) — how the model is tested and tuned, benchmarks, test log
+- [Avalanche Safety in Greece bulletins](docs/sources/avalanche-safety-greece.md) — Greek test labels and candidate mechanisms
 - [Case study: Vardousia, 25 Dec 2025](docs/case-studies/vardousia-2025.md)
 - [Backlog](docs/backlog.md)
 - [Contacts and requests](docs/contacts.md)

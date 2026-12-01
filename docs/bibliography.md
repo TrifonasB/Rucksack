@@ -35,7 +35,7 @@ The EAWS workflow for setting a danger level is the algorithm Rucksack follows:
 3. Read the level from the **EAWS Matrix**.
 4. The region's level is the highest level across its problems.
 
-Rucksack's rules therefore estimate stability, frequency and size for each problem from weather-model data and the simple snow model, then apply the official matrix. They do not jump from weather straight to a danger level. Bulletins in CAAML v6 encode the same three inputs, so our output and the test labels speak the same language. The hard part is stability, which forecasters normally get from field tests and we must infer; that is what tiers 2–3 have to support.
+Rucksack's rules therefore estimate stability, frequency and size for each problem from weather-model data and the snowpack model (SNOWPACK, D-35), then apply the official matrix. They do not jump from weather straight to a danger level. Bulletins in CAAML v6 encode the same three inputs, so our output and the test labels speak the same language. The hard part is stability, which forecasters normally get from field tests and we must infer; that is what tiers 2–3 have to support.
 
 ### EAWS-DS — European Avalanche Danger Scale
 
@@ -190,7 +190,7 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 - **Link:** https://cryosphericsciences.org/publications/snow-classification/ · https://unesdoc.unesco.org/ark:/48223/pf0000186462
 - **Access:** 🔓 free; no licence stated.
 - **Claims:** The standard classes for grain shape (e.g. faceted grains, depth hoar, surface hoar, melt forms), hardness, density, wetness and liquid water content.
-- **Numbers we'd use:** Class names and codes for the simple snow model's layers and for field reports in version 2. Hand-hardness classes (F, 4F, 1F, P, K, I) as used in the Vardousia report.
+- **Numbers we'd use:** Class names and codes for the model's layers (SNOWPACK uses the same grain codes) and for field reports in version 2. Hand-hardness classes (F, 4F, 1F, P, K, I) as used in the Vardousia report.
 - **Applies to Greece:** Directly.
 - **Status:** accepted.
 
@@ -380,7 +380,7 @@ Also from the definitions:
 Status of this tier: accepted 2026-11-29; a follow-up search (T2-3) is pending, and entries marked ⚠ have citations still to verify.
 
 Decisions taken with this tier:
-- **T2-1 — A small layered snow model with crusts** (see [conditions.md](conditions.md), D-23).
+- **T2-1 — A small layered snow model with crusts** (see [conditions.md](conditions.md), D-23). *Dropped 2026-12-01: SNOWPACK is the snow model (D-35). The sources in section C stay as background, and for checks on SNOWPACK's output.*
 - **T2-2 — Ridge wind from 700 hPa stays a marked, unvalidated assumption** until tested (D-13).
 - **T2-3 — Follow-up search** for Greek theses, Mediterranean snowpack structure and avalanche climate, and DOI checks.
 
