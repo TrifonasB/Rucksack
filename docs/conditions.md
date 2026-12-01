@@ -90,7 +90,7 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
   - **Next, in order:** AVAPRO on the trial output; slab density and deposition dates for 24 Dec; Chelmos 2022 and bulletin days in comparison regions (D-24).
 - **D-37 — More AWSOME tools, adopted in order (AW-1, agreed 2026-11-30).** All AGPL-3.0, from https://gitlab.com/avalanche-warning; each enters [assumptions.md](assumptions.md) and is tested on Vardousia before it is trusted.
   1. **`punstable` + `pwl`** (layer instability probability after Mayer et al. 2022; persistent weak layers anywhere in the profile): re-run Vardousia, test A-22 and A-15.
-  2. **The Tirol operational setup** (`universal/recipes`): longwave generated inside SNOWPACK from cloud cover (CLD), 38° virtual slopes, as a ninth variant; tests A-08, A-13.
+  2. **The Tirol operational setup** (`universal/recipes`): longwave generated inside SNOWPACK from cloud cover (CLD), 38° virtual slopes, as a ninth variant; tests A-08, A-13. **Done 2026-12-01:** it reproduces Vardousia as well as the best existing variant (weak layer at 37–39 cm on N/E, against the ECT at 40 cm), with more flags elsewhere; slope angle 30° vs 38° barely matters. It joins the six passing variants for the M1 test, and is not adopted as the default (one case, A-24).
   3. **`aggregation`** (representative profiles per band, Herla et al. 2021) for the matrix step.
   4. **CAAML v6 as the snow-pit format of the observations app, with `Caamofile`** so observed pits can start SNOWPACK runs (O-18).
   5. Later: `avapra` + `terragrids` (route terrain), `pwet` (wet snow), `incidents` (real events).

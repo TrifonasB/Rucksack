@@ -89,11 +89,20 @@ def ilwr_from_cloud(ta_c: float, rh_pct: float, cloud_pct: float) -> float:
     return eps * SIGMA * t ** 4
 
 
+def tau_cld_from_cloud(cloud_pct: float) -> float:
+    """Cloud transmissivity for MeteoIO's TAU_CLD field. MeteoIO 2.11 turns TAU_CLD back into a
+    cloud fraction with Kasten's law, c = ((1 - tau) / 0.75) ** (1 / 3.4); this is its inverse,
+    so the longwave generator receives exactly Open-Meteo's cloud fraction."""
+    c = max(0.0, min(1.0, cloud_pct / 100.0))
+    return 1.0 - 0.75 * c ** 3.4
+
+
 def write_smet(path: str, station_id: str, elevation: int, slope_azi: float, slope_angle: float,
-               data: dict, with_ilwr: bool) -> int:
+               data: dict, with_ilwr: bool, with_tau_cld: bool = False) -> int:
     """Write one SMET input file; returns the number of hours with a missing value."""
     h = data["hourly"]
-    fields = ["timestamp", "TA", "RH", "TSG", "VW", "DW", "ISWR", "PSUM"] + (["ILWR"] if with_ilwr else [])
+    fields = (["timestamp", "TA", "RH", "TSG", "VW", "DW", "ISWR", "PSUM"] + (["ILWR"] if with_ilwr else [])
+              + (["TAU_CLD"] if with_tau_cld else []))
     missing = 0
     rows = []
     for i, t in enumerate(h["time"]):
@@ -114,6 +123,8 @@ def write_smet(path: str, station_id: str, elevation: int, slope_azi: float, slo
                 f(vw, ".3f"), f(dw, ".0f"), f(iswr, ".0f"), f(psum, ".3f")]
         if with_ilwr:
             vals.append(f"{ilwr_from_cloud(ta, rh, cc):.1f}" if None not in (ta, rh, cc) else "-999")
+        if with_tau_cld:
+            vals.append(f(cc, ".4f", tau_cld_from_cloud))
         rows.append("\t".join(vals))
     header = (
         "SMET 1.1 ASCII\n[HEADER]\n"

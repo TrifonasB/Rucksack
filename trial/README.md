@@ -33,7 +33,19 @@ Results: [docs/case-studies/vardousia-2025.md](../docs/case-studies/vardousia-20
 .venv/Scripts/python trial/vardousia_report.py     # profiles on the accident morning
 .venv/Scripts/python trial/vardousia_avapro.py     # avalanche problems 20–27 Dec
 .venv/Scripts/python trial/vardousia_punstable.py  # layer instability + whole-profile weak-layer search
+.venv/Scripts/python trial/vardousia_tirol.py      # variants 9 and 10: Tirol setup; best variant at 38° (after vardousia_trial.py, which caches the data)
 ```
+
+The report, AVAPRO and punstable scripts pick up every variant folder, including 9 and 10.
+
+The Tirol variant (D-37 step 2, A-24) needs two more AWSOME repositories in `vendor/awsome/`: `universal/recipes` (version `a6579d2`; `tirol26.yaml` names the settings) and `snow-cover/profsnow` (version `b2241ee`; its `nwp-pre.ini` holds them):
+```
+git clone https://gitlab.com/avalanche-warning/universal/recipes.git vendor/awsome/recipes
+git clone https://gitlab.com/avalanche-warning/snow-cover/profsnow.git vendor/awsome/profsnow
+```
+How the Tirol variant departs from the operational chain is listed at the top of `vardousia_tirol.py`. In short: cloud cover goes in as `TAU_CLD`, the inverse of MeteoIO's Kasten law, so SNOWPACK sees Open-Meteo's cloud fraction; the longwave generator (ALLSKY_LW, Omstedt) is set by us, because the module that sets it in Tirol isn't public; resampling keys use MeteoIO 2.11 syntax; output settings are ours.
+
+**The warning "precipitation should be re-accumulated" in every `snowpack.log` is a false alarm.** SNOWPACK 3.7.0 checks the old key `PSUM::resample`, while MeteoIO 2.11 reads `PSUM::RESAMPLE1`. Checked on 2026-12-01: with the period removed, MeteoIO stops with "Please provide a PERIOD for Interpolations1D::PSUM::ACCUMULATE", so it does accumulate.
 
 `vardousia_punstable.py` needs AWSOME's `punstable` and `pwl` (versions `f24aeaa`, `b148dea`), cloned into `vendor/awsome/` and installed with `pip install ./vendor/awsome/punstable ./vendor/awsome/pwl`.
 

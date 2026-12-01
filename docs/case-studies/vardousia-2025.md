@@ -109,6 +109,42 @@ ICON-EU with the same settings gave the shape on E (22 cm of facets on a **14 cm
 - **Caveat:** the model also gives new snow a high instability probability (0.7–0.86) on every slope, including S. Only the persistent-grain condition separates the weak layer from the fresh slab, which is why both conditions are required.
 - **Compared with AVAPRO,** which classified the same situation as new snow: the whole-profile search finds the persistent layer AVAPRO's surface-only window missed (A-15, A-22).
 
+## Rucksack analysis 3 — Tirol setup and 38° slopes (D-37 step 2, run 2026-12-01)
+
+Two more variants on the same ECMWF data, points and dates. Script: `trial/vardousia_tirol.py`.
+- **Tirol:** AWSOME's operational Tirol settings (profsnow `nwp-pre`, as `recipes/tirol26.yaml` uses them), with longwave generated inside SNOWPACK from cloud cover, and slopes at 38°. Adapted to SNOWPACK 3.7.0. Two pieces are inferred because the module that sets them isn't public: the cloud-cover conversion and the choice of longwave generator.
+- **Best at 38°:** the best existing variant (ECMWF, longwave from shortwave, +1.2 °C) with only the slope changed from 30° to 38°.
+
+Profiles at 2,300 m, 25 Dec 09:00 UTC:
+
+| Slope | Best (30°) | Best at 38° | Tirol (38°) |
+|---|---|---|---|
+| N | slab 37 cm on 23 cm facets, 2 crusts | slab 38 cm on 25 cm, 2 crusts | slab 37 cm on 24 cm, **2 crusts** |
+| E | slab 37 cm on 21 cm, 3 crusts | slab 38 cm on 23 cm, 2 crusts | slab 37 cm on 24 cm, **2 crusts** |
+| W | 1 cm of facets, 6 thin crusts | 2 cm, 5 crusts | 23 cm, 2 crusts |
+| S | 2 cm of facets on a 9 cm crust | 3 cm on a 6 cm crust | 1 cm on a **21 cm** crust |
+
+Whole-profile weak-layer search (`punstable` ≥ 0.77 on persistent grains), uppermost weak layer:
+
+| Slope | Best (30°) | Best at 38° | Tirol (38°) |
+|---|---|---|---|
+| N, 2,300 m | 38 cm | 41 cm | **37 cm** |
+| E, 2,300 m | 43 cm | 45 cm | **39 cm** |
+| flat, 2,300 m | none | none | 36 cm |
+| W, 2,300 m | none | none | 77 cm (base only) |
+| S, 2,300 m | none | none | none |
+| 2,000 m | N 37 cm | N 38 cm | N 42 cm, E 42 cm, flat 38 cm |
+
+AVAPRO, 20–27 Dec: the best variant flags a new-snow slab on 25 Dec on N, E, W and flat (as before). At 38° that drops to N and flat on 25 Dec, and E and W on 26 Dec. Tirol flags only N on 25 Dec, and a persistent problem on flat on 27 Dec.
+
+**What it shows:**
+- **The Tirol setup reproduces the accident:** a slab on facets between crusts on N and E at 2,300 m, with exactly two crusts as in two of the three pits, and a weak layer at 37–39 cm against the ECT fracture at 40 cm. It passes, and joins the M1 test.
+- **The slope angle barely matters here:** 38° instead of 30° changes the weak-layer depth by 2–3 cm and nothing else of note (A-13). So the Tirol differences come from the rest of its setup.
+- **Cloud cover isn't the problem in itself:** our earlier cloud-cover variants faceted too little, but the Tirol variant also uses cloud cover, through MeteoIO's generator, and matches (A-08). The Tirol setup changes other settings too (15-minute step, Holtslag stability), so this doesn't isolate the longwave method.
+- **Where Tirol differs:** it flags more weak layers, including N and E at 2,000 m and flat at 2,300 m, where nothing was observed (the release zone was 2,140–2,300 m). It also puts a crust inside the new snow at 2,000 m. Whether these are hits or false alarms needs more cases.
+- **AVAPRO flags less with Tirol.** That doesn't change A-15: AVAPRO's surface-only window is the weak point either way.
+- **Unchanged:** slab density is still 90–99 kg/m³ against "heavy, moist" snow in the report (A-10).
+
 **Verdict:** provisional pass (D-35) for the snowpack simulation; **partial** for AVAPRO's problem assignment (A-15); **promising** for the whole-profile search with `punstable` (A-22, A-23), still one case. One case is not proof: these results move A-05, A-07–A-10 to `testing`, none to `accepted`.
 
 **Next checks:** deposition dates and new-snow density for 24 Dec; a candidate rule that searches the whole profile under the slab for facets on crusts (A-22); repeat on Chelmos 2022 and on bulletin days in comparison regions.
