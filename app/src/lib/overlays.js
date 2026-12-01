@@ -10,7 +10,8 @@ export const DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'
 export const DEM_MAX_Z = 12 // 512 px tiles at z12 ≈ 15–20 m pixels in Greece; GLO-30 has no more detail
 const EARTH = 40075016.686
 
-export const DEM_ATTRIBUTION = 'Terrain: <a href="https://mapterhorn.com/attribution">Mapterhorn</a> · Copernicus GLO-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA'
+// Short form on the map; the full Copernicus acknowledgement is on the Credits page (#/credits)
+export const DEM_ATTRIBUTION = 'Terrain: <a href="https://mapterhorn.com/attribution">Mapterhorn</a> · <a href="#/credits">Copernicus</a>'
 
 export const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].map((name) => ({ name }))
 const FILTER_RGB = [230, 20, 60]

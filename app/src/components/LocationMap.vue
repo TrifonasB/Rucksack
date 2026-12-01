@@ -19,7 +19,7 @@ onMounted(async () => {
   await nextTick()
   const loc = props.draft.location
   map = createMap(mapEl.value, { center: loc ? [loc.lon, loc.lat] : GREECE, zoom: loc ? 14 : START_ZOOM,
-    lang: lang.value, compactAttribution: true })
+    lang: lang.value })
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left')
   if (loc) place(loc.lat, loc.lon, false)
   if (!props.readonly) {

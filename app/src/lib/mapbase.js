@@ -274,6 +274,8 @@ export async function setBase(map, key) {
     const g = layer.metadata?.['rk:group']
     if (g) map.setLayoutProperty(layer.id, 'visibility', g === key ? 'visible' : 'none')
   }
+  // Esri requires "Powered by Esri" to stay visible, so it doesn't fold away with the other credits
+  map.getContainer().classList.toggle('base-esri', key === 'esri')
 }
 
 /** Switch the relief style's labels between Greek and English. */
@@ -288,17 +290,33 @@ export function setMapLang(map, lang) {
   }
 }
 
-/** A map with the Rucksack style, the chosen background, no rotation (simpler on a phone). */
-export function createMap(container, { center = GREECE, zoom = START_ZOOM, lang = 'el', base = initialBase(), compactAttribution = false } = {}) {
+/**
+ * A map with the Rucksack style, the chosen background, no rotation (simpler on a phone).
+ * Credits are compact: shown in full when the map opens and folded into an ⓘ button at the first pan
+ * or zoom, as the OpenStreetMap attribution guidelines allow; the full texts are on #/credits.
+ */
+export function createMap(container, { center = GREECE, zoom = START_ZOOM, lang = 'el', base = initialBase() } = {}) {
   setupProtocols()
   const map = new maplibregl.Map({
     container, center, zoom, style: buildStyle(lang),
-    attributionControl: compactAttribution ? false : { compact: false },
+    attributionControl: { compact: true },
     dragRotate: false, pitchWithRotate: false, maxPitch: 0,
   })
   map.touchZoomRotate.disableRotation()
   map.keyboard.disableRotation()
-  if (compactAttribution) map.addControl(new maplibregl.AttributionControl({ compact: true }))
+  const esri = document.createElement('a')
+  esri.className = 'esri-badge'
+  esri.href = 'https://www.esri.com'
+  esri.target = '_blank'
+  esri.rel = 'noopener'
+  esri.textContent = 'Powered by Esri'
+  map.getContainer().appendChild(esri)
+  // Collapse the credits on the first zoom too (MapLibre's compact control folds them on drag only)
+  const fold = () => {
+    const el = map.getContainer().querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show')
+    if (el) el.classList.remove('maplibregl-compact-show')
+  }
+  map.once('zoomstart', fold)
   // Mapterhorn has no elevation tiles over open sea (404): expected, not an error. Log everything else.
   map.on('error', (e) => {
     const msg = String(e.error?.message ?? e.error ?? '')

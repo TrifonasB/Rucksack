@@ -177,6 +177,13 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .mapscreen .fab { min-height: 50px; padding: 0 20px; border-radius: 25px; font-size: 20px;
   bottom: max(18px, env(safe-area-inset-bottom)); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 .mapscreen .fab span { font-size: 15px; }
+/* MapLibre's credits ⓘ button: undo the app's glove-sized button minimum */
+.maplibregl-ctrl-attrib-button { min-height: 0 !important; height: 24px !important; background-repeat: no-repeat !important;
+  background-position: center !important; }
+.esri-badge { display: none; position: absolute; z-index: 2; left: 8px; bottom: 6px; font-size: 10px; color: #fff;
+  text-decoration: none; background: rgba(0,0,0,.45); padding: 1px 6px; border-radius: 4px; }
+.base-esri .esri-badge { display: block; }
+.mapscreen .base-esri .esri-badge { bottom: 76px; } /* above the + New report button */
 .locate-btn { display: flex !important; align-items: center; justify-content: center; color: #333; }
 .mapscreen .rating-banner { top: calc(max(10px, env(safe-area-inset-top)) + 6px); font-size: 12px; padding: 3px 10px;
   max-width: calc(100% - 120px); white-space: normal; text-align: center; } /* between the corner buttons on a phone */
