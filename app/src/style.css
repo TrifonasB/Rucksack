@@ -136,6 +136,25 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
   transform: translateX(-50%); background: rgba(11, 29, 46, .85); color: var(--muted); font-size: .8rem;
   padding: 4px 12px; border-radius: 12px; white-space: nowrap; pointer-events: none; }
 
+/* Map settings sheet: background icons in one row, filter with a switch */
+.layers-sheet h2 { margin: 0; }
+.base-row { display: flex; justify-content: flex-start; gap: 14px; margin-bottom: 16px; }
+.base-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0;
+  background: transparent; color: var(--text); cursor: pointer; }
+.base-thumb { width: 72px; height: 72px; border-radius: 14px; overflow: hidden; display: block;
+  background: #2a3b4c; border: 3px solid transparent; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.base-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.base-name { font-size: .8rem; color: var(--muted); }
+.base-btn.on .base-thumb { border-color: var(--accent); }
+.base-btn.on .base-name { color: var(--accent); font-weight: 700; }
+.filter-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 6px; }
+.switch { position: relative; width: 60px; height: 34px; flex: none; border-radius: 17px; border: 0;
+  background: var(--line); cursor: pointer; transition: background .15s; }
+.switch span { position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff;
+  transition: transform .15s; }
+.switch.on { background: var(--accent); }
+.switch.on span { transform: translateX(26px); }
+
 /* Terrain filter aspect rose (O-24) */
 .rose { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 320px; margin: 0 auto; }
 .rose .toggle { min-height: 64px; font-size: 1.1rem; }

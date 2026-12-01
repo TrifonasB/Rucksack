@@ -27,11 +27,18 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
 - **Review screen** (reviewers only): waiting / published / rejected, all details, warning flags for implausible values, publish or reject with a note, back to waiting, mark an observer verified.
 - Greek and English.
 
-- **Terrain overlays (O-24)** in the map sheet: slope angle (27–30° amber, then 30–35, 35–40, 40–45, > 45°), aspect (8 colours, flat ground left clear) and terrain above 1,600 / 1,800 / 2,000 / 2,200 m, each switchable and combinable, with a legend. Computed in the browser from Copernicus GLO-30 elevation tiles served by Mapterhorn. They reach MapLibre as raster tiles through an `rk-terrain://` protocol (`src/lib/overlays.js`) and share the cached elevation tiles with the relief and contours. Slope and aspect appear from map zoom 9 (MapLibre's zoom numbers are one lower than Leaflet's for the same view). Known cosmetic issue: faint lines at some tile edges.
+- **Map settings pane:**
+  - The background is chosen from one row of thumbnails (Relief, Topo, Satellite), Google-Maps style, all showing the same spot on Olympus.
+    - The Topo and Satellite thumbnails are live tiles from their own servers.
+    - The Relief thumbnail is drawn in the browser from the cached elevation tile.
+  - Below it is the terrain filter, with an on/off switch. The separate slope, aspect and "terrain above" layers were removed on 2026-12-02, because the filter does the same job.
 
 - **Ranges (O-27, O-28):** 43 Greek ranges, each filled with a warm tint (lighter close up, faint under a terrain overlay), with their names in pills; names that would overlap are hidden, higher ranges first. A banner says there is no danger rating yet. Tapping a range's name opens the range panel (a tap elsewhere just moves the map): approximate summit and area, "No rating yet", and recent observations inside the range for the chosen period (O-24 option 1). Outlines are a draft from `tools/ranges/build_ranges.py`, to be corrected.
 
 - **Terrain filter (O-24):** in the map sheet, slopes of at least 27 / 30 / 35 / 40° facing the aspects chosen on a compass rose, above an optional elevation, painted red; the legend sums it up (e.g. "N NE E · ≥ 30° · > 1800 m"). Set by hand now; later the forecast fills it ("where today's problems are"). The range panel has "Zoom to range".
+  - Computed in the browser from Copernicus GLO-30 elevation tiles served by Mapterhorn, delivered to MapLibre as raster tiles through an `rk-terrain://` protocol (`src/lib/overlays.js`); shares the cached elevation tiles with the relief and contours.
+  - Slope and aspect come from lightly smoothed heights, and the tiles are scaled smoothly, so the edges don't break into blocks. It shows from map zoom 9.
+  - Known cosmetic issue: faint lines at some tile edges.
 
 - **Consent (O-09):** privacy policy and terms pages; a notice before sign-in; after the first sign-in a consent screen (nickname + three ticks) recorded with version and server time, asked again when the version (`CONSENT_VERSION` in `src/lib/supabase.js`) changes; reports are refused without consent; "Delete account" on the account screen. Needs `supabase/migrations/20261201000004_consent.sql`.
 

@@ -1,7 +1,8 @@
-// Terrain overlays computed in the browser from Copernicus GLO-30 elevation tiles (O-24):
-// slope angle, aspect, and terrain above a chosen elevation. Elevation comes from Mapterhorn's
-// public Terrarium tiles (512 px WebP); for Greece the source is Copernicus GLO-30 (30 m).
-// Each overlay is a MapLibre raster source whose tiles are painted on request through the
+// The terrain filter (O-24), computed in the browser from Copernicus GLO-30 elevation tiles: slopes of
+// at least a chosen angle, facing chosen aspects, above a chosen elevation. It replaced separate slope,
+// aspect and elevation layers on 2026-12-02 (see git history for those). Elevation comes from
+// Mapterhorn's public Terrarium tiles (512 px WebP); for Greece the source is Copernicus GLO-30 (30 m).
+// The filter is a MapLibre raster source whose tiles are painted on request through the
 // `rk-terrain://` protocol, from the same cached elevation tiles the relief and contours use.
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
 
@@ -11,25 +12,8 @@ const EARTH = 40075016.686
 
 export const DEM_ATTRIBUTION = 'Terrain: <a href="https://mapterhorn.com/attribution">Mapterhorn</a> · Copernicus GLO-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA'
 
-// Slope classes (T-05: 27–30° amber; EAWS: steep from about 30°, very steep from about 40°)
-export const SLOPE_CLASSES = [
-  { min: 27, max: 30, color: [255, 224, 102], label: '27–30°' },
-  { min: 30, max: 35, color: [255, 176, 0], label: '30–35°' },
-  { min: 35, max: 40, color: [255, 106, 0], label: '35–40°' },
-  { min: 40, max: 45, color: [224, 0, 42], label: '40–45°' },
-  { min: 45, max: 91, color: [122, 31, 162], label: '> 45°' },
-]
-
-export const ASPECTS = [
-  { name: 'N', color: [40, 90, 230] },
-  { name: 'NE', color: [0, 190, 220] },
-  { name: 'E', color: [40, 200, 90] },
-  { name: 'SE', color: [170, 220, 40] },
-  { name: 'S', color: [255, 220, 0] },
-  { name: 'SW', color: [255, 140, 0] },
-  { name: 'W', color: [230, 40, 40] },
-  { name: 'NW', color: [200, 60, 200] },
-]
+export const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].map((name) => ({ name }))
+const FILTER_RGB = [230, 20, 60]
 
 // Latitude of a pixel row in a web-mercator tile
 function rowLat(z, y, row, size) {
@@ -66,7 +50,7 @@ function set(out, i, rgb, alpha = 255) {
 }
 
 // Box blur of the heights (separable, radius r, edges clamped). The 30 m model is noisy; without
-// this the aspect flips back and forth along class edges and the overlay looks speckled.
+// this the aspect flips back and forth along the filter's edges and it looks speckled.
 function blur(h, size, r) {
   const tmp = new Float32Array(h.length)
   const out = new Float32Array(h.length)
@@ -88,54 +72,46 @@ function blur(h, size, r) {
   return out
 }
 
-const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-const ASPECT_BLEND = 0.18 // share of each 45° class, at each edge, blended with the neighbour (≈8°)
-const FLAT_FROM = 8, FLAT_TO = 12 // slope (°) over which flat ground fades in
-
 // Painters: (heights, size, z, y, params, out RGBA)
 const PAINTERS = {
-  slope(h, size, z, y, _p, out) {
-    gradient(h, size, z, y, (i, slope) => {
-      const k = SLOPE_CLASSES.find((s) => slope >= s.min && slope < s.max)
-      if (k) set(out, i, k.color)
-    })
-  },
-  // Smoothed: heights blurred a little, colours blended across each class edge, and flat ground
-  // (no meaningful aspect) fading in between FLAT_FROM and FLAT_TO degrees.
-  aspect(h, size, z, y, _p, out) {
-    gradient(blur(h, size, 2), size, z, y, (i, slope, aspect) => {
-      if (slope < FLAT_FROM) return
-      const p = aspect / 45
-      const k = Math.round(p)
-      const d = p - k // −0.5 … 0.5 within the class
-      let rgb = ASPECTS[k % 8].color
-      const edge = 0.5 - ASPECT_BLEND
-      if (Math.abs(d) > edge) {
-        const nb = ASPECTS[(k + Math.sign(d) + 8) % 8].color
-        rgb = lerp(rgb, nb, (Math.abs(d) - edge) / (2 * ASPECT_BLEND)) // reaches 50/50 at the edge
-      }
-      const a = Math.min(1, (slope - FLAT_FROM) / (FLAT_TO - FLAT_FROM))
-      set(out, i, rgb, Math.round(255 * a))
-    })
-  },
-  // Terrain above the chosen elevation (the bulletin's band boundary)
-  elev(h, size, _z, _y, p, out) {
-    const min = Number(p.get('min'))
-    for (let i = 0; i < size * size; i++) if (h[i] >= min) set(out, i, [60, 140, 255])
-  },
-  // Combined terrain filter: slopes at least `s` facing one of `a`, at or above `e` (optional).
+  // Slopes at least `s` facing one of `a`, at or above `e` (optional). Slope and aspect come from
+  // lightly smoothed heights (less speckle); the elevation test uses the real heights.
   // Set by hand now; later filled from the forecast ("where today's problems are").
   filter(h, size, z, y, p, out) {
     const want = new Set((p.get('a') || '').split(',').filter(Boolean))
     const minSlope = Number(p.get('s'))
     const minElev = p.get('e') ? Number(p.get('e')) : null
-    gradient(h, size, z, y, (i, slope, aspect, elev) => {
+    gradient(blur(h, size, 1), size, z, y, (i, slope, aspect) => {
       if (slope < minSlope) return
-      if (minElev != null && elev < minElev) return
+      if (minElev != null && h[i] < minElev) return
       if (want.size && !want.has(ASPECTS[Math.round(aspect / 45) % 8].name)) return
-      set(out, i, [230, 20, 60])
+      set(out, i, FILTER_RGB)
     })
   },
+}
+
+/**
+ * A small picture of the Relief map for the background picker: shaded relief from one elevation tile
+ * on the Relief style's land colour, with the sea pale blue. Returns a JPEG data URL.
+ */
+export function reliefThumbnail(tile, z, y, out = 128) {
+  const { data: h, width: size } = tile
+  const img = new ImageData(size, size)
+  const land = [243, 242, 239], sea = [205, 221, 232], shadow = [85, 96, 110]
+  const az = (315 * Math.PI) / 180, zen = Math.PI / 4
+  gradient(blur(h, size, 1), size, z, y, (i, slope, aspect) => {
+    if (h[i] <= 0) { set(img.data, i, sea); return }
+    const s = (slope * Math.PI) / 180
+    const lit = Math.cos(zen) * Math.cos(s) + Math.sin(zen) * Math.sin(s) * Math.cos(az - (aspect * Math.PI) / 180)
+    const t = Math.max(0, Math.min(1, (Math.cos(zen) - lit) * 1.6)) // 0 = lit, 1 = deep shade
+    set(img.data, i, [0, 1, 2].map((k) => Math.round(land[k] + (shadow[k] - land[k]) * t * 0.75)))
+  })
+  const full = new OffscreenCanvas(size, size)
+  full.getContext('2d').putImageData(img, 0, 0)
+  const c = document.createElement('canvas')
+  c.width = c.height = out
+  c.getContext('2d').drawImage(full, 0, 0, out, out)
+  return c.toDataURL('image/jpeg', 0.85)
 }
 
 /**
@@ -175,10 +151,7 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
 
 // Source and layer for one overlay. MapLibre zoom levels are one less than Leaflet's for the same view.
 const OVERLAY_STYLE = {
-  slope: { minzoom: 9, opacity: 0.55 },
-  aspect: { minzoom: 9, opacity: 0.45, resampling: 'linear' }, // smooth when zoomed past the elevation data
-  elev: { minzoom: 7, opacity: 0.4 },
-  filter: { minzoom: 9, opacity: 0.6 },
+  filter: { minzoom: 9, opacity: 0.6, resampling: 'linear' }, // smooth when zoomed past the elevation data
 }
 
 export function overlayUrl(kind, params = {}) {

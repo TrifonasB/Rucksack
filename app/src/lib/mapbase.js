@@ -14,7 +14,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import mlcontour from 'maplibre-contour'
 
 maplibregl.setWorkerUrl(workerUrl)
-import { DEM_ATTRIBUTION, DEM_MAX_Z, DEM_URL, registerTerrainProtocol } from './overlays.js'
+import { DEM_ATTRIBUTION, DEM_MAX_Z, DEM_URL, registerTerrainProtocol, reliefThumbnail } from './overlays.js'
 
 export const GREECE = [22.0, 39.0] // [lon, lat]
 export const START_ZOOM = 6
@@ -155,9 +155,37 @@ const ESRI_CREDIT = 'Powered by <a href="https://www.esri.com">Esri</a>'
 const ESRI_CACHE_DAYS = 7
 
 export const BASES = {
-  relief: { label: ['Ανάγλυφο (Rucksack)', 'Relief (Rucksack)'] },
-  cyclosm: { label: ['CyclOSM', 'CyclOSM'] },
-  ...(ARCGIS_KEY ? { esri: { label: ['Δορυφορικός (Esri)', 'Satellite (Esri)'] } } : {}),
+  relief: { short: ['Ανάγλυφο', 'Relief'], label: ['Ανάγλυφο (Rucksack)', 'Relief (Rucksack)'] },
+  cyclosm: { short: ['Τοπογραφικός', 'Topo'], label: ['Τοπογραφικός (CyclOSM)', 'Topographic (CyclOSM)'] },
+  ...(ARCGIS_KEY ? { esri: { short: ['Δορυφόρος', 'Satellite'], label: ['Δορυφορικός (Esri)', 'Satellite (Esri)'] } } : {}),
+}
+
+// Thumbnails for the background picker, all of the same spot (Olympus) so they compare at a glance.
+// Raster ones are a live tile from their own server (nothing of theirs is stored by us); the Relief
+// one is drawn in the browser from the cached elevation tile covering the same ground.
+const THUMB_AT = { lat: 40.09, lon: 22.36 }
+function tileXY(z) {
+  const n = 2 ** z
+  const x = Math.floor(((THUMB_AT.lon + 180) / 360) * n)
+  const y = Math.floor(((1 - Math.asinh(Math.tan((THUMB_AT.lat * Math.PI) / 180)) / Math.PI) / 2) * n)
+  return { x, y }
+}
+let reliefThumb = null
+export async function baseThumbnail(key) {
+  if (key === 'relief') {
+    if (!reliefThumb) {
+      setupProtocols()
+      const z = 11 // a 512 px elevation tile at z11 covers the same ground as a 256 px map tile at z12
+      const { x, y } = tileXY(z)
+      reliefThumb = dem.getDemTile(z, x, y).then((tile) => reliefThumbnail(tile, z, y))
+      reliefThumb.catch(() => { reliefThumb = null })
+    }
+    return reliefThumb
+  }
+  const { x, y } = tileXY(12)
+  if (key === 'cyclosm') return `https://a.tile-cyclosm.openstreetmap.fr/cyclosm/12/${x}/${y}.png`
+  if (key === 'esri') return `https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/12/${y}/${x}?token=${encodeURIComponent(ARCGIS_KEY)}`
+  return null
 }
 
 function buildStyle(lang) {
