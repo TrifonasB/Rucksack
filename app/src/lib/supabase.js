@@ -17,12 +17,15 @@ export const supabase = createClient(
 
 export const session = ref(null)
 export const profile = ref(null)
+export const isReviewer = ref(false)
 
 async function loadProfile() {
-  if (!session.value) { profile.value = null; return }
+  if (!session.value) { profile.value = null; isReviewer.value = false; return }
   const { data } = await supabase.from('profiles').select('id, nickname, verified_observer')
     .eq('id', session.value.user.id).maybeSingle()
   profile.value = data
+  const { data: rev } = await supabase.rpc('is_reviewer')
+  isReviewer.value = rev === true
 }
 
 supabase.auth.getSession().then(({ data }) => { session.value = data.session; loadProfile() })

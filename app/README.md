@@ -12,12 +12,13 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
 - Review screen: signs of instability, new snow, surface, wind transport, notes. Elevation, slope and aspect are computed from the Copernicus 90 m elevation model and can be corrected under "details"; the public position can be rounded to about 1 km.
 - Send: the observation goes to the database as `submitted`; it becomes public after review (O-08).
 - Greek and English.
+- **Review screen** (reviewers only, "Έλεγχος" in the header): waiting / published / rejected; every detail of an observation, a map link, warning flags for implausible values (future time, older than 30 days, GPS worse than 100 m, below 800 m, slope above 60°, new snow above 150 cm, corrected values far from the automatic ones, outside Greece, no content); publish or reject with a note; send back to waiting; mark an observer as verified (O-08). Needs `supabase/migrations/20261201000002_review.sql`.
 
 ## Not yet
 
 - Uploading photos, video and voice (needs Cloudflare R2, setup step 3); they stay on the phone until then.
 - Snow-pit form (CAAML v6, O-18); for now a narrated video of the pit.
-- Public map of published observations; review screen for the author; points and badges (O-11); legal texts (O-09).
+- Public map of published observations; points and badges (O-11); consent at sign-up and the CC BY terms (O-09; the privacy page is up).
 
 ## Develop
 

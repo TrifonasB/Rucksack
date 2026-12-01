@@ -9,6 +9,7 @@ import Home from './views/Home.vue'
 import Capture from './views/Capture.vue'
 import Draft from './views/Draft.vue'
 import Account from './views/Account.vue'
+import Review from './views/Review.vue'
 
 const router = createRouter({
   history: createWebHashHistory(), // GitHub Pages has no server-side routing
@@ -17,6 +18,7 @@ const router = createRouter({
     { path: '/capture/:id', component: Capture, props: true },
     { path: '/draft/:id', component: Draft, props: true },
     { path: '/account', component: Account },
+    { path: '/review', component: Review },
   ],
 })
 
