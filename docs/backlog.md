@@ -17,7 +17,10 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
    - Chelmos 2022 case; bulletin days in comparison regions (A-05, A-07–A-09).
 3. **Observations app, first draft** ([observations.md](observations.md), O-01–O-17): PWA in Vue, Supabase (database, login) + Cloudflare R2 (media), Google + email login, keep-alive job. **User:** create the Supabase, Cloudflare and Google sign-in accounts when the build reaches them (step-by-step instructions will be provided).
 4. **Assumptions register** ([assumptions.md](assumptions.md), D-36): keep it current; every rule cites the assumptions it depends on.
-5. Rule sessions, one avalanche problem at a time (D-19). The rules estimate stability, frequency and size per problem, then apply the EAWS Matrix (bibliography, tier 1 key finding).
+5. **Avalanche Safety in Greece bulletins** ([sources/avalanche-safety-greece.md](sources/avalanche-safety-greece.md), A-25): the author reviews mechanisms M1–M14; kept ones become assumptions with tests. First test: on the M1 dates, does SNOWPACK grow facets at the crust (their "poor bond on ice" versus the literature's facets)? Also:
+   - an **icy-surface / fall warning** in briefings, separate from avalanche problems (falls on ice after small slides, long rescue times);
+   - their climate observations feed the Greek snow-climate classification (T2-4).
+6. Rule sessions, one avalanche problem at a time (D-19). The rules estimate stability, frequency and size per problem, then apply the EAWS Matrix (bibliography, tier 1 key finding).
 
 ## Release 1
 

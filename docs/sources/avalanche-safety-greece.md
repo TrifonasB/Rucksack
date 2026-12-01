@@ -59,8 +59,39 @@ Each one is a **candidate**. Per D-36 it needs: (a) the author's review here, (b
 | M13 | Cornice falls can trigger small avalanches | 2024-03-06 | Cornices not modelled; text warning with wind slab | – | |
 | M14 | Rain on snow up to 2,700 m damages the snow cover during the rain and for 4–6 h after | 2024-04-18 | Rain at band elevation on existing snow → wet problem | A-09 | |
 
-## 3. Next steps
+## 3. Literature check (against [bibliography.md](../bibliography.md), 2026-12-01)
+
+| ID | Verdict | Sources and notes |
+|---|---|---|
+| M1 | **Different explanation** | ASG attributes the instability to poor bonding on smooth ice, made worse by cold. The literature and the Vardousia report attribute it to **facets at the crust** (`COLBECK-2001`, `JAMIESON-2006`); thin crusts (0.2–1.6 cm) grew none. Same warning, different trigger. **Test:** on the M1 dates, does SNOWPACK grow facets at the crust? If yes, the facet rule (A-22) covers M1; if not, a separate "new snow on smooth crust" rule is needed. |
+| M2 | Agrees, incomplete | `JAMIESON-2006`: moist snow on a wet surface bonds. Within a narrow elevation band between two storms' freezing levels, **dry** snow on a still-wet layer grows facets within a day (the worst case). The rule needs that band. |
+| M3 | Agrees | EAWS wet-snow problem; sun crusts and wetting first on SE–SW (`JAMIESON-2006`); consolidation after wetting and refreezing. No onset threshold in our sources; ECMWF's cold midday bias (`HNMS-ECMWF`) may delay the warming signal. |
+| M4 | Agrees | Lee loading (`EAWS-AP`, `MOTT-2018`); sublimation shrinking drifts in dry spells (`FAYAD-2017`); crusted surfaces give the wind almost nothing (`LI-1997`). "10 cm can build 1 m" not quantified in our sources. |
+| M5 | Agrees closely | `SCHWEIZER-2021`: level 2 with 10–30 cm new snow; level 4 above 35 cm, median 52 cm. "50 cm in 12 h" is a field rule of thumb not in our sources. |
+| M6 | Agrees | `FUKUZAWA-1993` (shallow early-season faceting on clear nights); `JAMIESON-2006` (large facets persist, median 67 days); `EAWS-AP` (shaded slopes); Vardousia. |
+| M7 | **Strong agreement** | `JAMIESON-2006`: facets below a crust, where vapour condenses under a less permeable layer, stay sharp for weeks or months; radiation recrystallization is most common at low latitudes and high altitudes. |
+| M8 | **Not covered** | Gap: search for Saharan-dust layers in snowpacks (albedo, melt, crust formation; Alps and Pyrenees studies). Queued in the bibliography. |
+| M9 | Agrees | `EAWS-DS`: steep above about 30°, very steep above about 40°. Vardousia slid on 27–29°, which supports T-05's amber band. |
+| M10 | Agrees | Treeline 2,400 m on the marine side of Olympus, below 1,800 m on the continental side (`STYLLAS-2018`). |
+| M11 | Agrees | `STYLLAS-2018`, `ROE-2005`, `MASLOUMIDIS-2025`. |
+| M12 | Agrees | Consistent with shrinking snow cover (`ALEXOPOULOS-2026`); no direct source. |
+| M13 | Agrees | Cornice problem (`EAWS-AP`, optional). |
+| M14 | Agrees | Rain on snow (`JAMIESON-2006`, `BONSOMS-2024`). |
+| Levels | **Differs from EAWS practice** | Level 4 for wet snow, where forecasters usually go lower (`EAWS-MX25`, definitions p. 9); level 1 while describing a wind slab, although level 1 means generally good stability. One level for all of Greece averages out local danger (`TECHEL-2018`, queued). **Their problems, aspects and elevations are stronger labels than their levels.** |
+
+## 4. What they show about the Greek snow climate
+
+Input for the Greek snow-climate classification (T2-4, tier 4). One team's view, to be checked against Rucksack's own output.
+
+1. **A typical sequence:** rain → crust → snow with wind → sudden warming, which they call a classic Greek setup (2026-01-13). Wet snow appears in **mid-winter** (13 Jan, 23 Jan, 4 Feb 2026), not only in spring, like the Mediterranean snowpacks of `HERRERO-2016` and `PYRENEES-2018`. Points to a Mediterranean, crust- and melt-cycle-rich regime rather than an Alpine one.
+2. **Lee aspects depend on the storm type:** W/SW storms load N, NE, E; E/NE winds (Ionian or southern lows, 2026-03-18) load W, SW. Matches the two heavy-precipitation patterns of `STYLLAS-2018`. Per-storm wind direction matters (A-03).
+3. **Rough problem frequency** across the 19 posts: wind slab about 15, wet snow about 11, persistent weak layer 7, new snow 6. A first sample for the `REUTER-2023` method. Persistent layers are not rare, contrary to another Greek guiding company's statement.
+4. **Danger starts at 1,600–2,000 m,** varying with region and treeline.
+5. **Thin-snow years** concentrate people in loaded lee gullies; more frequent as snow cover shrinks.
+6. **Falls on ice** after a small slide are a hazard of their own, made worse by long rescue times. Not an avalanche problem in EAWS terms; Rucksack should warn about icy surfaces separately (backlog).
+
+## 5. Next steps
 
 1. The author reviews section 2: keep, change or drop each mechanism, and fills the Review column.
-2. Each kept mechanism becomes an assumption (A-26 onwards) with a test: run SNOWPACK over the bulletin dates in section 1 and check whether the signal fires where they placed the problem, and stays quiet otherwise.
+2. Each kept mechanism becomes an assumption (A-26 onwards) with a test: run SNOWPACK over the bulletin dates in section 1 and check whether the signal fires where they placed the problem, and stays quiet otherwise. First test: M1 versus facets at the crust (section 3).
 3. Ask ASG (info@avalanchesafety.gr) for: their pit and field data, the Vardousia data from the comment thread, whether they'd use the observations app, and permission to quote their bulletins (contacts.md).
