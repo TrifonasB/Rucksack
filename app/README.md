@@ -17,9 +17,11 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
 - **Review screen** (reviewers only): waiting / published / rejected, all details, warning flags for implausible values, publish or reject with a note, back to waiting, mark an observer verified.
 - Greek and English.
 
+- **Terrain overlays (O-24)** in the map sheet: slope angle (27–30° amber, then 30–35, 35–40, 40–45, > 45°), aspect (8 colours, flat ground left clear) and terrain above 1,600 / 1,800 / 2,000 / 2,200 m, each switchable and combinable, with a legend. Computed in the browser from Copernicus GLO-30 elevation tiles served by Mapterhorn; slope and aspect from map zoom 10. Known cosmetic issue: faint lines at some tile edges.
+
 ## Not yet
 
-- Overlays (slope, aspect, elevation bands; later danger, problem terrain, avalanche terrain; O-24) and range outlines with "No rating yet" (O-27, O-28).
+- Danger, problem-terrain and avalanche-terrain overlays (O-24) and range outlines with "No rating yet" (O-27, O-28).
 - Uploading photos, video and voice (Cloudflare R2, setup step 3).
 - Test instruction texts (O-23), points and badges (O-11), consent at sign-up and the CC BY terms (O-09; the privacy page is up), live updates and alerts (O-29).
 

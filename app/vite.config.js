@@ -33,7 +33,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Map tiles already viewed stay available offline (no bulk download: tile policies, O-20)
         runtimeCaching: [{
-          urlPattern: /^https:\/\/([a-c]\.tile-cyclosm\.openstreetmap\.fr|[a-c]\.tile\.opentopomap\.org|tiles\.maps\.eox\.at)\//,
+          urlPattern: /^https:\/\/([a-c]\.tile-cyclosm\.openstreetmap\.fr|[a-c]\.tile\.opentopomap\.org|tiles\.maps\.eox\.at|tiles\.mapterhorn\.com)\//,
           handler: 'CacheFirst',
           options: {
             cacheName: 'map-tiles',

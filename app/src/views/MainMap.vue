@@ -5,6 +5,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import L from 'leaflet'
 import { BASES, GREECE, gpsIcon, initialBase, pinIcon, rememberBase } from '../lib/mapbase.js'
+import { ASPECTS, SLOPE_CLASSES, aspectLayer, elevationLayer, slopeLayer } from '../lib/overlays.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
 import { aspectName } from '../lib/terrain.js'
@@ -22,6 +23,27 @@ let baseLayer = null
 let pins = null
 let me = null
 
+// Terrain overlays (O-24), remembered on this phone
+const ELEV_CHOICES = [1600, 1800, 2000, 2200]
+function storedOverlays() {
+  try { return JSON.parse(localStorage.getItem('overlays')) || {} } catch { return {} }
+}
+const ov = ref({ slope: false, aspect: false, elev: null, ...storedOverlays() })
+const zoom = ref(7)
+const layers = { slope: null, aspect: null, elev: null }
+
+function applyOverlays() {
+  for (const k of Object.keys(layers)) { if (layers[k]) { map.removeLayer(layers[k]); layers[k] = null } }
+  if (ov.value.slope) layers.slope = slopeLayer().addTo(map)
+  if (ov.value.aspect) layers.aspect = aspectLayer().addTo(map)
+  if (ov.value.elev) layers.elev = elevationLayer(ov.value.elev).addTo(map)
+  try { localStorage.setItem('overlays', JSON.stringify(ov.value)) } catch { /* private mode */ }
+}
+function toggleOverlay(k) { ov.value[k] = !ov.value[k]; applyOverlays() }
+function setElev(v) { ov.value.elev = ov.value.elev === v ? null : v; applyOverlays() }
+const anyOverlay = () => ov.value.slope || ov.value.aspect || ov.value.elev
+const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
+
 function seasonStart() {
   const now = new Date()
   const y = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1 // season starts 1 October
@@ -37,6 +59,8 @@ onMounted(async () => {
   map = L.map(mapEl.value, { zoomControl: false, attributionControl: true }).setView(GREECE, 7)
   L.control.zoom({ position: 'bottomright' }).addTo(map)
   setBase(base.value)
+  applyOverlays()
+  map.on('zoomend', () => { zoom.value = map.getZoom() })
   pins = L.layerGroup().addTo(map)
   load()
   draftCount.value = (await listDrafts()).filter((d) => d.status !== 'submitted').length
@@ -129,7 +153,29 @@ async function newReport() {
     <div v-if="sheet === 'layers'" class="sheet">
       <h2>{{ t('mapLayers') }}</h2>
       <button v-for="(b, key) in BASES" :key="key" :class="['toggle', 'wide-toggle', { on: base === key }]"
-        @click="setBase(key); sheet = null">{{ b.label[lang === 'en' ? 1 : 0] }}</button>
+        @click="setBase(key)">{{ b.label[lang === 'en' ? 1 : 0] }}</button>
+      <h2>{{ t('overlays') }}</h2>
+      <button :class="['toggle', 'wide-toggle', { on: ov.slope }]" @click="toggleOverlay('slope')">📐 {{ t('ovSlope') }}</button>
+      <button :class="['toggle', 'wide-toggle', { on: ov.aspect }]" @click="toggleOverlay('aspect')">🧭 {{ t('ovAspect') }}</button>
+      <p class="hint">⛰️ {{ t('ovElev') }}</p>
+      <div class="grid4">
+        <button v-for="e in ELEV_CHOICES" :key="e" :class="['toggle', { on: ov.elev === e }]" @click="setElev(e)">{{ e }}</button>
+      </div>
+      <p class="hint">{{ t('ovNote') }}</p>
+    </div>
+
+    <div v-if="anyOverlay() && !sheet" class="legend">
+      <p v-if="zoom < 10 && (ov.slope || ov.aspect)" class="legend-zoom">🔍 {{ t('ovZoomIn') }}</p>
+      <div v-if="ov.slope" class="legend-row">
+        <span v-for="s in SLOPE_CLASSES" :key="s.label" class="legend-item">
+          <i :style="{ background: rgb(s.color) }"></i>{{ s.label }}</span>
+      </div>
+      <div v-if="ov.aspect" class="legend-row">
+        <span v-for="a in ASPECTS" :key="a.name" class="legend-item"><i :style="{ background: rgb(a.color) }"></i>{{ a.name }}</span>
+      </div>
+      <div v-if="ov.elev" class="legend-row">
+        <span class="legend-item"><i style="background: rgb(60,140,255)"></i>&gt; {{ ov.elev }} m</span>
+      </div>
     </div>
     <div v-if="sheet === 'menu'" class="sheet">
       <router-link to="/drafts" class="toggle wide-toggle">📝 {{ t('drafts') }} <span v-if="draftCount" class="count">{{ draftCount }}</span></router-link>
