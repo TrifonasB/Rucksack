@@ -1,4 +1,4 @@
-# Rucksack — draw outlines of the 14 ranges (D-09) from the Copernicus GLO-30 elevation model (O-28).
+# Rucksack — draw outlines of the mountain ranges (D-09 and the map's extra ranges) from the Copernicus GLO-30 elevation model (O-28).
 # Copyright (C) 2026 the Rucksack contributors
 #
 # This program is free software: you can redistribute it and/or modify it under the terms of
@@ -26,7 +26,7 @@ import contourpy
 from PIL import Image
 from scipy import ndimage
 from shapely.geometry import Polygon, mapping
-from shapely.ops import unary_union
+from shapely.ops import polylabel, unary_union
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "app", "public", "ranges.geojson")
@@ -38,23 +38,59 @@ MAX_RADIUS_KM = 25
 SIMPLIFY_DEG = 0.002  # ~200 m
 USER_AGENT = "Rucksack-ranges/0.1 (+https://github.com/TrifonasB/Rucksack)"
 
-# id, Greek, English, seed (lat, lon) near the main summit
+# id, Greek, English, seed (lat, lon) near the main summit, known summit height (m) to check the seed.
+# The first 14 are the model's ranges (D-09); the rest are shown on the map too (O-28, added 2026-12-02).
+# Seeds of the added ranges are approximate: the script snaps to the highest point within 5 km and warns
+# when that differs from the known height by more than HEIGHT_TOLERANCE_M.
 RANGES = [
-    ("olympus", "Όλυμπος", "Olympus", 40.085, 22.358),
-    ("voras", "Καϊμάκτσαλαν / Βόρας", "Kaimaktsalan / Voras", 40.93, 21.81),
-    ("vermio", "Βέρμιο", "Vermio", 40.55, 22.03),
-    ("falakro", "Φαλακρό", "Falakro", 41.28, 24.08),
-    ("smolikas", "Σμόλικας", "Smolikas", 40.087, 20.920),
-    ("tymfi", "Τύμφη", "Tymfi", 39.98, 20.83),
-    ("vasilitsa", "Βασιλίτσα", "Vasilitsa", 40.04, 21.08),
-    ("tzoumerka", "Τζουμέρκα", "Tzoumerka", 39.43, 21.15),
-    ("vardousia", "Βαρδούσια", "Vardousia", 38.684, 22.145),
-    ("giona", "Γκιώνα", "Giona", 38.60, 22.27),
-    ("parnassos", "Παρνασσός", "Parnassos", 38.536, 22.623),
-    ("chelmos", "Χελμός", "Chelmos", 37.98, 22.20),
-    ("taygetos", "Ταΰγετος", "Taygetos", 36.95, 22.36),
-    ("lefkaori", "Λευκά Όρη", "Lefka Ori", 35.29, 24.06),
+    ("olympus", "Όλυμπος", "Olympus", 40.085, 22.358, 2918),
+    ("voras", "Καϊμάκτσαλαν / Βόρας", "Kaimaktsalan / Voras", 40.93, 21.81, 2524),
+    ("vermio", "Βέρμιο", "Vermio", 40.6275, 21.9375, 2065),  # seed moved 2026-12-02 (en.wikipedia range coordinates)
+    ("falakro", "Φαλακρό", "Falakro", 41.28, 24.08, 2232),
+    ("smolikas", "Σμόλικας", "Smolikas", 40.087, 20.920, 2637),
+    ("tymfi", "Τύμφη", "Tymfi", 39.98, 20.83, 2497),
+    ("vasilitsa", "Βασιλίτσα", "Vasilitsa", 40.04, 21.08, 2249),
+    ("tzoumerka", "Τζουμέρκα", "Tzoumerka", 39.43, 21.15, 2429),
+    ("vardousia", "Βαρδούσια", "Vardousia", 38.684, 22.145, 2495),
+    ("giona", "Γκιώνα", "Giona", 38.60, 22.27, 2510),
+    ("parnassos", "Παρνασσός", "Parnassos", 38.536, 22.623, 2457),
+    ("chelmos", "Χελμός", "Chelmos", 37.98, 22.20, 2355),
+    ("taygetos", "Ταΰγετος", "Taygetos", 36.95, 22.36, 2407),
+    ("lefkaori", "Λευκά Όρη", "Lefka Ori", 35.29, 24.06, 2453),
+    # --- added for the map (not yet in the model, D-09) ---
+    ("orvilos", "Όρβηλος", "Orvilos", 41.39, 23.60, 2212),
+    ("kerkini", "Κερκίνη (Μπέλλες)", "Kerkini (Belles)", 41.3386, 22.9275, 2029),  # en.wikipedia (Belasica)
+    # en.wikipedia gives only the range's centre (low ground): search 15 km for the summit
+    ("menoikio", "Μενοίκιο", "Menoikio", 41.10, 23.80, 1963, 15),
+    ("vrontous", "Βροντούς (Λαϊλιάς)", "Vrontous (Lailias)", 41.27, 23.62, 1849),
+    ("pangaio", "Παγγαίο", "Pangaio", 40.92, 24.06, 1956),
+    ("tzena", "Τζένα", "Tzena", 41.12, 22.17, 2182),
+    ("varnountas", "Βαρνούντας", "Varnountas", 40.83, 21.20, 2334),
+    ("vitsi", "Βίτσι", "Vitsi", 40.65, 21.38, 2128),
+    ("askio", "Άσκιο", "Askio", 40.40, 21.55, 2111),
+    ("grammos", "Γράμμος", "Grammos", 40.35, 20.78, 2520),
+    ("pieria", "Πιέρια", "Pieria", 40.235, 22.1775, 2193),  # en.wikipedia (Pierian Mountains)
+    ("ossa", "Όσσα (Κίσσαβος)", "Ossa (Kissavos)", 39.81, 22.67, 1978),
+    ("pelion", "Πήλιο", "Pelion", 39.42, 23.05, 1624),
+    ("mitsikeli", "Μιτσικέλι", "Mitsikeli", 39.73, 20.88, 1810),
+    ("lakmos", "Λάκμος (Περιστέρι)", "Lakmos (Peristeri)", 39.67, 21.12, 2295),
+    ("koziakas", "Κόζιακας", "Koziakas", 39.55, 21.48, 1901),
+    ("agrafa", "Άγραφα", "Agrafa", 39.17, 21.65, 2184),
+    ("velouchi", "Βελούχι (Τυμφρηστός)", "Velouchi (Tymfristos)", 38.95, 21.80, 2315),
+    ("kaliakouda", "Καλιακούδα", "Kaliakouda", 38.80, 21.77, 2101),
+    ("oiti", "Οίτη", "Oiti", 38.80, 22.27, 2152),
+    ("elikonas", "Ελικώνας", "Elikonas", 38.33, 22.85, 1748),
+    ("dirfys", "Δίρφυς", "Dirfys", 38.62, 23.84, 1743),
+    ("panachaiko", "Παναχαϊκό", "Panachaiko", 38.20, 21.90, 1926),
+    ("erymanthos", "Ερύμανθος", "Erymanthos", 37.97, 21.80, 2224),
+    ("ziria", "Ζήρεια (Κυλλήνη)", "Ziria (Kyllini)", 37.92, 22.40, 2376),
+    ("mainalo", "Μαίναλο", "Mainalo", 37.65, 22.27, 1981),
+    ("parnonas", "Πάρνωνας", "Parnonas", 37.27, 22.62, 1935),
+    ("psiloritis", "Ψηλορείτης", "Psiloritis", 35.23, 24.77, 2456),
+    ("dikti", "Δίκτη", "Dikti", 35.12, 25.47, 2148),
 ]
+MODEL_RANGES = 14  # the first 14 entries (D-09)
+HEIGHT_TOLERANCE_M = 120
 
 
 def tile_xy(lat, lon, z):
@@ -93,6 +129,7 @@ def mosaic(lat0, lat1, lon0, lon1):
 def main() -> int:
     lats = [r[3] for r in RANGES]
     lons = [r[4] for r in RANGES]
+    assert len(RANGES) < 127, "nearest-seed index is int8"
     pad = 0.5
     print("fetching elevation tiles (cached in runs/ranges-cache)…")
     dem, tx0, ty0 = mosaic(min(lats) - pad, max(lats) + pad, min(lons) - pad, max(lons) + pad)
@@ -109,16 +146,21 @@ def main() -> int:
 
     # Seed pixel: highest point within 5 km of the given seed
     seeds = []
-    for rid, el, en, lat, lon in RANGES:
+    for rid, el, en, lat, lon, known, *opt in RANGES:
+        search_km = opt[0] if opt else 5
         r = int(np.argmin(np.abs(lat_of - lat)))
         c = int(np.argmin(np.abs(lon_of - lon)))
-        k = max(1, int(5000 / (40075016.7 * math.cos(math.radians(lat)) / 2 ** Z / size)))
+        k = max(1, int(search_km * 1000 / (40075016.7 * math.cos(math.radians(lat)) / 2 ** Z / size)))
         win = dem[max(r - k, 0): r + k + 1, max(c - k, 0): c + k + 1]
         dr, dc = np.unravel_index(np.argmax(win), win.shape)
         sr, sc = max(r - k, 0) + dr, max(c - k, 0) + dc
         seeds.append((rid, el, en, sr, sc, float(dem[sr, sc])))
         if not above[sr, sc]:
             print(f"warning: {en} seed is below {THRESHOLD_M} m", file=sys.stderr)
+        # ~150 m pixels smooth summits down, so the model's top is usually a little below the known height
+        if abs(float(dem[sr, sc]) - known) > HEIGHT_TOLERANCE_M:
+            print(f"warning: {en}: highest point near the seed is {dem[sr, sc]:.0f} m, known summit {known} m "
+                  "- check the seed", file=sys.stderr)
 
     # Distance to a seed (km, equirectangular — fine at this scale), float32 to keep memory small
     lat_grid = lat_of[:, None].astype(np.float32)
@@ -162,10 +204,14 @@ def main() -> int:
         shape = unary_union([Polygon(p.exterior) for g in polys for p in getattr(g, "geoms", [g])])
         shape = shape.simplify(SIMPLIFY_DEG, preserve_topology=True)
         km2 = shape.area * 111.32 * 111.32 * math.cos(math.radians(lat_of[sr]))
+        # Label point: inside the largest piece, as far from its edge as possible
+        largest = max(getattr(shape, "geoms", [shape]), key=lambda g: g.area)
+        lp = polylabel(largest, tolerance=0.002)
         features.append({
             "type": "Feature",
             "properties": {"id": rid, "name_el": el, "name_en": en, "threshold_m": THRESHOLD_M,
-                           "summit_m": round(top), "area_km2": round(km2), "draft": True},
+                           "summit_m": round(top), "area_km2": round(km2), "draft": True,
+                           "model": i < MODEL_RANGES, "label": [round(lp.x, 5), round(lp.y, 5)]},
             "geometry": mapping(shape),
         })
         print(f"{en:22s} summit {top:5.0f} m  area {km2:6.0f} km²")

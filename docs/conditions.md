@@ -40,6 +40,7 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
   - Pindus: Smolikas (Σμόλικας), Tymfi (Τύμφη), Vasilitsa (Βασιλίτσα), Tzoumerka (Τζουμέρκα)
   - Central: Vardousia (Βαρδούσια), Giona (Γκιώνα), Parnassos (Παρνασσός)
   - Peloponnese and Crete: Chelmos (Χελμός), Taygetos (Ταΰγετος), Lefka Ori (Λευκά Όρη)
+  - *2026-12-02:* the app's map shows 29 more ranges (43 in all, O-28). The model still covers these 14; whether to extend it is open.
 - **D-10 — Elevation bands.** 2–3 per range (below treeline, treeline, alpine). Coordinates and elevations taken from a terrain model. Route-specific points can be added later.
 
 ## 4. Data

@@ -24,7 +24,6 @@ const error = ref(null)
 let map = null
 let pins = [] // maplibregl.Marker[]
 let me = null
-let rangeLabels = [] // maplibregl.Marker[] (name pills, tappable)
 
 // Terrain overlays (O-24), remembered on this phone
 const ELEV_CHOICES = [1600, 1800, 2000, 2200]
@@ -48,6 +47,8 @@ function applyOverlays() {
   if (ov.value.aspect) addOverlay(map, 'aspect', {}, FIRST_LABEL)
   if (ov.value.elev) addOverlay(map, 'elev', { min: ov.value.elev }, FIRST_LABEL)
   if (f.on) addOverlay(map, 'filter', { a: f.aspects.join(','), s: f.minSlope, e: f.minElev }, FIRST_LABEL)
+  // Dim the range tint under an overlay so the overlay's colours stay true
+  if (map.getLayer('ranges-fill')) map.setPaintProperty('ranges-fill', 'fill-opacity', rangeOpacity(anyOverlay() ? 0.3 : 1))
   try { localStorage.setItem('overlays', JSON.stringify(ov.value)) } catch { /* private mode */ }
 }
 function toggleOverlay(k) { ov.value[k] = !ov.value[k]; applyOverlays() }
@@ -78,36 +79,66 @@ function zoomToRange() {
 
 function openRange(f) { range.value = f; sheet.value = 'range' }
 
-// Outline (dashed) and a faint fill that is tappable; the name is an HTML pill at the centre of the
-// range's bounding box, also tappable, hidden when zoomed far out.
+// Ranges are the focus of the map: each one is filled with a warm tint (no border), strong when zoomed
+// out, lighter close up so relief, contours and paths read through it, and faint while a terrain
+// overlay is on, so the overlay's colours stay true. It sits under water, contours, roads and overlays.
+// Names are map labels in dark pills: MapLibre hides the ones that would overlap (higher ranges win),
+// and only a tap on a name opens the range, so taps on the map itself still pan and zoom.
+const RANGE_COLOR = '#c4703f'
+const rangeOpacity = (dim) => ['interpolate', ['linear'], ['zoom'],
+  5, 0.55 * dim, 8, 0.38 * dim, 11, 0.18 * dim, 14, 0.08 * dim]
+let rangeFeatures = []
+
+function pillImage() {
+  // 40×40 px at pixel ratio 2: a rounded dark pill that stretches around the text
+  const s = 40, r = 18
+  const c = document.createElement('canvas')
+  c.width = c.height = s
+  const g = c.getContext('2d')
+  g.fillStyle = 'rgba(11, 29, 46, 0.85)'
+  g.beginPath(); g.roundRect(0, 0, s, s, r); g.fill()
+  return { image: g.getImageData(0, 0, s, s), options: { pixelRatio: 2, stretchX: [[r, s - r]], stretchY: [[r, s - r]], content: [r - 2, r - 2, s - r + 2, s - r + 2] } }
+}
+
 async function drawRanges() {
   try {
     const fc = await loadRanges()
-    fc.features.forEach((f, i) => { f.id = i })
+    rangeFeatures = fc.features
+    const points = { type: 'FeatureCollection', features: fc.features.map((f, i) => ({
+      type: 'Feature', id: i, properties: { i, name_el: f.properties.name_el, name_en: f.properties.name_en, summit_m: f.properties.summit_m },
+      geometry: { type: 'Point', coordinates: f.properties.label } })) }
     map.addSource('ranges', { type: 'geojson', data: fc })
-    map.addLayer({ id: 'ranges-fill', type: 'fill', source: 'ranges', paint: { 'fill-color': '#9fb3c8', 'fill-opacity': 0.08 } }, FIRST_LABEL)
-    map.addLayer({ id: 'ranges-line', type: 'line', source: 'ranges',
-      paint: { 'line-color': '#5f7387', 'line-width': 1.2, 'line-dasharray': [3, 3], 'line-opacity': 0.5 } }, FIRST_LABEL)
-    map.on('click', 'ranges-fill', (e) => {
+    map.addSource('range-labels', { type: 'geojson', data: points })
+    map.addLayer({ id: 'ranges-fill', type: 'fill', source: 'ranges',
+      paint: { 'fill-color': RANGE_COLOR, 'fill-opacity': rangeOpacity(anyOverlay() ? 0.3 : 1) } }, 'water')
+    // A thin white hairline (not a border style) so neighbouring ranges read as separate
+    map.addLayer({ id: 'ranges-edge', type: 'line', source: 'ranges', minzoom: 6.5,
+      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.6, 12, 1.2], 'line-opacity': 0.7 } }, 'water')
+    const pill = pillImage()
+    if (!map.hasImage('rk-pill')) map.addImage('rk-pill', pill.image, pill.options)
+    map.addLayer({ id: 'ranges-label', type: 'symbol', source: 'range-labels', minzoom: 5.5,
+      layout: {
+        'text-field': ['get', lang.value === 'en' ? 'name_en' : 'name_el'],
+        'text-font': ['Noto Sans Bold'], 'text-size': 12,
+        'icon-image': 'rk-pill', 'icon-text-fit': 'both', 'icon-text-fit-padding': [3, 9, 3, 9],
+        'symbol-sort-key': ['-', ['get', 'summit_m']], // higher ranges keep their label first
+        'text-padding': 4, 'text-max-width': 16,
+      },
+      paint: { 'text-color': '#ffffff' } })
+    map.on('click', 'ranges-label', (e) => {
       const hit = e.features?.[0]
-      if (hit) openRange(fc.features[hit.id])
+      if (hit) openRange(rangeFeatures[hit.properties.i])
     })
-    for (const f of fc.features) {
-      const [[w, s], [e, n]] = featureBounds(f)
-      const el = document.createElement('div')
-      el.className = 'range-label'
-      el.textContent = rangeName(f, lang.value)
-      el.addEventListener('click', (ev) => { ev.stopPropagation(); openRange(f) })
-      rangeLabels.push(new maplibregl.Marker({ element: el }).setLngLat([(w + e) / 2, (s + n) / 2]).addTo(map))
-      el._feature = f
-    }
+    map.on('mouseenter', 'ranges-label', () => { map.getCanvas().style.cursor = 'pointer' })
+    map.on('mouseleave', 'ranges-label', () => { map.getCanvas().style.cursor = '' })
   } catch (e) {
     error.value = e.message
   }
 }
 watch(lang, (l) => {
-  for (const m of rangeLabels) m.getElement().textContent = rangeName(m.getElement()._feature, l)
-  if (map) setMapLang(map, l)
+  if (!map) return
+  if (map.getLayer('ranges-label')) map.setLayoutProperty('ranges-label', 'text-field', ['get', l === 'en' ? 'name_en' : 'name_el'])
+  setMapLang(map, l)
 })
 const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
 
@@ -125,9 +156,7 @@ onMounted(async () => {
   await nextTick()
   map = createMap(mapEl.value, { lang: lang.value, base: base.value })
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
-  const labelVisibility = () => map.getContainer().classList.toggle('hide-range-labels', map.getZoom() < 7)
-  map.on('zoomend', () => { zoom.value = map.getZoom(); labelVisibility() })
-  labelVisibility()
+  map.on('zoomend', () => { zoom.value = map.getZoom() })
   map.on('style.load', () => {
     map.addSource('blur', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
     map.addLayer({ id: 'blur-fill', type: 'fill', source: 'blur', paint: { 'fill-color': '#ffcc33', 'fill-opacity': 0.08 } })
