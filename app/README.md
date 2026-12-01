@@ -21,9 +21,11 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
 
 - **Range outlines (O-27, O-28):** the 14 ranges as dashed outlines with their names (from zoom 8); a banner says there is no danger rating yet. Tapping a range or its name opens the range panel: approximate summit and area, "No rating yet", and recent observations inside the range for the chosen period (O-24 option 1). Outlines are a draft from `tools/ranges/build_ranges.py`, to be corrected.
 
+- **Terrain filter (O-24):** in the map sheet, slopes of at least 27 / 30 / 35 / 40° facing the aspects chosen on a compass rose, above an optional elevation, painted red; the legend sums it up (e.g. "N NE E · ≥ 30° · > 1800 m"). Set by hand now; later the forecast fills it ("where today's problems are"). The range panel has "Zoom to range".
+
 ## Not yet
 
-- Danger, problem-terrain and avalanche-terrain overlays (O-24).
+- Danger and avalanche-terrain overlays; the forecast filling the terrain filter (O-24).
 - Uploading photos, video and voice (Cloudflare R2, setup step 3).
 - Test instruction texts (O-23), points and badges (O-11), consent at sign-up and the CC BY terms (O-09; the privacy page is up), live updates and alerts (O-29).
 

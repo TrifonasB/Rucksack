@@ -144,6 +144,20 @@ export function aspectLayer() {
   }, { minZoom: 10, opacity: 0.45 })
 }
 
+// Combined terrain filter (O-24): slopes at least `minSlope` facing one of `aspects`, at or above
+// `minElev` (null = any). Set by hand now; later filled from the forecast ("where today's problems are").
+export function filterLayer({ aspects, minSlope, minElev }) {
+  const want = new Set(aspects)
+  return demLayer((h, size, z, y, out) => {
+    gradient(h, size, z, y, (i, slope, aspect, elev) => {
+      if (slope < minSlope) return
+      if (minElev != null && elev < minElev) return
+      if (want.size && !want.has(ASPECTS[Math.round(aspect / 45) % 8].name)) return
+      out[i * 4] = 230; out[i * 4 + 1] = 20; out[i * 4 + 2] = 60; out[i * 4 + 3] = 255
+    })
+  }, { minZoom: 10, opacity: 0.6 })
+}
+
 // Terrain above the chosen elevation, shaded blue (the bulletin's band boundary, O-24)
 export function elevationLayer(threshold) {
   return demLayer((h, size, z, y, out) => {

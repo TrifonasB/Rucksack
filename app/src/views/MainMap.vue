@@ -5,7 +5,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import L from 'leaflet'
 import { BASES, GREECE, gpsIcon, initialBase, pinIcon, rememberBase } from '../lib/mapbase.js'
-import { ASPECTS, SLOPE_CLASSES, aspectLayer, elevationLayer, slopeLayer } from '../lib/overlays.js'
+import { ASPECTS, SLOPE_CLASSES, aspectLayer, elevationLayer, filterLayer, slopeLayer } from '../lib/overlays.js'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
@@ -29,25 +29,49 @@ const ELEV_CHOICES = [1600, 1800, 2000, 2200]
 function storedOverlays() {
   try { return JSON.parse(localStorage.getItem('overlays')) || {} } catch { return {} }
 }
-const ov = ref({ slope: false, aspect: false, elev: null, ...storedOverlays() })
+const DEFAULT_FILTER = { on: false, aspects: ['N', 'NE', 'E'], minSlope: 30, minElev: null }
+const stored = storedOverlays()
+const ov = ref({ slope: false, aspect: false, elev: null, ...stored, filter: { ...DEFAULT_FILTER, ...(stored.filter || {}) } })
 const zoom = ref(7)
-const layers = { slope: null, aspect: null, elev: null }
+const layers = { slope: null, aspect: null, elev: null, filter: null }
+
+// Compass layout for the aspect rose (null = centre cell)
+const ROSE = ['NW', 'N', 'NE', 'W', null, 'E', 'SW', 'S', 'SE']
+const SLOPE_MIN_CHOICES = [27, 30, 35, 40]
 
 function applyOverlays() {
   for (const k of Object.keys(layers)) { if (layers[k]) { map.removeLayer(layers[k]); layers[k] = null } }
   if (ov.value.slope) layers.slope = slopeLayer().addTo(map)
   if (ov.value.aspect) layers.aspect = aspectLayer().addTo(map)
   if (ov.value.elev) layers.elev = elevationLayer(ov.value.elev).addTo(map)
+  if (ov.value.filter.on) layers.filter = filterLayer(ov.value.filter).addTo(map)
   try { localStorage.setItem('overlays', JSON.stringify(ov.value)) } catch { /* private mode */ }
 }
 function toggleOverlay(k) { ov.value[k] = !ov.value[k]; applyOverlays() }
 function setElev(v) { ov.value.elev = ov.value.elev === v ? null : v; applyOverlays() }
-const anyOverlay = () => ov.value.slope || ov.value.aspect || ov.value.elev
+function toggleFilterAspect(a) {
+  const arr = ov.value.filter.aspects
+  const i = arr.indexOf(a)
+  if (i >= 0) arr.splice(i, 1); else arr.push(a)
+  applyOverlays()
+}
+function setFilter(key, v) { ov.value.filter[key] = v; applyOverlays() }
+function filterSummary() {
+  const f = ov.value.filter
+  const asp = f.aspects.length && f.aspects.length < 8 ? ASPECTS.map((a) => a.name).filter((n) => f.aspects.includes(n)).join(' ') : t('allAspects')
+  return `${asp} · ≥ ${f.minSlope}°${f.minElev ? ` · > ${f.minElev} m` : ''}`
+}
+const anyOverlay = () => ov.value.slope || ov.value.aspect || ov.value.elev || ov.value.filter.on
 
 // Ranges (O-27, O-28) and the range panel (O-25): no rating yet, recent observations in the range
 const observations = ref([])
 const range = ref(null) // selected range feature
 const rangeObs = () => (range.value ? observations.value.filter((o) => inRange(range.value, Number(o.lat), Number(o.lon))) : [])
+
+function zoomToRange() {
+  map.fitBounds(L.geoJSON(range.value).getBounds(), { padding: [20, 20] })
+  sheet.value = null
+}
 
 async function drawRanges() {
   try {
@@ -190,11 +214,38 @@ async function newReport() {
       <div class="grid4">
         <button v-for="e in ELEV_CHOICES" :key="e" :class="['toggle', { on: ov.elev === e }]" @click="setElev(e)">{{ e }}</button>
       </div>
+
+      <h2>{{ t('terrainFilter') }}</h2>
+      <button :class="['toggle', 'wide-toggle', { on: ov.filter.on }]" @click="setFilter('on', !ov.filter.on)">
+        🎯 {{ ov.filter.on ? t('filterOn') : t('filterOff') }}</button>
+      <template v-if="ov.filter.on">
+        <p class="hint">{{ t('aspectPick') }}</p>
+        <div class="rose">
+          <template v-for="(a, i) in ROSE" :key="i">
+            <button v-if="a" :class="['toggle', { on: ov.filter.aspects.includes(a) }]" @click="toggleFilterAspect(a)">{{ a }}</button>
+            <span v-else class="rose-centre">🧭</span>
+          </template>
+        </div>
+        <p class="hint">{{ t('minSlope') }}</p>
+        <div class="grid4">
+          <button v-for="s in SLOPE_MIN_CHOICES" :key="s" :class="['toggle', { on: ov.filter.minSlope === s }]"
+            @click="setFilter('minSlope', s)">≥ {{ s }}°</button>
+        </div>
+        <p class="hint">{{ t('minElev') }}</p>
+        <div class="grid5">
+          <button :class="['toggle', { on: ov.filter.minElev == null }]" @click="setFilter('minElev', null)">{{ t('any') }}</button>
+          <button v-for="e in ELEV_CHOICES" :key="e" :class="['toggle', { on: ov.filter.minElev === e }]"
+            @click="setFilter('minElev', e)">{{ e }}</button>
+        </div>
+      </template>
       <p class="hint">{{ t('ovNote') }}</p>
     </div>
 
     <div v-if="anyOverlay() && !sheet" class="legend">
-      <p v-if="zoom < 10 && (ov.slope || ov.aspect)" class="legend-zoom">🔍 {{ t('ovZoomIn') }}</p>
+      <p v-if="zoom < 10 && (ov.slope || ov.aspect || ov.filter.on)" class="legend-zoom">🔍 {{ t('ovZoomIn') }}</p>
+      <div v-if="ov.filter.on" class="legend-row">
+        <span class="legend-item"><i style="background: rgb(230,20,60)"></i>🎯 {{ filterSummary() }}</span>
+      </div>
       <div v-if="ov.slope" class="legend-row">
         <span v-for="s in SLOPE_CLASSES" :key="s.label" class="legend-item">
           <i :style="{ background: rgb(s.color) }"></i>{{ s.label }}</span>
@@ -210,6 +261,7 @@ async function newReport() {
       <h1>{{ rangeName(range, lang) }}</h1>
       <p class="hint">{{ t('summitApprox') }} {{ range.properties.summit_m }} m · {{ range.properties.area_km2 }} km²</p>
       <div class="status">⏳ {{ t('noRatingYet') }} — {{ t('noRatingWhy') }}</div>
+      <button class="btn wide" @click="zoomToRange">🔍 {{ t('zoomToRange') }}</button>
       <h2>{{ t('recentObs') }} ({{ t(period) }})</h2>
       <p v-if="!rangeObs().length" class="hint">{{ t('nothingHere') }}</p>
       <router-link v-for="o in rangeObs()" :key="o.id" :to="`/obs/${o.id}`" class="card">

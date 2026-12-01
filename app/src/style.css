@@ -137,6 +137,11 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
   transform: translateX(-50%); background: rgba(11, 29, 46, .85); color: var(--muted); font-size: .8rem;
   padding: 4px 12px; border-radius: 12px; white-space: nowrap; pointer-events: none; }
 
+/* Terrain filter aspect rose (O-24) */
+.rose { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 320px; margin: 0 auto; }
+.rose .toggle { min-height: 64px; font-size: 1.1rem; }
+.rose-centre { display: flex; align-items: center; justify-content: center; font-size: 1.8rem; }
+
 /* Overlay legend (O-24) */
 .legend { position: absolute; z-index: 1000; left: 76px; right: 70px; bottom: max(150px, calc(env(safe-area-inset-bottom) + 130px));
   background: rgba(11, 29, 46, .88); border-radius: 12px; padding: 6px 10px; font-size: .8rem; }
