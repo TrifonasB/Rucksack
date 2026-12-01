@@ -14,11 +14,13 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
 - Greek and English.
 - **Review screen** (reviewers only, "Έλεγχος" in the header): waiting / published / rejected; every detail of an observation, a map link, warning flags for implausible values (future time, older than 30 days, GPS worse than 100 m, below 800 m, slope above 60°, new snow above 150 cm, corrected values far from the automatic ones, outside Greece, no content); publish or reject with a note; send back to waiting; mark an observer as verified (O-08). Needs `supabase/migrations/20261201000002_review.sql`.
 
+- **Public map** (no sign-in needed): published observations of the last 7 days, 30 days or year; red where signs of instability were reported; blurred positions drawn as a circle of about 1 km; download as GeoJSON under CC BY 4.0 (O-06).
+
 ## Not yet
 
 - Uploading photos, video and voice (needs Cloudflare R2, setup step 3); they stay on the phone until then.
 - Snow-pit form (CAAML v6, O-18); for now a narrated video of the pit.
-- Public map of published observations; points and badges (O-11); consent at sign-up and the CC BY terms (O-09; the privacy page is up).
+- Points and badges (O-11); consent at sign-up and the CC BY terms (O-09; the privacy page is up).
 
 ## Develop
 

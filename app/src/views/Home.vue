@@ -33,6 +33,11 @@ function when(iso) {
     <small>{{ t('newLaterHint') }}</small>
   </button>
 
+  <router-link to="/map" class="big secondary" style="text-decoration:none">
+    🧭 {{ t('openPublicMap') }}
+    <small>{{ t('openPublicMapHint') }}</small>
+  </router-link>
+
   <h2>{{ t('drafts') }}</h2>
   <p v-if="!drafts.length" class="hint">{{ t('noDrafts') }}</p>
   <router-link v-for="d in drafts" :key="d.id" :to="`/draft/${d.id}`" class="card">
