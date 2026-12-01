@@ -11,6 +11,7 @@ import Drafts from './views/Drafts.vue'
 import ObservationView from './views/ObservationView.vue'
 import Account from './views/Account.vue'
 import Review from './views/Review.vue'
+import Consent from './views/Consent.vue'
 
 const router = createRouter({
   history: createWebHashHistory(), // GitHub Pages has no server-side routing
@@ -21,6 +22,7 @@ const router = createRouter({
     { path: '/obs/:id', component: ObservationView, props: true },
     { path: '/account', component: Account },
     { path: '/review', component: Review },
+    { path: '/consent', component: Consent },
     // Addresses from earlier versions
     { path: '/draft/:id', redirect: (to) => `/report/${to.params.id}` },
     { path: '/capture/:id', redirect: (to) => `/report/${to.params.id}` },

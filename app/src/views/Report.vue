@@ -11,7 +11,7 @@ import PitForm from '../components/PitForm.vue'
 import { deleteDraft, loadDraft, newDraft, saveDraft } from '../lib/drafts.js'
 import { submitDraft } from '../lib/submit.js'
 import { terrainAt } from '../lib/terrain.js'
-import { session } from '../lib/supabase.js'
+import { needsConsent, session } from '../lib/supabase.js'
 import { t } from '../lib/i18n.js'
 
 const props = defineProps({ id: String })
@@ -66,6 +66,7 @@ function overrideValue(key, ev) {
 async function send() {
   message.value = null
   if (!session.value) { message.value = { kind: 'err', text: t('needSignIn') }; return }
+  if (needsConsent.value) { router.push('/consent'); return }
   if (!draft.value.location) { message.value = { kind: 'err', text: t('needLocation') }; return }
   if (!navigator.onLine) { message.value = { kind: 'err', text: t('offline') }; return }
   busy.value = true

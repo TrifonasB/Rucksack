@@ -23,11 +23,13 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
 
 - **Terrain filter (O-24):** in the map sheet, slopes of at least 27 / 30 / 35 / 40° facing the aspects chosen on a compass rose, above an optional elevation, painted red; the legend sums it up (e.g. "N NE E · ≥ 30° · > 1800 m"). Set by hand now; later the forecast fills it ("where today's problems are"). The range panel has "Zoom to range".
 
+- **Consent (O-09):** privacy policy and terms pages; a notice before sign-in; after the first sign-in a consent screen (nickname + three ticks) recorded with version and server time, asked again when the version (`CONSENT_VERSION` in `src/lib/supabase.js`) changes; reports are refused without consent; "Delete account" on the account screen. Needs `supabase/migrations/20261201000004_consent.sql`.
+
 ## Not yet
 
 - Danger and avalanche-terrain overlays; the forecast filling the terrain filter (O-24).
 - Uploading photos, video and voice (Cloudflare R2, setup step 3).
-- Test instruction texts (O-23), points and badges (O-11), consent at sign-up and the CC BY terms (O-09; the privacy page is up), live updates and alerts (O-29).
+- Test instruction texts (O-23), points and badges (O-11), the lawyer check of the legal texts (O-09), live updates and alerts (O-29).
 
 ## Develop
 
@@ -42,7 +44,7 @@ npm run build
 
 ## Database
 
-Run each file in `supabase/migrations/` once, in order, in the Supabase SQL Editor (0001 schema, 0002 review, 0003 conditions and pit reports). To make yourself a reviewer:
+Run each file in `supabase/migrations/` once, in order, in the Supabase SQL Editor (0001 schema, 0002 review, 0003 conditions and pit reports, 0004 consent and account deletion). To make yourself a reviewer:
 
 ```sql
 insert into public.reviewers (user_id)
