@@ -1,4 +1,4 @@
-# Avalanche Safety in Greece: bulletins and mechanisms (labelled)
+# Avalanche Safety in Greece: bulletins, mechanisms and field table (labelled)
 
 Source: the Facebook page "Avalanche Safety in Greece" (facebook.com/p/Avalanche-Safety-in-Greece-61552572482160), read 2026-12-01. Mountain guides and instructors certified by ANENA / Mountain Safety Info; the bulletins are signed by Nektarios Parmakis. Instagram @avalanchesafetygreece was not read (it carries the same content as far as we know). Their website avalanchesafety.gr is an empty WordPress template.
 
@@ -90,7 +90,32 @@ Input for the Greek snow-climate classification (T2-4, tier 4). One team's view,
 5. **Thin-snow years** concentrate people in loaded lee gullies; more frequent as snow cover shrinks.
 6. **Falls on ice** after a small slide are a hazard of their own, made worse by long rescue times. Not an avalanche problem in EAWS terms; Rucksack should warn about icy surfaces separately (backlog).
 
-## 5. Next steps
+## 5. Field table of avalanche problems
+
+A one-page table of the four avalanche problems for use in the field, in Greek. The author supplied it on 2026-12-01 as Avalanche Safety in Greece material. ⚠ The original post and its date aren't recorded: add them when found. Translated here; the image itself isn't stored in the repo. Words in quotes are where the translation is uncertain.
+
+**Παρατηρήσεις (Observations)**
+
+| Problem | Signs | Where | Duration / what to do |
+|---|---|---|---|
+| **New snow** (Φρέσκο χιόνι) | Large depth of new snow; recent avalanches | If it falls without wind, it affects all aspects. More dangerous at higher elevation | Expect 1–3 days |
+| **Wind-drifted snow** (Ανεμοσούρι) | Look for signs of wind direction; the snow can be hard or soft; a slope that looks pillowy; a cohesive layer within it; danger signs: some avalanches, cracks in the snow visible on the surface | Collects on lee slopes, behind obstacles, in gullies, in convexities and "hollows" (γούβες); more common at high elevation near ridges; one slope can have several wind-loaded spots, even in a small area | Avoid those slopes for 1–3 days |
+| **Wet snow** (Υγρό χιόνι) | Rain; wet snow surface; south wind (in Greece); high temperatures or strong sun; your foot sinks deep when you walk; usually small avalanches release | Affects each aspect differently; depends on the season, sunshine, time of day and local wind; problems around rocks, ridges and cliffs | Finish your day early; take GREAT care if it rains; the problem is tied to the time of day |
+| **Weak layer** (Αδύναμο στρώμα) | Weakness inside the snow layers; you can only find it with a snow column and experience; danger sign: a hollow "whumpf" when you move on the snow | Areas with thin snow cover; where the ground changes a lot (e.g. from flat to steep, at the edges of a convexity); terrain with steep rocks; usually on north slopes | VERY CAREFUL; it may last days or weeks |
+
+**Σημάδια κινδύνου (danger signs):** None (Κανένα, green) · Some (Μερικά, yellow) · Frequent (in English in the original, orange) · Many (Πολλά, red).
+
+**How it lines up with our material:**
+- **Problems:** the four rows are the EAWS problems new snow, wind slab, wet snow and persistent weak layer (`EAWS-AP`); gliding snow is missing.
+- **Durations:** 1–3 days for new snow and wind slab, days to weeks for a weak layer: the same ordering as `EAWS-AP`.
+- **Weak layer on north slopes and in thin snow** agrees with M6, M7 and the Vardousia layering (A-22).
+- **South wind as a wet-snow sign in Greece** adds to M3: a Greek-specific trigger not in our literature.
+- **Wind-loaded spots** in gullies, behind obstacles and near ridges agree with M4.
+- **Danger-sign scale** (none / some / frequent / many) has the shape of the EAWS frequency classes (`EAWS-SF`), but counts observed signs, not unstable spots.
+
+These are practitioner statements, not evidence: like section 2, anything that feeds a rule goes through the assumptions register (D-36).
+
+## 6. Next steps
 
 1. The author reviews section 2: keep, change or drop each mechanism, and fills the Review column.
 2. Each kept mechanism becomes an assumption (A-26 onwards) with a test: run SNOWPACK over the bulletin dates in section 1 and check whether the signal fires where they placed the problem, and stays quiet otherwise. First test: M1 versus facets at the crust (section 3).

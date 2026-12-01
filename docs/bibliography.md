@@ -488,6 +488,15 @@ Decisions taken with this tier:
 - **Applies to Greece:** It is Greek. It is the reference test case (D-27).
 - **Status:** accepted.
 
+### ASG — Avalanche Safety in Greece: bulletins and field table
+
+- **Citation:** Avalanche Safety in Greece (mountain guides and instructors certified by ANENA / Mountain Safety Info; bulletins signed by Ν. Παρμάκης). Facebook page facebook.com/p/Avalanche-Safety-in-Greece-61552572482160, posts 2024–2026, read 2026-12-01. Also a one-page field table of the four avalanche problems, supplied by the author on 2026-12-01 (⚠ original post and date not recorded).
+- **Access:** 🔓 public posts; the table is transcribed in the source file.
+- **Claims:** Desk forecasts for mountainous Greece with danger levels, problems, aspects and elevations; 14 described mechanisms (M1–M14); field signs, terrain and durations for each problem.
+- **Numbers we'd use:** All recorded in [sources/avalanche-safety-greece.md](sources/avalanche-safety-greece.md): 19 labelled bulletins (section 1), the mechanisms (section 2), the field table (section 5).
+- **Applies to Greece:** It is Greek. Bulletins are test labels (A-25); mechanisms and field-table statements are candidate rules, unvalidated until tested.
+- **Status:** accepted as a practitioner source (one team's judgement, not verified observations).
+
 ### PSIMMENOU-2017 — Avalanche risk on Olympus from satellite and weather data
 
 - **Citation:** Ψυμμένου Δ. (2016/17). *Εκτίμηση κινδύνου για χιονοστιβάδες στον Όλυμπο με χρήση τηλεπισκοπικών και μετεωρολογικών δεδομένων.* MSc thesis, NTUA, programme "Environment and Development of Mountainous Areas"; supervisor K. Karantzalos. 87 pp.
