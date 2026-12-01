@@ -1,0 +1,109 @@
+# Rucksack — how the conditions model is tested and tuned
+
+This page explains how the conditions model is tested, what each test taught us, and where it stands. Detailed results stay in the linked case studies and sources. Rules for the process are set in [conditions.md](conditions.md): D-36 (assumptions), D-38 (release gate) and D-39 (expert sign-off).
+
+## 1. What "training" means here
+
+Rucksack doesn't train a statistical model (machine learning is version 3, D-32–D-34). It runs a **physical snowpack model** (SNOWPACK) on weather-model data, then applies **readable rules** to its output. "Training" means three things:
+
+1. **Choosing the setup**: weather model, longwave method, rain/snow line, slope angle. We keep the setups that reproduce real snowpacks.
+2. **Setting thresholds**: for example punstable ≥ 0.77, or 30 cm of new snow. They come from the literature first and change only when a test shows why (D-26).
+3. **Building the rule list**: each mechanism becomes a candidate rule with an assumption ID. Tests add evidence. **No candidate is dropped along the way** (D-39); experts give the final OK.
+
+Ground rules for every test:
+- **Criteria are fixed before the run** and written in the script header. A change made after seeing results is labelled *post-hoc* in the write-up.
+- **One case never accepts anything** (D-36). A single case can move an assumption to `testing`, never to `accepted`.
+- **Every result is recorded,** including failures and crashes.
+
+## 2. The pipeline
+
+| Step | What happens | Tools | Assumptions it rests on |
+|---|---|---|---|
+| **1. Get weather** | Hourly data from Open-Meteo's historical-forecast API (ICON-EU, ECMWF IFS) at each point, with the band `elevation` so temperatures are corrected to 2,000 or 2,300 m. Cached on disk. | `urllib`, the cache in `runs/…/cache` | A-01, A-02, A-04, A-05 |
+| **2. Pre-process** | Write one SMET input per slope: temperature, humidity, precipitation, wind, shortwave radiation, and either clear-sky longwave input or cloud transmissivity (`TAU_CLD`, Tirol). Generate SNOWPACK settings with `openavy`, patched for SNOWPACK 3.7.0 / MeteoIO 2.11 (rain/snow line, precipitation accumulation, resampling syntax). Start from bare ground on 1 October. | AWSOME `openavy`, `trial/vardousia_trial.py` | A-06, A-08, A-09, A-12, A-14 |
+| **3. Simulate** | SNOWPACK 3.7.0 on virtual slopes (30°, Tirol 38°) per aspect and elevation, each slope separately (no wind transfer, A-11). Output: hourly layer profiles (`.pro`) and time series. | SNOWPACK, `vardousia_tirol.run_snowpack` | A-07, A-10, A-11, A-13 |
+| **4. Analyse** | Read the profiles at a fixed time (09:00 UTC) and compute signals: layer sequence (crusts, facets, slab), layer instability (`punstable`), avalanche problems (`AVAPRO`), and the candidate-rule signals (M1–M14, A-22). | AWSOME `snowpacktools`, `punstable`, `pwl`; our scripts in `trial/` | A-15, A-22, A-23 |
+| **5. Compare** | Set the signals against a benchmark (section 3) and record hits, misses and false alarms per variant, slope and date. | `--report` modes of the scripts | A-25 (and A-17 for comparison regions) |
+
+**Variants:** each test runs several setups side by side, because no setup is known to be right for Greece. The spread between them is itself a result: where variants disagree, the answer depends on an uncertain input.
+
+## 3. Benchmarks: the real data we test against
+
+| Benchmark | What it gives | Used in | Limits |
+|---|---|---|---|
+| **Vardousia accident, 25 Dec 2025** ([case study](case-studies/vardousia-2025.md)) | Observed pits 48 h after: slab 4F, two 1–2 cm crusts with facets above and below, a 10–20 cm ice bed, ECTP 11 at 40 cm on E, N and E aspects at 2,140–2,300 m; the weather before | Tests 1–4 | One case; observations 48 h late |
+| **Avalanche Safety in Greece bulletins, 2024–2026** ([source](sources/avalanche-safety-greece.md), A-25) | 19 posts: problems, aspects, elevations, levels and the mechanisms behind them; observed avalanches on 4 dates | Tests 5–6 | Desk forecasts by one team; irregular; no pits published |
+| *Planned:* EAWS bulletins of comparison regions (D-24) | Daily expert problems and levels in the Apennines, Slovenia, Romania, the Pyrenees, Andorra | Release gate G1–G4 | Not Greece (A-17) |
+| *Planned:* other Greek cases (D-27) | Chelmos 2022, Olympus 2021, Vasilitsa 2021 | Case studies | Less documented |
+| *Planned:* stations and resorts | NOA Chelmos and AUTh Olympus stations; snowreport.gr depths | A-01, A-02, A-04, A-20 | Access to be arranged |
+| *Planned:* field observations | The observations app (O-01 on), IFMGA guides in the development MVP (D-38) | All rules | Not built yet |
+
+## 4. How one test iteration works
+
+1. **Question.** One assumption or mechanism, stated so it can fail. Example: "does SNOWPACK grow facets at the crust on the M1 dates?"
+2. **Plan.** Points, dates, variants and the criterion, agreed with the author and fixed in the script header.
+3. **Run.** Get the data, pre-process and simulate. Crashes are rerun station by station and reported, never hidden.
+4. **Analyse.** Use the script's `--report` and, for single profiles, `--detail`.
+5. **Record.**
+   - The result goes in the case study or source file.
+   - The evidence and status go in [assumptions.md](assumptions.md).
+   - The decisions go in conditions.md.
+   - A line goes in the test log below.
+   - Then commit.
+6. **Adjust.**
+   - Drop variants that fail. This is a setting, not a rule: candidate rules are never dropped.
+   - Propose threshold changes with their trade-off (D-26).
+   - Open the next question.
+
+## 5. Test log
+
+| # | Date | Question | Setup | Result | What it taught us / what changed |
+|---|---|---|---|---|---|
+| 1 | 2026-11-30 | Can SNOWPACK on Open-Meteo reproduce the Vardousia layering? | 8 variants (ICON-EU / ECMWF × longwave from shortwave or cloud × rain line +1.2 / −0.5 °C); flat + N/E/S/W at 2,000 and 2,300 m; 1 Oct – 25 Dec | Slab on facets on a crust at 2,300 m in **6 of 8** variants, none at 2,000 m. Best: **ECMWF, longwave from shortwave, +1.2 °C**. Slab too light (85–117 kg/m³) | Provisional pass (D-35). The −0.5 °C line fails with ECMWF. Our cloud longwave formula faceted too little. A-05, A-07–A-10 to `testing`; A-10 failing |
+| 2 | 2026-11-30 | Does AVAPRO name the right problem? | AVAPRO on test 1, 20–27 Dec | Right day, slopes and elevation in the 2 best variants, **but labelled new snow, not persistent** | AVAPRO only looks about 10 cm around the old surface (A-15, partly failing). Led to test 3 |
+| 3 | 2026-11-30 | Does a whole-profile search find the weak layer? | `punstable` ≥ 0.77 on persistent grains, every layer | Weak layer at **37–43 cm on N and E** (field ECT: 40 cm); never on S | Candidate rule **A-22**. `punstable` alone flags all new snow, so the grain condition is required (A-23) |
+| 4 | 2026-12-01 | Does AWSOME's operational Tirol setup do better? Does the slope angle matter? | Tirol settings (ECMWF, cloud cover via MeteoIO, 38°); best variant at 38° | Tirol: **exactly 2 crusts**, weak layer at 37–39 cm; also flags 2,000 m, where nothing was observed. 38° changes almost nothing | Tirol joins the shortlist. The cloud-cover failure was our formula, not cloud cover (A-08). A-13, A-24 to `testing` |
+| 5 | 2026-12-01 | M1: is "new snow on an ice crust" just facets at the crust (A-22)? | 7 variants; Olympus, Tymfi, Vardousia; N/NE/E at 2,000 and 2,300 m; 4 bulletin dates; facets within 3 cm of the crust | Fresh crust under new snow: facets at **6 of 64** slope-points. Old crusts carry facets | M1 is its own rule, kept as **A-26**. *Post-hoc:* the "new snow ≤ 7 days" condition was added after the first run. SNOWPACK crashes on Olympus 2,000 m with ICON −0.5 °C |
+| 6 | 2026-12-01 (running) | Do the other ASG mechanisms fire on their bulletin days, and how often on other days? | 3 variants (ECMWF, ICON-EU, Tirol); 6 mountains × 8 aspects × 2 elevations; 3 full seasons; signals M1–M7, M14, A-22 ([script header](../trial/asg_mechanisms.py)) | *pending* | *pending* |
+
+## 6. Current settings and thresholds
+
+**Variant shortlist,** after tests 1–5:
+1. ECMWF IFS, longwave from shortwave, rain line +1.2 °C (best on Vardousia).
+2. ICON-EU, same settings.
+3. Tirol.
+
+Kept for the spread but weaker: the ICON-EU variants with −0.5 °C and the cloud-cover variants. Out: ECMWF with −0.5 °C.
+
+**Thresholds in use** (all candidates, none accepted):
+
+| Threshold | Value | Source | Used for |
+|---|---|---|---|
+| Layer instability | punstable ≥ 0.77 | Mayer et al. 2022 / AWSOME `pwl` (⚠ paper not yet in the bibliography) | A-22, M6 |
+| Persistent grains | FC, DH, SH, FCxr | Swiss grain code | A-22, M1, M6, M7 |
+| "At the crust" | within 3 cm | fixed for test 5 | M1, M2, M7 |
+| New snow on a crust | everything above it ≤ 7 days old | post-hoc, test 5 | M1 |
+| Rain/snow line | +1.2 °C | test 1 | all runs |
+| Wet snow | mean liquid water in the top 50 cm ≥ 1 % | Mitterer et al. 2016 (LWC index 0.33), cited from memory: ⚠ not yet in the bibliography or checked | M3 |
+| Snow transport | 10 m wind ≥ 7.7 m/s for ≥ 3 h, with ≥ 5 mm of snow | `LI-1997` (A-18) | M4 |
+| New-snow amount | ≥ 30 cm in 72 h | ASG; `SCHWEIZER-2021` | M5 |
+| Thick crust | ≥ 3 cm | fixed for test 6 | M7 |
+
+## 7. Known weak points
+
+- **Slab density too low** (A-10): the model gives 85–117 kg/m³ for snow the report calls heavy and moist.
+- **No wind transport between slopes** (A-11): wind slab is judged from the weather only. That needs the NVE SNOWPACK branch.
+- **Ridge wind** (A-03): 10 m model wind is smoothed. Upper-air wind isn't in the data yet.
+- **AVAPRO's surface-only window** (A-15): it misses buried persistent layers. The whole-profile search (A-22) covers this.
+- **SNOWPACK 3.7.0 crash** (access violation) in some ICON −0.5 °C runs. Reported per station.
+- **Benchmarks are thin:** one accident, plus one team's bulletins. Comparison regions (D-24) are the real test.
+
+## 8. Road to the final OK
+
+1. **Test the ASG mechanisms on their bulletin days** (test 6), then the remaining candidates. M8 needs dust data. M9–M13 are terrain and text rules with a literature check only.
+2. **Run against the comparison regions** (D-24): hits and false alarms per problem, on every day, not only bulletin days. This is the real quiet-day test.
+3. **More Greek cases** (D-27), and station and resort data.
+4. **Expert sign-off** (D-39): one list of every candidate rule, each with its assumptions, test results and model signal.
+5. **Release gate** (D-38): G1–G7, then a staged opening problem by problem.
+
+*Keep this page current: add a test-log row and update section 6 whenever a test finishes or a setting changes.*

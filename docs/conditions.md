@@ -101,6 +101,8 @@ An objective-hazard screen for the major Greek mountain ranges in winter: it fol
 
 ## 6. Testing
 
+How the model is tested and tuned, the benchmarks, and a log of every test: [model-testing.md](model-testing.md).
+
 - **D-24 — Bulletin comparison.** The identical pipeline runs on points in regions with expert bulletins: Apennines (IT-MeteoMont), Slovenia (ARSO), Romania (ANM), Pyrenees (ICGC, AEMET), Andorra, and Corsica if it is in the feed. Labels come from the EAWS CAAMLv6 archive at `static.avalanche.report/eaws_bulletins/` (daily, from 2021-01-25; parser pyAvaCore). Compare avalanche problems first, danger level second.
 - **D-25 — Success measure.** Not missing dangerous days: on days rated 3 or higher, did we show amber or red? Accept more false alarms to keep misses low. Overall agreement is reported too.
 - **D-26 — Threshold tuning.** The test data proposes threshold changes ("lowering X catches N more days for M extra false alarms"); the user approves each. No opaque model decides on its own.

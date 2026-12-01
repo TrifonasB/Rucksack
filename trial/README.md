@@ -1,6 +1,6 @@
 # Trials
 
-Experiments that test assumptions before anything enters the rule system ([docs/assumptions.md](../docs/assumptions.md)).
+Experiments that test assumptions before anything enters the rule system ([docs/assumptions.md](../docs/assumptions.md)). Overview of the process, benchmarks and the log of every test: [docs/model-testing.md](../docs/model-testing.md).
 
 ## Vardousia 2025 — SNOWPACK through the AWSOME chain (D-35)
 
