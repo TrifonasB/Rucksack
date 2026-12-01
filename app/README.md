@@ -1,33 +1,34 @@
-# Rucksack observations app (first draft)
+# Rucksack observations app (development MVP)
 
-Field observations of snow and avalanches in the Greek mountains. Design: [docs/observations.md](../docs/observations.md) (O-01 to O-18). Accounts: [docs/setup/observations-accounts.md](../docs/setup/observations-accounts.md).
+Field observations of snow and avalanches in the Greek mountains, first used by a small group of IFMGA guides (D-38). Design: [docs/observations.md](../docs/observations.md) (O-01 to O-29). Accounts: [docs/setup/observations-accounts.md](../docs/setup/observations-accounts.md).
 
 Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observations-app.yml`.
 
 ## What works in this version
 
-- Google sign-in (Supabase); the public nickname is set on the account screen.
-- **On site:** one tap starts a draft, takes the GPS position and time, and lets you shoot photos and video and record a voice note (up to 3 minutes). Everything is saved on the phone (IndexedDB) and works without signal.
-- **After the fact:** pick the place on a map.
-- Review screen: signs of instability, new snow, surface, wind transport, notes. Elevation, slope and aspect are computed from the Copernicus 90 m elevation model and can be corrected under "details"; the public position can be rounded to about 1 km.
-- Send: the observation goes to the database as `submitted`; it becomes public after review (O-08).
+- **Main screen is the map (O-20):** full screen, CyclOSM background (switch to OpenTopoMap or Sentinel-2 satellite; viewed tiles are cached for offline use). Published observations as pins for the last 7 days (default), 30 days or the season: circles for conditions, squares for pits, red where signs of instability or avalanches were reported; blurred positions get a ~1 km circle. Tap a pin for a summary, "more" for the full report. Menu: drafts, account, review (reviewers), language. GPS button shows your position.
+- **One ➕ to report (O-21):** takes the GPS position at once and shows it on a map preview; tap or drag to move it (the first tap on a zoomed-out map zooms in); expand the map to full screen; latitude, longitude and elevation shown, with "back to GPS". **Conditions / weather** is the default, **Snow pit & tests** the option.
+- **Quick and detailed forms (O-22):**
+  - Conditions quick: signs of instability, new snow, surface, wind transport. Detailed adds sky, precipitation, wind, air temperature, foot / ski penetration and avalanches seen (count, size, type, trigger, aspect, elevation).
+  - Pit quick: total depth; layers from the surface down with thickness, hand hardness and crust / ice / facets / wet marks; ECT. Detailed adds grain type and size, wetness, density, snow temperatures, CT, Rutschblock and PST, fracture character. Results in standard notation (`ECTP 11 @40cm↓`); stored as JSON mirroring CAAML v6 (O-18). ⓘ slots for the test instructions (O-23).
+- Photo, video and voice in every report (kept on the phone until upload exists). Everything is saved on the phone as you go and works without signal.
+- Elevation, slope and aspect from the Copernicus 90 m model, correctable under "details"; the public position can be rounded to about 1 km.
+- Google sign-in; public nickname. Send: the report goes to the database as `submitted` and becomes public after review (O-08).
+- **Review screen** (reviewers only): waiting / published / rejected, all details, warning flags for implausible values, publish or reject with a note, back to waiting, mark an observer verified.
 - Greek and English.
-- **Review screen** (reviewers only, "Έλεγχος" in the header): waiting / published / rejected; every detail of an observation, a map link, warning flags for implausible values (future time, older than 30 days, GPS worse than 100 m, below 800 m, slope above 60°, new snow above 150 cm, corrected values far from the automatic ones, outside Greece, no content); publish or reject with a note; send back to waiting; mark an observer as verified (O-08). Needs `supabase/migrations/20261201000002_review.sql`.
-
-- **Public map** (no sign-in needed): published observations of the last 7 days, 30 days or year; red where signs of instability were reported; blurred positions drawn as a circle of about 1 km (O-06). No download button: the data stay CC BY 4.0, and researchers or partners get them on request.
 
 ## Not yet
 
-- Uploading photos, video and voice (needs Cloudflare R2, setup step 3); they stay on the phone until then.
-- Snow-pit form (CAAML v6, O-18); for now a narrated video of the pit.
-- Points and badges (O-11); consent at sign-up and the CC BY terms (O-09; the privacy page is up).
+- Overlays (slope, aspect, elevation bands; later danger, problem terrain, avalanche terrain; O-24) and range outlines with "No rating yet" (O-27, O-28).
+- Uploading photos, video and voice (Cloudflare R2, setup step 3).
+- Test instruction texts (O-23), points and badges (O-11), consent at sign-up and the CC BY terms (O-09; the privacy page is up), live updates and alerts (O-29).
 
 ## Develop
 
 ```
 cd app
 npm install
-npm run dev        # http://localhost:5173/Rucksack/
+npm run dev        # http://localhost:5173/Rucksack/ (pass --port if 5173 is taken)
 npm run build
 ```
 
@@ -35,7 +36,7 @@ npm run build
 
 ## Database
 
-`supabase/migrations/20261201000001_observations.sql`: run it once in the Supabase SQL Editor. To make yourself a reviewer afterwards:
+Run each file in `supabase/migrations/` once, in order, in the Supabase SQL Editor (0001 schema, 0002 review, 0003 conditions and pit reports). To make yourself a reviewer:
 
 ```sql
 insert into public.reviewers (user_id)

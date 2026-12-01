@@ -5,22 +5,26 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import 'leaflet/dist/leaflet.css'
 import './style.css'
 import App from './App.vue'
-import Home from './views/Home.vue'
-import Capture from './views/Capture.vue'
-import Draft from './views/Draft.vue'
+import MainMap from './views/MainMap.vue'
+import Report from './views/Report.vue'
+import Drafts from './views/Drafts.vue'
+import ObservationView from './views/ObservationView.vue'
 import Account from './views/Account.vue'
 import Review from './views/Review.vue'
-import PublicMap from './views/PublicMap.vue'
 
 const router = createRouter({
   history: createWebHashHistory(), // GitHub Pages has no server-side routing
   routes: [
-    { path: '/', component: Home },
-    { path: '/capture/:id', component: Capture, props: true },
-    { path: '/draft/:id', component: Draft, props: true },
+    { path: '/', component: MainMap, meta: { fullscreen: true } },
+    { path: '/report/:id', component: Report, props: true },
+    { path: '/drafts', component: Drafts },
+    { path: '/obs/:id', component: ObservationView, props: true },
     { path: '/account', component: Account },
     { path: '/review', component: Review },
-    { path: '/map', component: PublicMap },
+    // Addresses from earlier versions
+    { path: '/draft/:id', redirect: (to) => `/report/${to.params.id}` },
+    { path: '/capture/:id', redirect: (to) => `/report/${to.params.id}` },
+    { path: '/map', redirect: '/' },
     // Unknown address (e.g. an older cached app opening a newer link): go home instead of a blank page.
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

@@ -5,14 +5,19 @@ import { get, set, del, keys, createStore } from 'idb-keyval'
 const draftStore = createStore('rucksack-drafts', 'drafts')
 const blobStore = createStore('rucksack-media', 'blobs')
 
-export function newDraft(source) {
+export function newDraft() {
   const now = new Date().toISOString()
   return {
     id: crypto.randomUUID(),
     createdAt: now,
     observedAt: now,
     location: null, // { lat, lon, accuracy, source: 'gps' | 'map' }
-    source, // 'site' (capture now) or 'later' (after the fact, map)
+    report: 'conditions', // 'conditions' | 'pit' (O-21)
+    detailed: false, // quick or detailed form (O-22)
+    weather: {}, // { sky, precip, precipIntensity, wind, windDir, airTemp }
+    avalanches: [], // [{ count, size, type, trigger, aspect, elevation }]
+    penetration: {}, // { foot_cm, ski_cm }
+    pit: { hs: null, layers: [], tests: [], temps: [] },
     media: [], // [{ id, kind: 'photo'|'video'|'audio', mime, bytes, name }]
     signs: [],
     newSnowCm: null,

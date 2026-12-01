@@ -106,6 +106,12 @@ function mapLink(o) {
       </div>
 
       <ul style="margin:10px 0;padding-left:20px">
+        <li><strong>{{ o.kind === 'pit' ? t('pitTests') : t('conditions') }}</strong> · {{ o.detail_level === 'detailed' ? t('detailed') : t('quick') }}
+          · <router-link :to="`/obs/${o.id}`" v-if="status === 'published'">{{ t('more') }}</router-link></li>
+        <li v-if="o.pit?.snowProfileResults?.stbTests?.length" class="test-label">
+          {{ o.pit.snowProfileResults.stbTests.map((x) => x.notation).join(' · ') }}</li>
+        <li v-if="o.pit">{{ t('layers') }}: {{ o.pit.snowProfileResults?.stratProfile?.layers?.length ?? 0 }} · {{ t('hs') }}: {{ o.total_depth_cm ?? '–' }}</li>
+        <li v-if="o.avalanches?.length">⚠ {{ t('avalanchesSeen') }}: {{ o.avalanches.length }}</li>
         <li v-if="o.signs?.length">{{ t('signs') }}: {{ o.signs.map(t).join(', ') }}</li>
         <li v-if="o.new_snow_cm != null">{{ t('newSnow') }}: {{ o.new_snow_cm }}</li>
         <li v-if="o.surface?.length">{{ t('surface') }}: {{ o.surface.map(t).join(', ') }}</li>

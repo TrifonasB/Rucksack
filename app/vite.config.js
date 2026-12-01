@@ -31,6 +31,16 @@ export default defineConfig({
         // The app shell works offline; drafts live in IndexedDB on the phone (O-03)
         navigateFallback: '/Rucksack/index.html',
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Map tiles already viewed stay available offline (no bulk download: tile policies, O-20)
+        runtimeCaching: [{
+          urlPattern: /^https:\/\/([a-c]\.tile-cyclosm\.openstreetmap\.fr|[a-c]\.tile\.opentopomap\.org|tiles\.maps\.eox\.at)\//,
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'map-tiles',
+            expiration: { maxEntries: 3000, maxAgeSeconds: 30 * 86400 },
+            cacheableResponse: { statuses: [0, 200] },
+          },
+        }],
       },
     }),
   ],

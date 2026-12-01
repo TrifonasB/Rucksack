@@ -88,3 +88,56 @@ label.field span { display: block; color: var(--muted); font-size: .9rem; margin
 details summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--muted); }
 .row { display: flex; gap: 10px; }
 .row > * { flex: 1; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.grid6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.grid4 .toggle, .grid5 .toggle, .grid6 .toggle { padding: 4px; }
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 8px; }
+.seg .toggle { min-height: 72px; font-size: 1.05rem; }
+.seg-small .toggle { min-height: 52px; font-size: .95rem; }
+.info { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--accent); font-size: 1.3rem; }
+.test-label { font-family: ui-monospace, Consolas, monospace; font-size: 1.1rem; color: var(--accent); margin: 8px 0; }
+.pit-table { width: 100%; border-collapse: collapse; }
+.pit-table td { border-bottom: 1px solid var(--line); padding: 8px 4px; }
+.wide-toggle { width: 100%; min-height: 64px; font-size: 1.05rem; display: flex; align-items: center; gap: 10px; text-decoration: none; margin: 6px 0; padding: 0 16px; }
+
+/* Main map screen (O-20) */
+.mapscreen { position: fixed; inset: 0; }
+.mapfull { position: absolute; inset: 0; }
+.map-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; z-index: 1000;
+  display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+.map-top .chips { display: flex; gap: 6px; pointer-events: auto; }
+.chip-map { background: rgba(11, 29, 46, .88); border-color: rgba(255,255,255,.25); position: relative; }
+.chip-map.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.count { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; border-radius: 11px;
+  background: var(--danger); color: #fff; font-size: .75rem; display: flex; align-items: center; justify-content: center; }
+.wide-toggle .count { position: static; margin-left: auto; }
+.fab { position: absolute; z-index: 1000; left: 50%; transform: translateX(-50%);
+  bottom: max(24px, env(safe-area-inset-bottom)); min-height: 72px; padding: 0 28px; border-radius: 36px; border: 0;
+  background: var(--accent); color: var(--accent-text); font-size: 1.6rem; font-weight: 800; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.fab span { font-size: 1.1rem; }
+.locate { position: absolute; z-index: 1000; left: 10px; bottom: max(34px, env(safe-area-inset-bottom));
+  width: 56px; height: 56px; border-radius: 28px; border: 2px solid rgba(255,255,255,.3);
+  background: rgba(11, 29, 46, .88); color: var(--text); font-size: 1.6rem; }
+.map-msg { position: absolute; z-index: 1000; top: 80px; left: 10px; right: 10px; }
+.sheet-backdrop { position: absolute; inset: 0; z-index: 1100; background: rgba(0,0,0,.35); }
+.sheet { position: absolute; z-index: 1200; left: 0; right: 0; bottom: 0; background: var(--bg);
+  border-radius: 20px 20px 0 0; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); max-height: 75vh; overflow: auto; }
+.leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 44px !important; font-size: 22px !important; }
+.mapscreen .leaflet-bottom.leaflet-right { margin-bottom: 110px; }
+.locmap .leaflet-control-attribution { font-size: 9px; }
+
+/* Pins: conditions = circle, pit = square; red = signs of instability or avalanches (O-20) */
+.pin { width: 22px; height: 22px; border: 3px solid #0b1d2e; background: #ffcc33; box-shadow: 0 0 0 2px rgba(255,255,255,.8); }
+.pin-cond { border-radius: 50%; }
+.pin-pit { border-radius: 4px; }
+.pin-red { background: #ff4d4d; }
+.pin-me { width: 22px; height: 22px; border-radius: 50%; background: #2f8cff; border: 4px solid #fff; box-shadow: 0 0 0 6px rgba(47,140,255,.3); }
+
+/* Report location map (O-21) */
+.locmap { position: relative; height: 230px; border-radius: 16px; overflow: hidden; margin: 4px 0 6px; }
+.locmap-map { position: absolute; inset: 0; }
+.locmap.expanded { position: fixed; inset: 0; height: auto; border-radius: 0; z-index: 2000; margin: 0; }
+.locmap-expand { position: absolute; z-index: 1000; top: 8px; right: 8px; }
+.loc-line { font-size: .95rem; margin: 4px 0 8px; }
