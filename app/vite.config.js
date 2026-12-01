@@ -45,7 +45,7 @@ export default defineConfig({
             cacheableResponse: { statuses: [0, 200] },
           },
         }, {
-          urlPattern: /^https:\/\/([a-c]\.tile-cyclosm\.openstreetmap\.fr|[a-c]\.tile\.opentopomap\.org|tiles\.maps\.eox\.at|tiles\.mapterhorn\.com)\//,
+          urlPattern: /^https:\/\/([a-c]\.tile-cyclosm\.openstreetmap\.fr|tiles\.maps\.eox\.at|tiles\.mapterhorn\.com)\//,
           handler: 'CacheFirst',
           options: {
             cacheName: 'map-tiles',

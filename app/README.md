@@ -13,7 +13,7 @@ Published at https://trifonasb.github.io/Rucksack/ by `.github/workflows/observa
   - **Relief and contours:** drawn from the Mapterhorn GLO-30 elevation tiles.
     - The shaded relief is light when zoomed out and stronger close up.
     - Contours are generated in the browser (`maplibre-contour`). They start at zoom 10 with 100 m lines, then go to 50, 20 and 10 m, with a stronger line and a height label at each larger step.
-  - **Other backgrounds:** CyclOSM, OpenTopoMap or Sentinel-2 satellite.
+  - **Other backgrounds:** CyclOSM (which has its own relief and contours) or Sentinel-2 satellite. OpenTopoMap was removed on 2026-12-02, since CyclOSM covers it.
   - **Offline:** viewed tiles are kept for offline use; OpenFreeMap tiles for a week, refreshed in the background.
   - **No rotation**, to keep the map simple on a phone. Published observations as pins for the last 7 days (default), 30 days or the season: circles for conditions, squares for pits, red where signs of instability or avalanches were reported; blurred positions get a ~1 km circle. Tap a pin for a summary, "more" for the full report. Menu: drafts, account, review (reviewers), language. GPS button shows your position.
 - **One ➕ to report (O-21):** takes the GPS position at once and shows it on a map preview; tap or drag to move it (the first tap on a zoomed-out map zooms in); expand the map to full screen; latitude, longitude and elevation shown, with "back to GPS". **Conditions / weather** is the default, **Snow pit & tests** the option.

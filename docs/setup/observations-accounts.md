@@ -161,7 +161,7 @@ Checked 2026-12-02. Which service could ever charge, and what warns you first:
 | Supabase (free plan) | No: the free plan doesn't charge; over a limit, the project can be restricted. It charges only if you upgrade | 500 MB database, 1 GB files, 5 GB transfer a month, 50,000 monthly users | **Weekly `usage-watch` job (B below)** at 70%; Supabase also emails when a quota is exceeded |
 | GitHub (Pages, Actions) | No: public repository, free | Pages: 1 GB site, about 100 GB transfer a month (soft limits) | Not needed; check that Actions spending stays $0 (C) |
 | Google Cloud (sign-in only) | No: no billing account is attached | – | Only if billing is ever attached: a budget alert (D) |
-| Open-Meteo, OpenFreeMap, Mapterhorn, CyclOSM, OpenTopoMap, EOX | No: free services; over a limit they refuse requests, they never charge | Open-Meteo: 10,000 calls a day for non-commercial use | Not needed now; the scheduled model job (D-29) will log its call count |
+| Open-Meteo, OpenFreeMap, Mapterhorn, CyclOSM, EOX | No: free services; over a limit they refuse requests, they never charge | Open-Meteo: 10,000 calls a day for non-commercial use | Not needed now; the scheduled model job (D-29) will log its call count |
 | Brevo (later, step 4) | No: free plan stops sending | 300 emails a day | Add when step 4 is done |
 | Domain (later) | Yearly renewal | – | Registrar's renewal email |
 
