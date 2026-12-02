@@ -27,6 +27,28 @@ The author placed the accident at **37.97881 N, 22.20196 E, about 2,069 m** (app
 
 So the release was most likely on **north-facing slopes of about 30–50°, at roughly 2,050–2,200 m**, above the cliffs into the Styx gorge. Model slopes from a 30 m grid smooth the steepest parts.
 
+## Rucksack analysis — SNOWPACK, 5 Feb 2022 09:00 UTC (run 2026-12-02)
+
+Season 2021-22 from 1 October, at the Chelmos summit point, N slopes at 2,000 and 2,300 m (`trial/asg_mechanisms.py --season 2021 --mountain chelmos`, `--detail`). **ICON-EU has no data for this season** on Open-Meteo (its archive starts later), so only ECMWF (longwave from shortwave, +1.2 °C) and the Tirol setup ran.
+
+| | ECMWF 2,000 N | ECMWF 2,300 N | Tirol 2,000 N | Tirol 2,300 N |
+|---|---|---|---|---|
+| Snow depth | 112 cm | 150 cm | 120 cm | 157 cm |
+| Slab (new and settling snow, 2–15 days old) | ~30 cm | ~37 cm | ~31 cm | ~40 cm |
+| Under it | faceted grains, 14–26 days old, many melt-freeze crusts deeper | same | same | same |
+| Persistent weak layer (persistent grain, punstable ≥ 0.77) | depth hoar at 63–73 cm (0.92–0.93) | facets at 37 cm (0.86), depth hoar at 58 cm (0.90) | facets at 40 cm (0.85) and 65 cm (0.81) | facets at 40–42 cm (0.83–0.86) |
+| Liquid water in the top 50 cm, 09:00–15:00 | 0 | 0 | 0 | 0 |
+| New snow in the last 72 h | 8 cm | 6 cm | 9 cm | 8 cm |
+| Wind able to move snow (72 h) | no | no | no | no |
+
+**What it shows:**
+- **All four profiles have a persistent weak layer** (A-22 fires): a slab of about 30–40 cm of settling snow on facets, with the most unstable facets at about 37–42 cm. The same structure as Vardousia 2025, on north slopes at the same elevation.
+- **No wet snow** on these north slopes through the day, despite the +7 °C in the chronicle: the model doesn't support a wet-snow release here (M3). A warm air mass doesn't wet a shaded north slope much in early February.
+- **Not new snow on a fresh crust (M1):** the snow on top is days to weeks old, and no fresh crust sits under it.
+- **The chronicle's "icy, frozen" slopes** (seen by the rescuers on 6 Feb) don't match the model's soft surface of settling snow. Either the surface was wind-scoured or refrozen locally, or the model misses it. A point for the model's weak spots.
+
+**So the model's answer is a human-triggered slab on a persistent weak layer of facets, on north slopes at 2,000–2,300 m.** Plausible, but unverified: no pit. One case: it supports A-22, A-23, and doesn't accept them (D-36).
+
 ## What we don't know yet
 
 - Exact release elevation and slope angle; avalanche type (slab, wet, loose) and size.

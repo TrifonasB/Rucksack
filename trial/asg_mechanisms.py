@@ -464,6 +464,45 @@ def report() -> int:
     return 0
 
 
+def detail(spec: str) -> int:
+    """Print one simulated profile, top down, with punstable, plus the day's signals.
+    spec: CASE/VARIANT/STATION/YYYY-MM-DDTHH:MM, e.g. chelmos-2021/ecmwf_ifs_iswr_p1.2/CHE2300N/2022-02-05T09:00"""
+    from m1_crust import grain
+    case, variant, sid, when_s = spec.split("/")
+    when = datetime.fromisoformat(when_s)
+    pro = os.path.join(RUN_DIR, case, variant, "output", f"{sid}.pro")
+    profs = snowpro.read_pro(pro, res="1h")[0]
+    p = profs.get(when)
+    if p is None or len(p.get("height", [])) == 0:
+        print("no profile (no snow, or the run stopped before this time)")
+        return 1
+    pu = None
+    try:
+        _h, _g, pu = score(p)
+    except Exception as e:  # noqa: BLE001 - diagnostics only
+        print(f"(punstable not available: {e})")
+    ls = layers(p, when)
+    lwc = p.get("lwc")
+    print(f"{spec}: HS {ls[-1]['bot']:.0f} cm. Top down: top-bottom cm, grain, age d, |gradient| K/m, LWC %, punstable")
+    n = len(ls)
+    for j, l in enumerate(ls):
+        k = n - 1 - j  # index bottom-up
+        pv = f"{pu[k]:.2f}" if pu is not None and np.isfinite(pu[k]) else "-"
+        lw = f"{float(lwc[k]):.1f}" if lwc is not None else "-"
+        tg = f"{abs(l['tgrad']):.0f}" if l["tgrad"] is not None else "-"
+        print(f"  {l['top']:6.1f}-{l['bot']:6.1f}  {grain(l['code']):5s} {l['age']:6.1f}  {tg:>4}  {lw:>4}  {pv}")
+    mountain = case.rsplit("-", 1)[0]
+    season = int(case.rsplit("-", 1)[1])
+    model = next(v[1] for v in VARIANTS if v[0] == variant)
+    z = int(sid[3:7])
+    azi = AZIMUTHS[sid[7:]]
+    wx = weather_signals(weather_index(fetch(mountain, season, model, z)), when)
+    s = profile_signals(profs, when, wx, azi)
+    print("signals:", {k: s[k] for k in SIGNALS}, "| hn24", s["hn24"], "hn72", s["hn72"], "hn12max", s["hn12max"], "lwc", s["lwc"])
+    print("weather 72 h:", {k: (round(v, 1) if isinstance(v, float) else v) for k, v in wx.items()})
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--snowpack", default=r"C:\Program Files\Snowpack\bin\snowpack.exe")
@@ -472,7 +511,10 @@ def main() -> int:
     ap.add_argument("--fetch-only", action="store_true")
     ap.add_argument("--signals", action="store_true")
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--detail", help="CASE/VARIANT/STATION/YYYY-MM-DDTHH:MM: print one profile and its signals")
     args = ap.parse_args()
+    if args.detail:
+        return detail(args.detail)
     if args.report:
         return report()
     seasons = [args.season] if args.season else list(SEASONS)
