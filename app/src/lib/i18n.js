@@ -145,6 +145,7 @@ const T = {
   creditsTerrainUse: ['Χρησιμοποιείται για το ανάγλυφο, τις ισοϋψείς και το φίλτρο εδάφους.', 'Used for the relief, the contour lines and the terrain filter.'],
   creditsBackgrounds: ['Άλλα υπόβαθρα', 'Other backgrounds'],
   creditsSoftware: ['Λογισμικό', 'Software'],
+  signInShare: ['Συνδεθείτε για να μοιραστείτε τις αναφορές σας.', 'Log in to share your reports.'],
   continueWithGoogle: ['Συνέχεια με Google', 'Continue with Google'],
   language: ['Γλώσσα', 'Language'],
   close: ['Κλείσιμο', 'Close'],
