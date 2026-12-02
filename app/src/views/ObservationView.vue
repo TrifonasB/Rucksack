@@ -3,6 +3,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import LocationMap from '../components/LocationMap.vue'
+import MediaGallery from '../components/MediaGallery.vue'
 import { supabase } from '../lib/supabase.js'
 import { aspectName } from '../lib/terrain.js'
 import { lang, t } from '../lib/i18n.js'
@@ -89,6 +90,7 @@ function when(iso) {
       </template>
     </template>
 
+    <MediaGallery v-if="o.media_count" :observation-id="o.id" :expected="o.media_count" />
     <p v-if="o.notes" style="white-space:pre-wrap">{{ o.notes }}</p>
     <p class="hint">{{ t('unverified') }}</p>
   </template>

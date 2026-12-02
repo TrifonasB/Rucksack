@@ -114,6 +114,20 @@ Free plan, as of this check: 500 MB database, 1 GB file storage, 5 GB transfer a
 
 Set up 2026-12-02: Cloudflare account ID `9a06b7d3199f4ecf5ab1740e94155ad7`; S3 endpoint `https://9a06b7d3199f4ecf5ab1740e94155ad7.r2.cloudflarestorage.com`; bucket `rucksack-media`.
 
+### Step 3b — The media function (by hand, 5 min)
+
+The app never holds the R2 keys. A small Supabase function checks the login and hands out one-time links: upload links for your own reports, viewing links for reports you may see. Code: [`supabase/functions/media/index.ts`](../../supabase/functions/media/index.ts).
+
+1. **Supabase → Edge Functions → Deploy a new function → Via editor.**
+2. Name it exactly **`media`**. Replace the sample code with the whole of `index.ts`. **Deploy**.
+3. Open the function → **Details** (or Settings) → turn **"Verify JWT with legacy secret"** (or "Enforce JWT verification") **off** → Save. The app's new-style publishable key isn't a JWT, so Supabase's own check would reject every call; the function checks the login itself.
+4. The four `R2_…` secrets from item 7 must exist. Supabase gives the function its own database key; if it ever answers "Invalid API key", add your **secret key** (`sb_secret_…`, Project Settings → API Keys) as a secret named **`RUCKSACK_SECRET_KEY`**.
+5. **Updates:** when the code changes, open the function → Code → paste the new file → Deploy.
+
+**Check:** send a test report with a photo; the thumbnail gets a ✓ and the photo shows on the review page.
+
+**Clean-up:** deleted reports and accounts remove the database rows at once; their files are removed by the function's `sweep` action, run by a reviewer (for now by hand, later weekly with the usage watch).
+
 ---
 
 ## Step 4 — Email login link (domain + Brevo)

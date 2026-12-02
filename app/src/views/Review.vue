@@ -4,6 +4,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { isReviewer, supabase } from '../lib/supabase.js'
 import { aspectName } from '../lib/terrain.js'
+import MediaGallery from '../components/MediaGallery.vue'
 import { lang, t } from '../lib/i18n.js'
 
 const STATUSES = ['submitted', 'published', 'rejected']
@@ -119,6 +120,7 @@ function mapLink(o) {
         <li v-if="o.media_count">{{ o.media_count }} {{ t('mediaOnPhone') }}</li>
       </ul>
       <p v-if="o.notes" style="white-space:pre-wrap">{{ o.notes }}</p>
+      <MediaGallery v-if="o.media_count" :observation-id="o.id" :expected="o.media_count" />
 
       <div v-if="flags(o).length" class="status err">
         ⚠ {{ t('flags') }}: {{ flags(o).map(t).join(' · ') }}

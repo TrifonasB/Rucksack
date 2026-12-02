@@ -131,8 +131,9 @@ async function drop(m) {
       <img v-if="thumbs[m.id]" :src="thumbs[m.id]" alt="" />
       <Icon v-else :name="m.kind === 'video' ? 'video' : m.kind === 'audio' ? 'mic' : 'camera'" size="24" />
       <span v-if="m.duration" class="thumb-dur">{{ m.duration }} s</span>
+      <span v-if="m.uploaded === true" class="thumb-up"><Icon name="check" size="12" /></span>
       <button v-if="!readonly" type="button" @click="drop(m)" :aria-label="t('remove')"><Icon name="close" size="14" /></button>
     </div>
   </div>
-  <p v-if="draft.media.length" class="fine r-gap">{{ t('mediaPending') }}</p>
+  <p v-if="draft.media.length && !readonly" class="fine r-gap">{{ t('mediaPending') }}</p>
 </template>

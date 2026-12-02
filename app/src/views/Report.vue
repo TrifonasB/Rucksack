@@ -12,6 +12,7 @@ import FormSection from '../components/FormSection.vue'
 import Icon from '../components/Icon.vue'
 import { deleteDraft, loadDraft, newDraft, saveDraft } from '../lib/drafts.js'
 import { submitDraft } from '../lib/submit.js'
+import { pendingMedia, uploadMedia } from '../lib/media.js'
 import { terrainAt } from '../lib/terrain.js'
 import { needsConsent, session } from '../lib/supabase.js'
 import { lang, t } from '../lib/i18n.js'
@@ -86,8 +87,28 @@ async function send() {
     message.value = { kind: 'ok', text: t('sentOk') }
   } catch (e) {
     message.value = { kind: 'err', text: e.message === 'needLocation' ? t('needLocation') : `${e.message || e}` }
-  } finally {
     busy.value = false
+    return
+  }
+  busy.value = false
+  if (left.value) await upload()
+}
+
+// Media go up after the report itself, so a weak signal never loses the report (O-12).
+const left = computed(() => (sent.value && draft.value.serverId ? pendingMedia(draft.value).length : 0))
+const uploading = ref(false)
+const progress = ref(0)
+async function upload() {
+  if (!navigator.onLine) { message.value = { kind: 'err', text: t('mediaUploadFailed') }; return }
+  uploading.value = true
+  progress.value = 0
+  try {
+    await uploadMedia(draft.value, (f) => { progress.value = f })
+    message.value = { kind: 'ok', text: `${t('sentOk')} ${t('mediaUploaded')}` }
+  } catch (e) {
+    message.value = { kind: 'err', text: `${t('mediaUploadFailed')} (${e.message || e})` }
+  } finally {
+    uploading.value = false
   }
 }
 
@@ -159,6 +180,12 @@ async function remove() {
     </fieldset>
 
     <p v-if="message" :class="['r-banner', message.kind]">{{ message.text }}</p>
+    <div v-if="uploading" class="r-progress">
+      <span class="fine">{{ t('uploadingMedia') }} {{ Math.round(progress * 100) }}%</span>
+      <div class="bar"><div :style="{ width: `${progress * 100}%` }"></div></div>
+    </div>
+    <button v-else-if="left" class="btn-sm primary r-send" @click="upload">
+      <Icon name="send" size="16" />{{ t('retryUpload') }} · {{ left }} {{ t('filesLeft') }}</button>
     <p v-if="!session && !sent" class="fine"><router-link to="/account">{{ t('signIn') }}</router-link></p>
 
     <div class="r-actions">
