@@ -94,12 +94,13 @@ Free plan, as of this check: 500 MB database, 1 GB file storage, 5 GB transfer a
      }
    ]
    ```
-6. **R2 → Manage API tokens → Create API token:**
-   - Name `rucksack-uploads`.
-   - Permission **Object Read & Write**.
-   - Apply to **this bucket only** (`rucksack-media`).
-   - TTL: forever (or a year, and note the renewal date).
-   - Note: **Account ID** 🟢, **Access Key ID** 🔴, **Secret Access Key** 🔴 (shown once).
+6. **API token** (menu names checked against Cloudflare's docs on 2026-12-02):
+   - Go to **R2 object storage → Overview** (`dash.cloudflare.com/?to=/:account/r2/overview`). The token page only exists after R2 is enabled (item 3).
+   - In the **Account Details** box on that page, click **Manage** next to **API Tokens**.
+   - Click **Create Account API token** (tied to the account, so it keeps working whoever manages it; a *User* token stops if your user is removed).
+   - Name `rucksack-uploads`; permission **Object Read & Write**; scope it to **specific buckets → `rucksack-media`**; TTL forever (or a year, and note the renewal date). Click **Create Account API token** again to confirm.
+   - The next screen shows the **Access Key ID** 🔴 and the **Secret Access Key** 🔴. **The Secret Access Key is shown only once**: copy both straight into the Supabase secrets (item 7).
+   - **Account ID** 🟢: shown in the same Account Details box, or press Ctrl + K anywhere in the dashboard and search "Copy account ID".
 7. **Put the two keys into Supabase:** Edge Functions → Secrets (or Project Settings → Edge Functions), add:
    - `R2_ACCOUNT_ID` = the Account ID
    - `R2_ACCESS_KEY_ID` = the Access Key ID
