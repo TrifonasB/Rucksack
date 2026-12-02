@@ -94,6 +94,7 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
     - The tint is stronger zoomed out and lighter close up, and fades while a terrain overlay is on, so the overlay's colours stay true.
     - Names are map labels in dark pills; overlapping ones are hidden, higher ranges first.
     - Only a tap on a name opens the range, so taps elsewhere still move the map.
+- **O-32 — Rules of thumb page (agreed 2026-12-02, D-40).** A page in the app (menu → "Rules of thumb") with practitioners' field rules in plain words, each with its basis: "backed by research" (and what the model uses instead) or "field experience". Sources credited; texts paraphrased, not copied. Not a substitute for training or a bulletin, and the page says so.
 - **O-30 — Warn before any free tier runs out (agreed 2026-12-02).** No service may start charging unnoticed.
   - Services that can bill get their own billing alert, set by the author in their dashboard. Today that is only Cloudflare R2, once it is switched on.
   - A weekly GitHub Actions job (`usage-watch`) checks Supabase's database, file storage and monthly users against the free plan. It fails at 70%, which emails the author.

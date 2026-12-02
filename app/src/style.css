@@ -325,6 +325,17 @@ a.acct-row { text-decoration: none; }
 .report-meta span { display: inline-flex; align-items: center; gap: 4px; }
 .report-notes { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; opacity: .85; }
 
+/* Rules of thumb page */
+.rule { display: flex; flex-direction: column; gap: 8px; }
+.rule-head { display: flex; align-items: center; gap: 10px; }
+.rule-head strong { font-size: var(--fs-md); }
+.rule-text { margin: 0; font-size: var(--fs-md); line-height: 1.45; }
+.rule-basis { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.rule-basis .icon { margin-top: 2px; }
+.rule-basis.science .icon, .rule-basis.science b { color: var(--ok); }
+.rule-dev { font-style: normal; color: var(--text); opacity: .8; }
+.rule-basis.empirical .icon, .rule-basis.empirical b { color: var(--accent); }
+
 /* Report page: type tabs, media row, collapsible sections, compact options, actions */
 .report { max-width: 560px; margin: 0 auto; font-size: var(--fs-md); }
 .r-stack { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
