@@ -31,7 +31,7 @@ EAWS problem codes: NS new snow, WS wind slab, PW persistent weak layer, WET wet
 | ASG-2026-02-01 | 2026-01-31 | 02-01 | GR, by region | 1 (disputed: specific slopes 3, rising to 4 after 02-04 warming) | WS on ice crust; sluffs → falls on ice | > 1,800–2,000 m | N, NE, NW | M1, M3 | – |
 | ASG-2026-03-18 | 2026-03-18 | storm | GR, esp. Peloponnese | 3–4 | NS, WS, PW (under dust-ice layer) | > 1,600 m | WS: W, SW; PW: E, NE | M8, M4, M5, M3 | – |
 | ASG-2026-04-03 | 2026-04-03 | 04-03 to 04-06; 04-05 to 04-09 | GR | 3 ("Μεγάλος"); then warming | NS, WS; then WET | > 2,000 m, slopes > 30° | many (changing winds) | M5, M4, M3 | – |
-| ASG-2026-04-06 | 2026-04-06 | 04-06 to 04-09 | GR | 4 | WET, slab, remote triggering | – | all | M3 | large natural slabs reported; Gerontovrachos, Parnassos (very large, 04-06, via AegliArachova) |
+| ASG-2026-04-06 | 2026-04-06 | 04-06 to 04-09 | GR | 4 | WET, slab, remote triggering | – | all | M3 | large natural slabs reported; Gerontovrachos, Parnassos (very large, 04-06, via AegliArachova); **confirmed by the author 2026-12-02** ([case study](../case-studies/parnassos-2026.md)) |
 | ASG-2026-04-20 | 2026-04-20 | – | Olympus | – | WS + warming | – | – | M3, M4 | hiker-triggered, Gomarostalo, Olympus |
 
 Also on the page, not bulletins: condolences for Vardousia (2025-12-27, tagged by Facebook as AI-generated content); explanations of the danger levels (2024-02-14, including a level assessment of the Feb 2024 Borovets avalanche); course announcements.

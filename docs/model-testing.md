@@ -34,6 +34,7 @@ Ground rules for every test:
 | **Vardousia accident, 25 Dec 2025** ([case study](case-studies/vardousia-2025.md)) | Observed pits 48 h after: slab 4F, two 1–2 cm crusts with facets above and below, a 10–20 cm ice bed, ECTP 11 at 40 cm on E, N and E aspects at 2,140–2,300 m; the weather before | Tests 1–4 | One case; observations 48 h late |
 | **Avalanche Safety in Greece bulletins, 2024–2026** ([source](sources/avalanche-safety-greece.md), A-25) | 19 posts: problems, aspects, elevations, levels and the mechanisms behind them; observed avalanches on 4 dates | Tests 5–6 | Desk forecasts by one team; irregular; no pits published |
 | *Planned:* EAWS bulletins of comparison regions (D-24) | Daily expert problems and levels in the Apennines, Slovenia, Romania, the Pyrenees, Andorra | Release gate G1–G4 | Not Greece (A-17) |
+| **Parnassos (Gerontovrachos) avalanche, 6 Apr 2026** ([case study](case-studies/parnassos-2026.md)) | Confirmed by the author: large natural slab in a spring warm spell (ASG level 4, wet snow); date and place | Test 6 (M3, M14) | No pits; aspect, elevation, size and exact time still unknown |
 | *Planned:* other Greek cases (D-27) | Chelmos 2022, Olympus 2021, Vasilitsa 2021 | Case studies | Less documented |
 | *Planned:* stations and resorts | NOA Chelmos and AUTh Olympus stations; snowreport.gr depths | A-01, A-02, A-04, A-20 | Access to be arranged |
 | *Planned:* field observations | The observations app (O-01 on), IFMGA guides in the development MVP (D-38) | All rules | Not built yet |
