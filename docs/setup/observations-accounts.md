@@ -112,6 +112,8 @@ Free plan, as of this check: 500 MB database, 1 GB file storage, 5 GB transfer a
 
 **Send me:** only "done" and the Account ID (🟢).
 
+Set up 2026-12-02: Cloudflare account ID `9a06b7d3199f4ecf5ab1740e94155ad7`; S3 endpoint `https://9a06b7d3199f4ecf5ab1740e94155ad7.r2.cloudflarestorage.com`; bucket `rucksack-media`.
+
 ---
 
 ## Step 4 — Email login link (domain + Brevo)
