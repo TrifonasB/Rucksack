@@ -64,7 +64,7 @@ Ground rules for every test:
 | 3 | 2026-11-30 | Does a whole-profile search find the weak layer? | `punstable` ≥ 0.77 on persistent grains, every layer | Weak layer at **37–43 cm on N and E** (field ECT: 40 cm); never on S | Candidate rule **A-22**. `punstable` alone flags all new snow, so the grain condition is required (A-23) |
 | 4 | 2026-12-01 | Does AWSOME's operational Tirol setup do better? Does the slope angle matter? | Tirol settings (ECMWF, cloud cover via MeteoIO, 38°); best variant at 38° | Tirol: **exactly 2 crusts**, weak layer at 37–39 cm; also flags 2,000 m, where nothing was observed. 38° changes almost nothing | Tirol joins the shortlist. The cloud-cover failure was our formula, not cloud cover (A-08). A-13, A-24 to `testing` |
 | 5 | 2026-12-01 | M1: is "new snow on an ice crust" just facets at the crust (A-22)? | 7 variants; Olympus, Tymfi, Vardousia; N/NE/E at 2,000 and 2,300 m; 4 bulletin dates; facets within 3 cm of the crust | Fresh crust under new snow: facets at **6 of 64** slope-points. Old crusts carry facets | M1 is its own rule, kept as **A-26**. *Post-hoc:* the "new snow ≤ 7 days" condition was added after the first run. SNOWPACK crashes on Olympus 2,000 m with ICON −0.5 °C |
-| 6 | 2026-12-01 (running) | Do the other ASG mechanisms fire on their bulletin days, and how often on other days? | 3 variants (ECMWF, ICON-EU, Tirol); 6 mountains × 8 aspects × 2 elevations; 3 full seasons; signals M1–M7, M14, A-22 ([script header](../trial/asg_mechanisms.py)) | *pending* | *pending* |
+| 6 | 2026-12-01 (running) | Do the other ASG mechanisms fire on their bulletin days, and how often on other days? | 3 variants (ECMWF, ICON-EU, Tirol); 6 mountains × 8 aspects × 2 elevations; 3 full seasons; signals M1–M7, M14, A-22, and M5r (ASG's "over 50 cm in 12 h", added 2026-12-02 before any signals were computed) ([script header](../trial/asg_mechanisms.py)) | *pending* | *pending*. Run note: 9 ECMWF/Tirol runs stopped with SNOWPACK 3.7.0 numerical errors; the script now reruns slope by slope after any failure |
 
 ## 6. Current settings and thresholds
 
@@ -87,6 +87,7 @@ Kept for the spread but weaker: the ICON-EU variants with −0.5 °C and the clo
 | Wet snow | mean liquid water in the top 50 cm ≥ 1 % | Mitterer et al. 2016 (LWC index 0.33), cited from memory: ⚠ not yet in the bibliography or checked | M3 |
 | Snow transport | 10 m wind ≥ 7.7 m/s for ≥ 3 h, with ≥ 5 mm of snow | `LI-1997` (A-18) | M4 |
 | New-snow amount | ≥ 30 cm in 72 h | ASG; `SCHWEIZER-2021` | M5 |
+| New-snow rate | ≥ 50 cm in 12 h, anywhere in the 72 h before | ASG (field rule of thumb, not in our sources) | M5r |
 | Thick crust | ≥ 3 cm | fixed for test 6 | M7 |
 
 ## 7. Known weak points

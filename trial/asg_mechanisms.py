@@ -27,6 +27,9 @@ Fixed before the runs (decided 2026-12-01, defaults agreed with the author):
         window and >= 3 h of 10 m wind >= 7.7 m/s (A-18) at or after the first snow hour; fires on
         slopes within 67.5 degrees of the lee direction (vector-mean direction of those hours + 180).
     M5  new snow: snow younger than 3 days on the slope >= 30 cm (24 h amount also reported).
+    M5r new-snow rate (ASG's "over 50 cm in 12 h"; added 2026-12-02 at the author's request, before
+        any signals were computed): at some point in the 72 h before the reading (checked every 3 h),
+        the snow younger than 12 h on the slope is >= 50 cm. The largest 12-h amount is stored too.
     M6  basal weak layer: persistent grain with punstable >= 0.77 whose bottom is in the lowest
         30 cm of the snowpack.
     M7  weak layer under a thick crust: a crust block >= 3 cm thick with a persistent-grain layer
@@ -88,11 +91,12 @@ VARIANTS = [
     ("icon_eu_iswr_p1.2", "icon_eu", "iswr", "1.2", False),
     ("ecmwf_ifs_tirol_p1.2", "ecmwf_ifs", "tirol", "1.2", True),
 ]
-SIGNALS = ("M1", "M2", "M3", "M4", "M5", "M6", "M7", "M14", "A22")
+SIGNALS = ("M1", "M2", "M3", "M4", "M5", "M5r", "M6", "M7", "M14", "A22")
 
 RAIN_T, WET_MM = 1.2, 0.5
 SNOW_MM, WIND_MS, WIND_HOURS, LEE_HALF = 5.0, 7.7, 3, 67.5
 HN_CM, LWC_PCT, LWC_DEPTH = 30.0, 1.0, 50.0
+HN12_CM, HN12_STEP_H = 50.0, 3
 BASE_CM, THICK_CRUST_CM, NEAR_CM, PU = 30.0, 3.0, 3.0, 0.77
 PERSISTENT = (4, 5, 6, 9)
 
@@ -107,21 +111,21 @@ BULLETINS = [
     ("2024-03-06", "2024-03-06", ("olympus",), {"M1": ("N", "NE"), "M3": ALL, "M6": ("N", "NE"), "A22": ("N", "NE")}),
     ("2024-03-28", "2024-03-28", ("olympus",), {"M7": ("SW", "S", "SE"), "A22": ("SW", "S", "SE"),
                                                 "M4": ("NE", "N", "NW"), "M3": ALL}),
-    ("2024-04-18", "2024-04-18", PINDUS + ("olympus",), {"M5": ALL, "M4": ALL, "M3": ALL, "M14": ALL,
+    ("2024-04-18", "2024-04-18", PINDUS + ("olympus",), {"M5": ALL, "M5r": ALL, "M4": ALL, "M3": ALL, "M14": ALL,
                                                           "M6": ("N",), "A22": ("N",)}),
-    ("2024-11-29", "2024-11-29", GR, {"M5": ALL, "M4": ALL}),
+    ("2024-11-29", "2024-11-29", GR, {"M5": ALL, "M5r": ALL, "M4": ALL}),
     ("2024-12-08", "2024-12-08", GR, {"M4": ALL, "M3": ALL}),
     ("2024-12-27", "2024-12-27", ("olympus",), {"M6": ("NE",), "A22": ("NE",)}),
-    ("2025-01-14", "2025-01-14", GR, {"M5": ALL, "M4": ALL}),
-    ("2025-03-14", "2025-03-19", ("tymfi", "smolikas", "vardousia"), {"M5": ALL, "M4": ALL, "M3": ALL}),
+    ("2025-01-14", "2025-01-14", GR, {"M5": ALL, "M5r": ALL, "M4": ALL}),
+    ("2025-03-14", "2025-03-19", ("tymfi", "smolikas", "vardousia"), {"M5": ALL, "M5r": ALL, "M4": ALL, "M3": ALL}),
     ("2026-01-04", "2026-01-04", GR, {"M6": ALL, "A22": ALL, "M3": ("SE", "S", "SW"), "M4": ("E",)}),
     ("2026-01-09", "2026-01-09", GR, {"M1": ("N", "NE", "E"), "M4": ("N", "NE", "E")}),
     ("2026-01-13", "2026-01-14", GR, {"M3": ("S", "SE", "SW"), "M4": ALL}),
     ("2026-01-23", "2026-01-24", GR, {"M3": ("E", "SE", "S", "SW", "W"), "A22": ("N", "NE", "NW"),
                                       "M1": ("N", "NE", "NW")}),
     ("2026-02-01", "2026-02-01", GR, {"M1": ("N", "NE", "NW"), "M4": ("N", "NE", "NW"), "M3": ALL}),
-    ("2026-03-18", "2026-03-18", GR, {"M4": ("W", "SW"), "M5": ALL, "A22": ("E", "NE"), "M3": ALL}),
-    ("2026-04-03", "2026-04-03", GR, {"M5": ALL, "M4": ALL}),
+    ("2026-03-18", "2026-03-18", GR, {"M4": ("W", "SW"), "M5": ALL, "M5r": ALL, "A22": ("E", "NE"), "M3": ALL}),
+    ("2026-04-03", "2026-04-03", GR, {"M5": ALL, "M5r": ALL, "M4": ALL}),
     ("2026-04-06", "2026-04-06", GR, {"M3": ALL}),
     ("2026-04-20", "2026-04-20", ("olympus",), {"M4": ALL, "M3": ALL}),
 ]
@@ -316,6 +320,18 @@ def profile_signals(profs: dict, when: datetime, wx: dict, azi: float) -> dict |
     s["M4"] = (wx["snow_mm"] >= SNOW_MM and wx["transport_hours"] >= WIND_HOURS and lee is not None
                and abs((azi - lee + 180.0) % 360.0 - 180.0) <= LEE_HALF)
     s["M5"] = hn72 >= HN_CM
+
+    # 12-hour rate: largest amount of snow younger than 12 h, over the 72 h before the reading
+    hn12max = 0.0
+    for k in range(0, 72 + 1, HN12_STEP_H):
+        tk = when - timedelta(hours=k)
+        pk = profs.get(tk)
+        if pk is None or len(pk.get("height", [])) == 0:
+            continue
+        lk = layers(pk, tk)
+        hn12max = max(hn12max, sum(l["bot"] - l["top"] for l in lk if not np.isnan(l["age"]) and l["age"] <= 0.5))
+    s["hn12max"] = round(hn12max, 1)
+    s["M5r"] = hn12max >= HN12_CM
 
     m7 = False
     i = 0
