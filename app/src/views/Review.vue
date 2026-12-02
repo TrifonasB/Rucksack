@@ -4,10 +4,15 @@
 import { onMounted, ref, watch } from 'vue'
 import { isReviewer, supabase } from '../lib/supabase.js'
 import { aspectName } from '../lib/terrain.js'
-import MediaGallery from '../components/MediaGallery.vue'
 import { lang, t } from '../lib/i18n.js'
+import Icon from '../components/Icon.vue'
+import MediaGallery from '../components/MediaGallery.vue'
 
-const STATUSES = ['submitted', 'published', 'rejected']
+const STATUSES = [
+  { key: 'submitted', icon: 'inbox' },
+  { key: 'published', icon: 'check' },
+  { key: 'rejected', icon: 'close' },
+]
 const status = ref('submitted')
 const rows = ref([])
 const loading = ref(false)
@@ -68,78 +73,120 @@ async function setVerified(o, verified) {
 
 function when(iso) {
   return new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
-    { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 function mapLink(o) {
   return `https://www.openstreetmap.org/?mlat=${o.lat}&mlon=${o.lon}#map=15/${o.lat}/${o.lon}`
 }
+function weatherText(w) {
+  if (!w) return ''
+  return [[w.sky, w.precip, w.precipIntensity, w.wind].filter(Boolean).map(t).join(', '),
+    w.windDir, w.airTemp != null ? `${w.airTemp} °C` : null].filter(Boolean).join(' · ')
+}
 </script>
 
 <template>
-  <h1>{{ t('reviewTitle') }}</h1>
-  <p v-if="!isReviewer" class="status err">{{ t('notReviewer') }}</p>
-  <template v-else>
-    <div class="grid3">
-      <button v-for="s in STATUSES" :key="s" :class="['toggle', { on: status === s }]" @click="status = s">
-        {{ t(`st_${s}`) }}
-      </button>
+  <div class="acct review">
+    <h1 class="page-title">{{ t('reviewTitle') }}</h1>
+
+    <div v-if="!isReviewer" class="empty">
+      <Icon name="shield" size="36" />
+      <p>{{ t('notReviewer') }}</p>
     </div>
-    <div v-if="error" class="status err">{{ error }}</div>
-    <p v-if="loading" class="hint">…</p>
-    <p v-else-if="!rows.length" class="hint">{{ t('nothingHere') }}</p>
 
-    <article v-for="o in rows" :key="o.id" class="card">
-      <div>
-        <strong>{{ o.nickname || t('noNickname') }}</strong>
-        <span v-if="o.verified_observer" class="badge sent"> ✓ {{ t('verifiedObserver') }}</span>
-      </div>
-      <div class="meta">
-        {{ t('observed') }}: {{ when(o.observed_at) }} · {{ t('submitted') }}: {{ when(o.submitted_at) }}
-      </div>
-      <div class="meta">
-        {{ o.lat.toFixed(5) }}, {{ o.lon.toFixed(5) }}
-        ({{ o.location_source === 'gps' ? `GPS ±${o.gps_accuracy_m ?? '?'} m` : 'map' }}{{ o.blur_location ? ', ~1 km public' : '' }})
-        · <a :href="mapLink(o)" target="_blank" rel="noopener">{{ t('openMap') }}</a>
-      </div>
-      <div class="meta">
-        {{ o.elevation_m ?? '–' }} m · {{ o.slope_deg ?? '–' }}° · {{ aspectName(o.aspect_deg) }}
-        <template v-if="o.overridden?.length"> · {{ o.overridden.join(', ') }} ✎</template>
+    <template v-else>
+      <div class="r-tabs r-tabs-3" role="tablist">
+        <button v-for="s in STATUSES" :key="s.key" type="button" role="tab" :aria-selected="status === s.key"
+          :class="{ on: status === s.key }" @click="status = s.key">
+          <Icon :name="s.icon" size="16" />{{ t(`st_${s.key}`) }}
+          <span v-if="status === s.key && !loading" class="tab-count">{{ rows.length }}</span>
+        </button>
       </div>
 
-      <ul style="margin:10px 0;padding-left:20px">
-        <li><strong>{{ o.kind === 'pit' ? t('pitTests') : t('conditions') }}</strong> · {{ o.detail_level === 'detailed' ? t('detailed') : t('quick') }}
-          · <router-link :to="`/obs/${o.id}`" v-if="status === 'published'">{{ t('more') }}</router-link></li>
-        <li v-if="o.pit?.snowProfileResults?.stbTests?.length" class="test-label">
-          {{ o.pit.snowProfileResults.stbTests.map((x) => x.notation).join(' · ') }}</li>
-        <li v-if="o.pit">{{ t('layers') }}: {{ o.pit.snowProfileResults?.stratProfile?.layers?.length ?? 0 }} · {{ t('hs') }}: {{ o.total_depth_cm ?? '–' }}</li>
-        <li v-if="o.avalanches?.length">⚠ {{ t('avalanchesSeen') }}: {{ o.avalanches.length }}</li>
-        <li v-if="o.signs?.length">{{ t('signs') }}: {{ o.signs.map(t).join(', ') }}</li>
-        <li v-if="o.new_snow_cm != null">{{ t('newSnow') }}: {{ o.new_snow_cm }}</li>
-        <li v-if="o.surface?.length">{{ t('surface') }}: {{ o.surface.map(t).join(', ') }}</li>
-        <li v-if="o.wind_transport != null">{{ t('windTransport') }}: {{ o.wind_transport ? t('yes') : t('no') }}</li>
-        <li v-if="o.media_count">{{ o.media_count }} {{ t('mediaOnPhone') }}</li>
-      </ul>
-      <p v-if="o.notes" style="white-space:pre-wrap">{{ o.notes }}</p>
-      <MediaGallery v-if="o.media_count" :observation-id="o.id" :expected="o.media_count" />
-
-      <div v-if="flags(o).length" class="status err">
-        ⚠ {{ t('flags') }}: {{ flags(o).map(t).join(' · ') }}
+      <p v-if="error" class="r-banner err"><Icon name="alert" size="16" />{{ error }}</p>
+      <p v-if="loading" class="fine">…</p>
+      <div v-else-if="!rows.length" class="empty">
+        <Icon name="inbox" size="36" />
+        <p>{{ t('nothingHere') }}</p>
       </div>
-      <p v-if="o.reviewer_note && status !== 'submitted'" class="hint">✎ {{ o.reviewer_note }}</p>
 
-      <template v-if="status === 'submitted'">
-        <label class="field"><span>{{ t('reviewerNote') }}</span>
-          <input type="text" v-model="notes[o.id]" /></label>
-        <div class="row">
-          <button class="btn primary" :disabled="busy[o.id]" @click="decide(o, 'published')">✓ {{ t('publish') }}</button>
-          <button class="btn danger" :disabled="busy[o.id]" @click="decide(o, 'rejected')">✕ {{ t('reject') }}</button>
+      <article v-for="o in rows" :key="o.id" class="acct-card rv-card">
+        <!-- Who and what -->
+        <header class="rv-head">
+          <span :class="['kind', o.kind === 'pit' ? 'kind-pit' : 'kind-cond']">
+            <Icon :name="o.kind === 'pit' ? 'pit' : 'snow'" size="18" />
+          </span>
+          <span class="acct-row-text">
+            <strong>{{ o.kind === 'pit' ? t('pitTests') : t('conditions') }}
+              <span class="rv-level">· {{ o.detail_level === 'detailed' ? t('detailed') : t('quick') }}</span></strong>
+            <small>
+              {{ o.nickname || t('noNickname') }}
+              <span v-if="o.verified_observer" class="rv-verified"><Icon name="review" size="12" />{{ t('verifiedObserver') }}</span>
+            </small>
+          </span>
+          <router-link v-if="status === 'published'" :to="`/obs/${o.id}`" class="rv-open" :aria-label="t('more')">
+            <Icon name="chevron" size="16" /></router-link>
+        </header>
+
+        <!-- Where and when -->
+        <div class="report-meta rv-meta">
+          <span><Icon name="clock" size="12" />{{ when(o.observed_at) }}</span>
+          <span class="muted">{{ t('submitted') }} {{ when(o.submitted_at) }}</span>
         </div>
-      </template>
-      <button v-else class="btn wide" :disabled="busy[o.id]" @click="decide(o, 'submitted')">{{ t('backToQueue') }}</button>
+        <div class="report-meta rv-meta">
+          <a :href="mapLink(o)" target="_blank" rel="noopener"><Icon name="pin" size="12" />{{ o.lat.toFixed(4) }}, {{ o.lon.toFixed(4) }}</a>
+          <span>{{ o.location_source === 'gps' ? `GPS ±${o.gps_accuracy_m ?? '?'} m` : t('openMap') }}</span>
+          <span v-if="o.blur_location">~1 km</span>
+        </div>
+        <div class="report-meta rv-meta">
+          <span><Icon name="elevation" size="12" />{{ o.elevation_m ?? '–' }} m</span>
+          <span><Icon name="slope" size="12" />{{ o.slope_deg ?? '–' }}°</span>
+          <span><Icon name="compass" size="12" />{{ aspectName(o.aspect_deg) }}</span>
+          <span v-if="o.overridden?.length" class="rv-edited"><Icon name="ruler" size="12" />{{ o.overridden.join(', ') }}</span>
+        </div>
 
-      <button class="btn wide" @click="setVerified(o, !o.verified_observer)">
-        {{ o.verified_observer ? t('unmarkVerified') : t('markVerified') }}
-      </button>
-    </article>
-  </template>
+        <!-- Implausible values (O-08) -->
+        <div v-if="flags(o).length" class="r-banner err rv-flags">
+          <Icon name="alert" size="16" />
+          <span><strong>{{ t('flags') }}:</strong> {{ flags(o).map(t).join(' · ') }}</span>
+        </div>
+
+        <!-- What was observed -->
+        <ul class="rv-facts">
+          <li v-if="o.signs?.length"><Icon name="alert" size="14" /><span>{{ t('signs') }}</span>{{ o.signs.map(t).join(', ') }}</li>
+          <li v-if="o.avalanches?.length"><Icon name="avalanche" size="14" /><span>{{ t('avalanchesSeen') }}</span>{{ o.avalanches.length }}</li>
+          <li v-if="o.new_snow_cm != null"><Icon name="snow" size="14" /><span>{{ t('newSnow') }}</span>{{ o.new_snow_cm }}</li>
+          <li v-if="o.surface?.length"><Icon name="layers" size="14" /><span>{{ t('surface') }}</span>{{ o.surface.map(t).join(', ') }}</li>
+          <li v-if="o.wind_transport != null"><Icon name="wind" size="14" /><span>{{ t('windTransport') }}</span>{{ o.wind_transport ? t('yes') : t('no') }}</li>
+          <li v-if="weatherText(o.weather)"><Icon name="cloud" size="14" /><span>{{ t('weather') }}</span>{{ weatherText(o.weather) }}</li>
+          <li v-if="o.pit"><Icon name="pit" size="14" /><span>{{ t('layers') }}</span>
+            {{ o.pit.snowProfileResults?.stratProfile?.layers?.length ?? 0 }} · {{ t('hs') }} {{ o.total_depth_cm ?? '–' }}</li>
+          <li v-if="o.pit?.snowProfileResults?.stbTests?.length"><Icon name="test" size="14" /><span>{{ t('tests') }}</span>
+            <span class="test-label">{{ o.pit.snowProfileResults.stbTests.map((x) => x.notation).join(' · ') }}</span></li>
+        </ul>
+
+        <p v-if="o.notes" class="rv-notes">{{ o.notes }}</p>
+        <MediaGallery v-if="o.media_count" :observation-id="o.id" :expected="o.media_count" />
+
+        <p v-if="o.reviewer_note && status !== 'submitted'" class="fine rv-note"><Icon name="note" size="12" />{{ o.reviewer_note }}</p>
+
+        <!-- Decision -->
+        <div class="rv-actions">
+          <template v-if="status === 'submitted'">
+            <input class="r-input rv-note-input" type="text" v-model="notes[o.id]" :placeholder="t('reviewerNote')" />
+            <div class="rv-buttons">
+              <button class="btn-sm primary" :disabled="busy[o.id]" @click="decide(o, 'published')">
+                <Icon name="check" size="16" />{{ t('publish') }}</button>
+              <button class="btn-sm danger" :disabled="busy[o.id]" @click="decide(o, 'rejected')">
+                <Icon name="close" size="16" />{{ t('reject') }}</button>
+            </div>
+          </template>
+          <button v-else class="btn-sm" :disabled="busy[o.id]" @click="decide(o, 'submitted')">
+            <Icon name="back" size="16" />{{ t('backToQueue') }}</button>
+          <button class="rv-link" @click="setVerified(o, !o.verified_observer)">
+            <Icon name="review" size="14" />{{ o.verified_observer ? t('unmarkVerified') : t('markVerified') }}</button>
+        </div>
+      </article>
+    </template>
+  </div>
 </template>
