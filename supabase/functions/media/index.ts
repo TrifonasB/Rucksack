@@ -14,7 +14,7 @@
 //   view    {observation_id} → {items:[{id, kind, mime, duration_s, url}]}  GET links, 1 hour
 //           owner and reviewers: everything; anyone else: published reports only, and no videos when
 //           the observer rounded their public position (videos keep the phone's location data)
-//   sweep   {} → {deleted, waiting}  reviewers, or the weekly job with the secret key: removes files whose report no longer exists
+//   sweep   {} → {deleted, waiting}  reviewers, or the weekly job with the x-cleanup-token header: removes files whose report no longer exists
 //           (deleted reports and accounts, privacy policy) at once, and uploads never confirmed after a day
 
 import { createClient } from "npm:@supabase/supabase-js@2"
@@ -138,10 +138,13 @@ async function view(uid: string | null, b: Record<string, unknown>) {
   return { items, hidden: (rows ?? []).length - visible.length }
 }
 
-// The weekly GitHub job (usage-watch.yml) calls sweep with the project's secret key instead of a login.
+// The weekly GitHub job (usage-watch.yml) calls sweep with a shared clean-up token instead of a login,
+// in its own header (Supabase's gateway may rewrite Authorization and apikey for new-style keys).
+// The token is the CLEANUP_TOKEN secret, here and in GitHub; at least 32 characters.
 function isSystem(req: Request) {
-  const k = env("RUCKSACK_SECRET_KEY")
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "")
+  const k = env("CLEANUP_TOKEN")
+  const token = req.headers.get("x-cleanup-token") ?? ""
+  if (k.length < 32) return false
   if (!k || token.length !== k.length) return false
   let diff = 0
   for (let i = 0; i < k.length; i++) diff |= k.charCodeAt(i) ^ token.charCodeAt(i)
@@ -189,7 +192,7 @@ async function sweep(uid: string | null, system: boolean) {
 
 // Health check, safe to call by anyone: which code runs, which kind of key it has (never the key),
 // whether the database and the bucket answer.
-const VERSION = "2026-12-02.6"
+const VERSION = "2026-12-02.7"
 async function ping() {
   const k = env("RUCKSACK_SECRET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY")
   const keyKind = !k ? "none" : k.startsWith("sb_secret_") ? "secret key" : k.startsWith("sb_publishable_") ? "PUBLISHABLE key (wrong one)" : k.startsWith("eyJ") ? "legacy JWT key" : "unknown"
@@ -205,6 +208,7 @@ async function ping() {
     database: db.error ? `error: ${db.error.message}` : `ok, ${db.count} reports visible`,
     bucket: r2head === 200 ? "ok" : `status ${r2head}`,
     r2Missing: ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"].filter((n) => !env(n)).join(", ") || "none",
+    cleanupToken: env("CLEANUP_TOKEN").length >= 32 ? "set" : `missing or too short (${env("CLEANUP_TOKEN").length} chars)`,
     // Shapes only, never values: account ID is 32 hex characters, access key ID 32, secret 64
     r2Shapes: {
       accountId: /^[0-9a-f]{32}$/.test(env("R2_ACCOUNT_ID")) ? "ok" : `unexpected (${env("R2_ACCOUNT_ID").length} chars)`,

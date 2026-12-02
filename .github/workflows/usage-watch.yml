@@ -7,8 +7,8 @@
 # Cloudflare R2 usage isn't checked here: Cloudflare's own billing notification is the alert
 #   (docs/setup/observations-accounts.md, "Usage alerts").
 # Media clean-up (privacy policy, "How long we keep data"): the media function's sweep removes files
-#   of deleted reports and accounts, and uploads never finished after a day. Same secret key; it must
-#   match the RUCKSACK_SECRET_KEY secret of the Supabase function.
+#   of deleted reports and accounts, and uploads never finished after a day. Authenticated with the
+#   CLEANUP_TOKEN secret, which must be the same here and in the Supabase function's secrets.
 name: usage-watch
 
 on:
@@ -74,16 +74,19 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Remove media of deleted reports
         env:
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CLEANUP_TOKEN: ${{ secrets.CLEANUP_TOKEN }}
         run: |
           set -a; . app/.env; set +a
+          if [ -z "$CLEANUP_TOKEN" ]; then
+            echo "::error::Secret CLEANUP_TOKEN is not set (Settings → Secrets and variables → Actions)."; exit 1
+          fi
           code=$(curl -s -o /tmp/sweep.json -w '%{http_code}' -X POST \
             "$VITE_SUPABASE_URL/functions/v1/media" \
-            -H "Authorization: Bearer $SUPABASE_SECRET_KEY" -H "apikey: $SUPABASE_SECRET_KEY" \
+            -H "apikey: $VITE_SUPABASE_PUBLISHABLE_KEY" -H "x-cleanup-token: $CLEANUP_TOKEN" \
             -H "Content-Type: application/json" -d '{"action":"sweep"}')
           cat /tmp/sweep.json; echo
           if [ "$code" != 200 ]; then
-            echo "::error::media sweep answered $code (is RUCKSACK_SECRET_KEY in Supabase the same key as this secret?)"; exit 1
+            echo "::error::media sweep answered $code (is CLEANUP_TOKEN the same in GitHub and in the Supabase function's secrets?)"; exit 1
           fi
           echo "### Media clean-up" >> "$GITHUB_STEP_SUMMARY"
           echo "- removed $(jq -r .deleted /tmp/sweep.json) files; $(jq -r .waiting /tmp/sweep.json) unfinished uploads waiting a day" >> "$GITHUB_STEP_SUMMARY"
