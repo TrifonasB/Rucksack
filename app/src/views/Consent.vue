@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { giveConsent, needsConsent, profile, session, signOut } from '../lib/supabase.js'
 import { t } from '../lib/i18n.js'
+import Icon from '../components/Icon.vue'
 
 const router = useRouter()
 const nick = ref('')
@@ -39,22 +40,40 @@ async function decline() {
 </script>
 
 <template>
-  <h1>{{ t('consentTitle') }}</h1>
-  <p>{{ t('consentIntro') }}</p>
-  <p>
-    <a :href="`${base}privacy.html`" target="_blank" rel="noopener">📄 {{ t('privacyPolicy') }}</a> ·
-    <a :href="`${base}terms.html`" target="_blank" rel="noopener">📄 {{ t('termsOfUse') }}</a>
-  </p>
+  <div class="acct">
+    <div class="acct-hero">
+      <span class="avatar avatar-lg"><Icon name="shield" size="30" /></span>
+      <h1>{{ t('consentTitle') }}</h1>
+      <p class="acct-email">{{ t('consentIntro') }}</p>
+    </div>
 
-  <label class="field"><span>{{ t('nickname') }}</span>
-    <input type="text" v-model="nick" maxlength="32" autocomplete="nickname" /></label>
-  <p class="hint">{{ t('nicknameHint') }}</p>
+    <section class="acct-card acct-list">
+      <a class="acct-row acct-action" :href="`${base}privacy.html`" target="_blank" rel="noopener">
+        <Icon name="drafts" size="18" class="muted" /><span class="acct-row-text">{{ t('privacyPolicy') }}</span>
+        <Icon name="chevron" size="16" class="muted" /></a>
+      <a class="acct-row acct-action" :href="`${base}terms.html`" target="_blank" rel="noopener">
+        <Icon name="drafts" size="18" class="muted" /><span class="acct-row-text">{{ t('termsOfUse') }}</span>
+        <Icon name="chevron" size="16" class="muted" /></a>
+    </section>
 
-  <label class="check consent"><input type="checkbox" v-model="ok.privacy" /> {{ t('consentPrivacy') }}</label>
-  <label class="check consent"><input type="checkbox" v-model="ok.licence" /> {{ t('consentLicence') }}</label>
-  <label class="check consent"><input type="checkbox" v-model="ok.bulletin" /> {{ t('consentBulletin') }}</label>
+    <section class="acct-card">
+      <label class="acct-label" for="nick">{{ t('nicknameShort') }}</label>
+      <input id="nick" class="acct-input" type="text" v-model="nick" maxlength="32" autocomplete="nickname" />
+      <p class="fine">{{ t('nicknameHint') }}</p>
+    </section>
 
-  <div v-if="error" class="status err">{{ error }}</div>
-  <button class="big primary" :disabled="!ready || busy" @click="accept">✓ {{ t('consentAccept') }}</button>
-  <button class="btn wide" @click="decline">{{ t('consentDecline') }}</button>
+    <section class="acct-card acct-list">
+      <label v-for="k in ['privacy', 'licence', 'bulletin']" :key="k" class="acct-row consent-row">
+        <input type="checkbox" v-model="ok[k]" class="tick" />
+        <span class="acct-row-text">{{ t(k === 'privacy' ? 'consentPrivacy' : k === 'licence' ? 'consentLicence' : 'consentBulletin') }}</span>
+      </label>
+    </section>
+
+    <p v-if="error" class="acct-msg err">{{ error }}</p>
+    <div class="consent-actions">
+      <button class="btn-sm primary consent-go" :disabled="!ready || busy" @click="accept">
+        <Icon name="check" size="16" />{{ t('consentAccept') }}</button>
+      <button class="btn-sm" @click="decline">{{ t('consentDecline') }}</button>
+    </div>
+  </div>
 </template>
