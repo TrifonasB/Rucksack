@@ -126,7 +126,7 @@ How the model is tested and tuned, the benchmarks, and a log of every test: [mod
 - **D-27 — Greek accidents are case studies, not statistics.**
   - Vardousia 25 Dec 2025: the reference Greek test case. The technical report is public (published by EOOA, widely covered in the news); case study: [case-studies/vardousia-2025.md](case-studies/vardousia-2025.md).
   - Parnassos (Gerontovrachos) 6 Apr 2026: large natural slab in a spring warm spell; **confirmed by the author 2026-12-02, no pit data**; case file: [case-studies/parnassos-2026.md](case-studies/parnassos-2026.md). Tests wetting and timing, not layering.
-  - Chelmos 5–6 Feb 2022 (mechanism unclear).
+  - Chelmos 5 Feb 2022: three climbers killed by an avalanche they triggered near the Styx falls, warm (+7 °C) and icy; source: HMGA / ΣΕΟΒ accident chronicle (supplied by the author); case file: [case-studies/chelmos-2022.md](case-studies/chelmos-2022.md). No pit, aspect or size yet.
   - Olympus 28 Jan 2021: fatal ski-mountaineering avalanche (two dead), release about 1,950 m, Kokkinopilos / Xerolaki; source: Ethnos, 29 Jan 2021 (supplied by the author); case file: [case-studies/olympus-2021.md](case-studies/olympus-2021.md). No pit, aspect or size yet; weather archive may not cover the whole season.
   - Vasilitsa Jan 2021 (at the edge of the archive; no source yet).
   - Extra details from the user as needed.
