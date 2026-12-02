@@ -52,10 +52,10 @@ export async function deleteDraft(d) {
   await del(d.id, draftStore)
 }
 
-export async function addMedia(d, kind, blob, name) {
+export async function addMedia(d, kind, blob, name, duration = null) {
   const id = crypto.randomUUID()
   await set(id, blob, blobStore)
-  d.media.push({ id, kind, mime: blob.type, bytes: blob.size, name: name || kind })
+  d.media.push({ id, kind, mime: blob.type, bytes: blob.size, name: name || kind, duration })
   await saveDraft(d)
 }
 

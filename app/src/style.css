@@ -347,6 +347,10 @@ a.acct-row { text-decoration: none; }
 .media-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 58px;
   border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--text); font-size: var(--fs-xs); cursor: pointer; }
 .media-btn.rec { border-color: var(--danger); color: var(--danger); }
+.media-btn:disabled { opacity: .6; }
+.media-row-2 { grid-template-columns: repeat(2, 1fr); }
+.thumb-dur { position: absolute; left: 4px; bottom: 4px; padding: 0 5px; border-radius: 6px; background: rgba(0,0,0,.6);
+  color: #fff; font-size: var(--fs-2xs); }
 .r-rec { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-sm); color: var(--danger); }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: rec 1s infinite alternate; }
 @keyframes rec { to { opacity: .3; } }
