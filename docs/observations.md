@@ -48,7 +48,7 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
   - **Upload over mobile data is the default**; a setting lets the user switch to Wi-Fi only.
   - Drafts stay on the phone until sent (offline storage). ⚠ Test video capture on real iPhones (known bitrate and rotation quirks).
   - **Built 2026-12-02.**
-    - One "Photo / video" button: camera, gallery or files, through the phone's own chooser. Photos are resized to 2,048 px and re-saved without location data. Videos are checked for 90 s and upload as recorded; they still carry the phone's location.
+    - Buttons: Photo and Video open the camera; Gallery picks existing files (Android 13+'s picker has no camera, so one combined button didn't work). Photos are resized to 2,048 px and re-saved without location data. Videos are checked for 90 s and upload as recorded; they still carry the phone's location.
     - The report is sent first; its files go up after it, with progress and an "Upload files" retry. The Supabase function `media` (`supabase/functions/media/`) hands out one-hour links and records each file once R2 has it.
     - Viewing: owners and reviewers see everything; others see published reports only, and no videos where the observer rounded their position.
     - Clean-up: the function's `sweep` removes files of deleted reports, and unfinished uploads after a day; a reviewer runs it by hand for now.
