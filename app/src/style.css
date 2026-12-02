@@ -163,9 +163,9 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 /* App menu (left panel): profile on top, main pages, small settings at the foot */
 .icon { display: block; flex: none; }
-.menu-btn { padding: 0 !important; overflow: visible; }
+.menu-btn { padding: 0 !important; overflow: visible; width: 38px; height: 38px; min-width: 0 !important; min-height: 0 !important; }
 .menu-btn.has-avatar { border-radius: 50% !important; border-color: rgba(255,255,255,.6) !important; }
-.menu-btn img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.menu-btn img { width: 34px; height: 34px; max-width: none; border-radius: 50%; object-fit: cover; display: block; }
 .chip-map .icon { width: 20px; height: 20px; }
 .drawer { position: absolute; z-index: 1200; top: 0; bottom: 0; left: 0; width: min(320px, 86vw);
   background: var(--bg); display: flex; flex-direction: column; gap: 4px; font-size: 15px;
@@ -180,9 +180,9 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .profile-card { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px;
   background: var(--panel); color: var(--text); text-decoration: none; }
 .profile-card:hover { background: #18395a; }
-.avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; overflow: hidden; background: var(--accent);
+.avatar { width: 40px; height: 40px; flex: none; border-radius: 50%; overflow: hidden; background: var(--accent);
   color: var(--accent-text); font-weight: 800; display: flex; align-items: center; justify-content: center; }
-.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar img { width: 40px; height: 40px; object-fit: cover; display: block; }
 .profile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .profile-text strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .profile-text small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
