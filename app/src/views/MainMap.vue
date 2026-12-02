@@ -92,7 +92,7 @@ function applyOverlays() {
   const f = ov.value.filter
   if (f.on) addOverlay(map, 'filter', { a: f.aspects.join(','), s: f.minSlope, e: f.minElev }, FIRST_LABEL)
   // Dim the range tint under the filter so its colour stays true
-  if (map.getLayer('ranges-fill')) map.setPaintProperty('ranges-fill', 'fill-opacity', rangeOpacity(anyOverlay() ? 0.3 : 1))
+  applyRangeOpacity()
   try { localStorage.setItem('overlays', JSON.stringify(ov.value)) } catch { /* private mode */ }
 }
 function toggleFilterAspect(a) {
@@ -127,8 +127,19 @@ function openRange(f) { range.value = f; sheet.value = 'range' }
 // Names are map labels in dark pills: MapLibre hides the ones that would overlap (higher ranges win),
 // and only a tap on a name opens the range, so taps on the map itself still pan and zoom.
 const RANGE_COLOR = '#c4703f'
-const rangeOpacity = (dim) => ['interpolate', ['linear'], ['zoom'],
-  5, 0.55 * dim, 8, 0.38 * dim, 11, 0.18 * dim, 14, 0.08 * dim]
+// On our pale Relief map the tint is bold when zoomed out (the ranges are what you look for there) and
+// fades to the same light tint as elsewhere as you zoom in; Topo and Satellite have their own colours.
+const RANGE_STOPS = {
+  relief: [5, 0.85, 7, 0.75, 8, 0.55, 10, 0.3, 11, 0.18, 14, 0.08],
+  other: [5, 0.55, 8, 0.38, 11, 0.18, 14, 0.08],
+}
+function rangeOpacity(dim) {
+  const stops = RANGE_STOPS[base.value === 'relief' ? 'relief' : 'other']
+  return ['interpolate', ['linear'], ['zoom'], ...stops.map((v, i) => (i % 2 ? v * dim : v))]
+}
+function applyRangeOpacity() {
+  if (map?.getLayer('ranges-fill')) map.setPaintProperty('ranges-fill', 'fill-opacity', rangeOpacity(anyOverlay() ? 0.3 : 1))
+}
 let rangeFeatures = []
 
 function pillImage() {
@@ -234,6 +245,7 @@ watch(period, load)
 function setBase(b) {
   base.value = b
   rememberBase(b)
+  applyRangeOpacity()
   showBase(map, b).catch((e) => { error.value = e.message; setBase('relief') })
 }
 
