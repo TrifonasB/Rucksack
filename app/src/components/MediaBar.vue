@@ -4,6 +4,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { addMedia, mediaBlob, removeMedia } from '../lib/drafts.js'
 import { t } from '../lib/i18n.js'
+import Icon from './Icon.vue'
 
 const props = defineProps({ draft: Object, readonly: Boolean })
 const photoInput = ref(null)
@@ -64,22 +65,22 @@ async function drop(m) {
 </script>
 
 <template>
-  <div v-if="!readonly" class="grid3">
-    <button class="toggle capture-btn" @click="photoInput.click()"><span class="icon">📷</span>{{ t('photo') }}</button>
-    <button class="toggle capture-btn" @click="videoInput.click()"><span class="icon">🎥</span>{{ t('video') }}</button>
-    <button :class="['toggle', 'capture-btn', { on: recorder }]" @click="toggleVoice">
-      <span class="icon">{{ recorder ? '⏹️' : '🎙️' }}</span>{{ recorder ? t('stop') : t('voice') }}
+  <div v-if="!readonly" class="media-row">
+    <button type="button" class="media-btn" @click="photoInput.click()"><Icon name="camera" size="20" />{{ t('photo') }}</button>
+    <button type="button" class="media-btn" @click="videoInput.click()"><Icon name="video" size="20" />{{ t('video') }}</button>
+    <button type="button" :class="['media-btn', { rec: recorder }]" @click="toggleVoice">
+      <Icon :name="recorder ? 'stop' : 'mic'" size="20" />{{ recorder ? t('stop') : t('voice') }}
     </button>
   </div>
   <input ref="photoInput" type="file" accept="image/*" capture="environment" multiple hidden @change="onFiles('photo', $event)" />
   <input ref="videoInput" type="file" accept="video/*" capture="environment" hidden @change="onFiles('video', $event)" />
-  <p v-if="recorder" class="status">🔴 {{ t('recording') }}</p>
-  <div v-if="draft.media.length" class="thumbs" style="margin-top:10px">
+  <p v-if="recorder" class="r-rec"><span class="rec-dot"></span>{{ t('recording') }}</p>
+  <div v-if="draft.media.length" class="thumbs r-gap">
     <div v-for="m in draft.media" :key="m.id" class="thumb">
       <img v-if="thumbs[m.id]" :src="thumbs[m.id]" alt="" />
-      <span v-else>{{ m.kind === 'video' ? '🎥' : m.kind === 'audio' ? '🎙️' : '📷' }}</span>
-      <button v-if="!readonly" type="button" @click="drop(m)" :aria-label="t('remove')">✕</button>
+      <Icon v-else :name="m.kind === 'video' ? 'video' : m.kind === 'audio' ? 'mic' : 'camera'" size="24" />
+      <button v-if="!readonly" type="button" @click="drop(m)" :aria-label="t('remove')"><Icon name="close" size="14" /></button>
     </div>
   </div>
-  <p v-if="draft.media.length" class="hint">{{ t('mediaPending') }}</p>
+  <p v-if="draft.media.length" class="fine r-gap">{{ t('mediaPending') }}</p>
 </template>

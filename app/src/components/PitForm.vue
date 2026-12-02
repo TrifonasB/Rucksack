@@ -1,5 +1,6 @@
-<!-- Snow pit & tests: quick (thickness, hand hardness, simple marks, ECT) and detailed
-     (grain type and size, wetness, density, temperatures, CT / RB / PST). CAAML v6 on send (O-18, O-22).
+<!-- Snow pit & tests (O-18, O-22). part="quick": depth, layers (thickness, hand hardness, marks), tests.
+     part="more": snow temperatures. With "More details" open, layers also take grain, wetness, size and
+     density, and tests CT / RB / PST and the fracture character. CAAML v6 on send.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed, ref } from 'vue'
@@ -8,8 +9,10 @@ import {
   CT_CODES, ECT_CODES, FRACTURE, GRAINS, HARDNESS, MARKS, PST_END, RB_CODES, WETNESS,
   newLayer, newTest, testLabel,
 } from '../lib/pit.js'
+import FormSection from './FormSection.vue'
+import Icon from './Icon.vue'
 
-const props = defineProps({ draft: Object })
+const props = defineProps({ draft: Object, part: { type: String, default: 'quick' } })
 const pit = props.draft.pit
 const help = ref(null) // which ⓘ is open (texts come later, O-23)
 
@@ -27,100 +30,120 @@ function toggleMark(l, m) {
   if (i >= 0) l.marks.splice(i, 1); else l.marks.push(m)
 }
 function showHelp(key) { help.value = help.value === key ? null : key }
+
+const sum = computed(() => ({
+  hs: pit.hs != null ? `${pit.hs} cm` : '',
+  layers: pit.layers.length ? `${pit.layers.length} · Σ ${layerSum.value} cm` : '',
+  tests: pit.tests.map(testLabel).filter((x) => x && !x.startsWith('?')).join(' · '),
+  temps: pit.temps.length ? String(pit.temps.length) : '',
+}))
 </script>
 
 <template>
-  <p class="status">⚠ {{ t('safety') }}</p>
+  <template v-if="part === 'quick'">
+    <p class="r-note"><Icon name="alert" size="16" />{{ t('safety') }}</p>
 
-  <label class="field"><span>{{ t('hs') }}</span>
-    <input type="number" inputmode="numeric" min="0" :value="pit.hs ?? ''" @change="num(pit, 'hs', $event)" /></label>
+    <FormSection icon="ruler" :title="t('hs')" :summary="sum.hs">
+      <input class="r-input" type="number" inputmode="numeric" min="0" :value="pit.hs ?? ''" @change="num(pit, 'hs', $event)" />
+    </FormSection>
 
-  <h2>{{ t('layers') }}
-    <button type="button" class="info" @click="showHelp('layers')" :aria-label="t('howTo')">ⓘ</button></h2>
-  <p v-if="help === 'layers'" class="hint">{{ t('howToSoon') }}</p>
-  <p class="hint" v-if="pit.hs && layerSum">Σ {{ layerSum }} / {{ pit.hs }} cm</p>
+    <FormSection icon="pit" :title="t('layers')" :summary="sum.layers">
+      <p class="r-label">
+        <button type="button" class="r-help" @click="showHelp('layers')"><Icon name="info" size="14" />{{ t('howTo') }}</button>
+        <span v-if="pit.hs && layerSum" class="r-right">Σ {{ layerSum }} / {{ pit.hs }} cm</span>
+      </p>
+      <p v-if="help === 'layers'" class="hint">{{ t('howToSoon') }}</p>
 
-  <div v-for="(l, i) in pit.layers" :key="i" class="card">
-    <div class="row">
-      <label class="field"><span>#{{ i + 1 }} · {{ t('thickness') }}</span>
-        <input type="number" inputmode="numeric" min="0" :value="l.thickness ?? ''" @change="num(l, 'thickness', $event)" /></label>
-    </div>
-    <p class="hint">{{ t('hardness') }}
-      <button type="button" class="info" @click="showHelp('hardness')" :aria-label="t('howTo')">ⓘ</button></p>
-    <p v-if="help === 'hardness'" class="hint">{{ t('howToSoon') }}</p>
-    <div class="grid6">
-      <button v-for="h in HARDNESS" :key="h" type="button" :class="['toggle', { on: l.hardness === h }]"
-        @click="pick(l, 'hardness', h)">{{ h }}</button>
-    </div>
-    <div class="grid" style="margin-top:10px">
-      <button v-for="m in MARKS" :key="m" type="button" :class="['toggle', { on: l.marks.includes(m) }]"
-        @click="toggleMark(l, m)">{{ t(`m_${m}`) }}</button>
-    </div>
-    <template v-if="draft.detailed">
-      <p class="hint">{{ t('grain') }}</p>
-      <div class="grid5">
-        <button v-for="g in GRAINS" :key="g" type="button" :class="['toggle', { on: l.grain === g }]"
-          @click="pick(l, 'grain', g)">{{ g }}</button>
+      <div v-for="(l, i) in pit.layers" :key="i" class="r-sub">
+        <div class="r-sub-head">
+          <span>#{{ i + 1 }}</span>
+          <button v-if="pit.layers.length > 1" type="button" class="icon-btn" :aria-label="t('remove')"
+            @click="pit.layers.splice(i, 1)"><Icon name="trash" size="16" /></button>
+        </div>
+        <label class="r-field"><span>{{ t('thickness') }}</span>
+          <input class="r-input" type="number" inputmode="numeric" min="0" :value="l.thickness ?? ''" @change="num(l, 'thickness', $event)" /></label>
+        <p class="r-label">{{ t('hardness') }}
+          <button type="button" class="r-help" @click="showHelp('hardness')" :aria-label="t('howTo')"><Icon name="info" size="14" /></button></p>
+        <p v-if="help === 'hardness'" class="hint">{{ t('howToSoon') }}</p>
+        <div class="opts opts-6">
+          <button v-for="h in HARDNESS" :key="h" type="button" :class="['opt', { on: l.hardness === h }]"
+            @click="pick(l, 'hardness', h)">{{ h }}</button>
+        </div>
+        <div class="opts r-gap">
+          <button v-for="m in MARKS" :key="m" type="button" :class="['opt', { on: l.marks.includes(m) }]"
+            @click="toggleMark(l, m)">{{ t(`m_${m}`) }}</button>
+        </div>
+        <template v-if="draft.detailed">
+          <p class="r-label">{{ t('grain') }}</p>
+          <div class="opts opts-5">
+            <button v-for="g in GRAINS" :key="g" type="button" :class="['opt', { on: l.grain === g }]"
+              @click="pick(l, 'grain', g)">{{ g }}</button>
+          </div>
+          <p class="r-label">{{ t('wetness') }}</p>
+          <div class="opts opts-5">
+            <button v-for="w in WETNESS" :key="w" type="button" :class="['opt', { on: l.wetness === w }]"
+              @click="pick(l, 'wetness', w)">{{ w }}</button>
+          </div>
+          <div class="r-row">
+            <label class="r-field"><span>{{ t('grainSize') }}</span>
+              <input class="r-input" type="number" inputmode="decimal" step="0.25" :value="l.grainSize ?? ''" @change="num(l, 'grainSize', $event)" /></label>
+            <label class="r-field"><span>{{ t('density') }}</span>
+              <input class="r-input" type="number" inputmode="numeric" :value="l.density ?? ''" @change="num(l, 'density', $event)" /></label>
+          </div>
+        </template>
       </div>
-      <p class="hint">{{ t('wetness') }}</p>
-      <div class="grid5">
-        <button v-for="w in WETNESS" :key="w" type="button" :class="['toggle', { on: l.wetness === w }]"
-          @click="pick(l, 'wetness', w)">{{ w }}</button>
-      </div>
-      <div class="row">
-        <label class="field"><span>{{ t('grainSize') }}</span>
-          <input type="number" inputmode="decimal" step="0.25" :value="l.grainSize ?? ''" @change="num(l, 'grainSize', $event)" /></label>
-        <label class="field"><span>{{ t('density') }}</span>
-          <input type="number" inputmode="numeric" :value="l.density ?? ''" @change="num(l, 'density', $event)" /></label>
-      </div>
-    </template>
-    <button v-if="pit.layers.length > 1" type="button" class="btn danger wide" @click="pit.layers.splice(i, 1)">{{ t('remove') }}</button>
-  </div>
-  <button type="button" class="btn wide" @click="pit.layers.push(newLayer())">{{ t('addLayer') }}</button>
+      <button type="button" class="r-add" @click="pit.layers.push(newLayer())"><Icon name="plus" size="16" />{{ t('addLayerShort') }}</button>
+    </FormSection>
 
-  <h2>{{ t('tests') }}</h2>
-  <div v-for="(x, i) in pit.tests" :key="i" class="card">
-    <div class="grid4">
-      <button v-for="ty in TEST_TYPES" :key="ty" type="button" :class="['toggle', { on: x.type === ty }]"
-        @click="x.type = ty; x.code = null">{{ ty }}</button>
-    </div>
-    <p class="hint">{{ t('result') }}
-      <button type="button" class="info" @click="showHelp('test-' + x.type)" :aria-label="t('howTo')">ⓘ</button></p>
-    <p v-if="help === 'test-' + x.type" class="hint">{{ t('howToSoon') }}</p>
-    <div class="grid4">
-      <button v-for="c in CODES[x.type]" :key="c" type="button" :class="['toggle', { on: x.code === c }]"
-        @click="pick(x, 'code', c)">{{ c }}</button>
-    </div>
-    <div class="row">
-      <label v-if="x.type !== 'PST' && x.type !== 'RB'" class="field"><span>{{ t('taps') }}</span>
-        <input type="number" inputmode="numeric" min="0" max="35" :value="x.taps ?? ''" @change="num(x, 'taps', $event)" /></label>
-      <label v-if="x.type === 'PST'" class="field"><span>{{ t('cutLength') }}</span>
-        <input type="number" inputmode="numeric" :value="x.cut ?? ''" @change="num(x, 'cut', $event)" /></label>
-      <label v-if="x.type === 'PST'" class="field"><span>{{ t('columnLength') }}</span>
-        <input type="number" inputmode="numeric" :value="x.column ?? ''" @change="num(x, 'column', $event)" /></label>
-      <label class="field"><span>{{ t('depthCm') }}</span>
-        <input type="number" inputmode="numeric" min="0" :value="x.depth ?? ''" @change="num(x, 'depth', $event)" /></label>
-    </div>
-    <template v-if="draft.detailed && (x.type === 'CT' || x.type === 'ECT')">
-      <p class="hint">{{ t('fracture') }}</p>
-      <div class="grid5">
-        <button v-for="f in FRACTURE" :key="f" type="button" :class="['toggle', { on: x.fracture === f }]"
-          @click="pick(x, 'fracture', f)">{{ f }}</button>
+    <FormSection icon="test" :title="t('tests')" :summary="sum.tests">
+      <div v-for="(x, i) in pit.tests" :key="i" class="r-sub">
+        <div class="r-sub-head">
+          <div class="opts opts-4 r-grow">
+            <button v-for="ty in TEST_TYPES" :key="ty" type="button" :class="['opt', { on: x.type === ty }]"
+              @click="x.type = ty; x.code = null">{{ ty }}</button>
+          </div>
+          <button v-if="pit.tests.length > 1" type="button" class="icon-btn" :aria-label="t('remove')"
+            @click="pit.tests.splice(i, 1)"><Icon name="trash" size="16" /></button>
+        </div>
+        <p class="r-label">{{ t('result') }}
+          <button type="button" class="r-help" @click="showHelp('test-' + x.type)" :aria-label="t('howTo')"><Icon name="info" size="14" /></button></p>
+        <p v-if="help === 'test-' + x.type" class="hint">{{ t('howToSoon') }}</p>
+        <div class="opts opts-4">
+          <button v-for="c in CODES[x.type]" :key="c" type="button" :class="['opt', { on: x.code === c }]"
+            @click="pick(x, 'code', c)">{{ c }}</button>
+        </div>
+        <div class="r-row">
+          <label v-if="x.type !== 'PST' && x.type !== 'RB'" class="r-field"><span>{{ t('taps') }}</span>
+            <input class="r-input" type="number" inputmode="numeric" min="0" max="35" :value="x.taps ?? ''" @change="num(x, 'taps', $event)" /></label>
+          <label v-if="x.type === 'PST'" class="r-field"><span>{{ t('cutLength') }}</span>
+            <input class="r-input" type="number" inputmode="numeric" :value="x.cut ?? ''" @change="num(x, 'cut', $event)" /></label>
+          <label v-if="x.type === 'PST'" class="r-field"><span>{{ t('columnLength') }}</span>
+            <input class="r-input" type="number" inputmode="numeric" :value="x.column ?? ''" @change="num(x, 'column', $event)" /></label>
+          <label class="r-field"><span>{{ t('depthCm') }}</span>
+            <input class="r-input" type="number" inputmode="numeric" min="0" :value="x.depth ?? ''" @change="num(x, 'depth', $event)" /></label>
+        </div>
+        <template v-if="draft.detailed && (x.type === 'CT' || x.type === 'ECT')">
+          <p class="r-label">{{ t('fracture') }}</p>
+          <div class="opts opts-5">
+            <button v-for="f in FRACTURE" :key="f" type="button" :class="['opt', { on: x.fracture === f }]"
+              @click="pick(x, 'fracture', f)">{{ f }}</button>
+          </div>
+        </template>
+        <p class="test-label">{{ testLabel(x) }}</p>
       </div>
-    </template>
-    <p class="test-label">{{ testLabel(x) }}</p>
-    <button v-if="pit.tests.length > 1" type="button" class="btn danger wide" @click="pit.tests.splice(i, 1)">{{ t('remove') }}</button>
-  </div>
-  <button type="button" class="btn wide" @click="pit.tests.push(newTest(draft.detailed ? 'CT' : 'ECT'))">+ {{ t('tests') }}</button>
+      <button type="button" class="r-add" @click="pit.tests.push(newTest(draft.detailed ? 'CT' : 'ECT'))"><Icon name="plus" size="16" />{{ t('addTest') }}</button>
+    </FormSection>
+  </template>
 
-  <template v-if="draft.detailed">
-    <h2>{{ t('temps') }}</h2>
-    <div v-for="(x, i) in pit.temps" :key="i" class="row">
-      <label class="field"><span>{{ t('depthCm') }}</span>
-        <input type="number" inputmode="numeric" :value="x.depth ?? ''" @change="num(x, 'depth', $event)" /></label>
-      <label class="field"><span>{{ t('tempC') }}</span>
-        <input type="number" inputmode="decimal" step="0.1" :value="x.t ?? ''" @change="num(x, 't', $event)" /></label>
-    </div>
-    <button type="button" class="btn wide" @click="pit.temps.push({ depth: null, t: null })">{{ t('addTemp') }}</button>
+  <template v-else>
+    <FormSection icon="thermo" :title="t('temps')" :summary="sum.temps" :open="false">
+      <div v-for="(x, i) in pit.temps" :key="i" class="r-row">
+        <label class="r-field"><span>{{ t('depthCm') }}</span>
+          <input class="r-input" type="number" inputmode="numeric" :value="x.depth ?? ''" @change="num(x, 'depth', $event)" /></label>
+        <label class="r-field"><span>{{ t('tempC') }}</span>
+          <input class="r-input" type="number" inputmode="decimal" step="0.1" :value="x.t ?? ''" @change="num(x, 't', $event)" /></label>
+      </div>
+      <button type="button" class="r-add" @click="pit.temps.push({ depth: null, t: null })"><Icon name="plus" size="16" />{{ t('addTempShort') }}</button>
+    </FormSection>
   </template>
 </template>

@@ -4,6 +4,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { GREECE, START_ZOOM, createMap, gpsElement, maplibregl } from '../lib/mapbase.js'
 import { lang, t } from '../lib/i18n.js'
+import Icon from './Icon.vue'
 
 const props = defineProps({ draft: Object, readonly: Boolean })
 const emit = defineEmits(['moved'])
@@ -84,8 +85,8 @@ watch(expanded, async () => { await nextTick(); map.resize() })
 <template>
   <div :class="['locmap', { expanded }]">
     <div ref="mapEl" class="locmap-map"></div>
-    <button class="chip chip-map locmap-expand" @click="expanded = !expanded">
-      {{ expanded ? '✕ ' + t('collapseMap') : '⤢' }}
+    <button class="chip chip-map locmap-expand" :aria-label="expanded ? t('collapseMap') : t('expandMap')" @click="expanded = !expanded">
+      <Icon :name="expanded ? 'close' : 'expand'" size="18" /><span v-if="expanded">{{ t('collapseMap') }}</span>
     </button>
   </div>
   <div class="loc-line">
@@ -97,7 +98,8 @@ watch(expanded, async () => { await nextTick(); map.resize() })
       </span>
     </template>
     <template v-else-if="gpsState === 'error'">{{ t('gpsError') }}</template>
-    <template v-else>🛰️ {{ t('locating') }}</template>
+    <template v-else><Icon name="target" size="14" class="inline-icon" /> {{ t('locating') }}</template>
   </div>
-  <button v-if="!readonly && draft.location?.source === 'map'" class="btn wide" @click="backToGps">◎ {{ t('backToGps') }}</button>
+  <button v-if="!readonly && draft.location?.source === 'map'" class="btn-sm wide-sm" @click="backToGps">
+    <Icon name="target" size="16" />{{ t('backToGps') }}</button>
 </template>

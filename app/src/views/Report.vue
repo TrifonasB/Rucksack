@@ -8,11 +8,13 @@ import LocationMap from '../components/LocationMap.vue'
 import MediaBar from '../components/MediaBar.vue'
 import ConditionsForm from '../components/ConditionsForm.vue'
 import PitForm from '../components/PitForm.vue'
+import FormSection from '../components/FormSection.vue'
+import Icon from '../components/Icon.vue'
 import { deleteDraft, loadDraft, newDraft, saveDraft } from '../lib/drafts.js'
 import { submitDraft } from '../lib/submit.js'
 import { terrainAt } from '../lib/terrain.js'
 import { needsConsent, session } from '../lib/supabase.js'
-import { t } from '../lib/i18n.js'
+import { lang, t } from '../lib/i18n.js'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -30,6 +32,14 @@ const observedLocal = computed({
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
   },
   set: (v) => { draft.value.observedAt = new Date(v).toISOString() },
+})
+
+const whenText = computed(() => new Date(draft.value.observedAt).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
+  { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))
+const posText = computed(() => {
+  const a = draft.value.auto, o = draft.value.override
+  const el = o.elevation_m ?? a.elevation_m, sl = o.slope_deg ?? a.slope_deg
+  return [el != null && `${el} m`, sl != null && `${sl}°`].filter(Boolean).join(' · ')
 })
 
 onMounted(async () => {
@@ -89,60 +99,76 @@ async function remove() {
 </script>
 
 <template>
-  <template v-if="draft">
-    <div v-if="sent" class="status ok">✅ {{ t('sentOk') }}</div>
+  <div v-if="draft" class="report">
+    <p v-if="sent" class="r-banner ok"><Icon name="check" size="16" />{{ t('sentOk') }}</p>
 
     <LocationMap :draft="draft" :readonly="sent" @moved="onMoved" />
-    <p class="hint" v-if="autoState === 'failed'">{{ t('autoFailed') }}</p>
+    <p class="fine" v-if="autoState === 'failed'">{{ t('autoFailed') }}</p>
 
-    <fieldset :disabled="sent" class="plain">
-      <div class="seg">
-        <button type="button" :class="['toggle', { on: draft.report === 'conditions' }]" @click="draft.report = 'conditions'">
-          🌤️ {{ t('conditions') }}</button>
-        <button type="button" :class="['toggle', { on: draft.report === 'pit' }]" @click="draft.report = 'pit'">
-          🕳️ {{ t('pitTests') }}</button>
-      </div>
-      <div class="seg seg-small">
-        <button type="button" :class="['toggle', { on: !draft.detailed }]" @click="draft.detailed = false">{{ t('quick') }}</button>
-        <button type="button" :class="['toggle', { on: draft.detailed }]" @click="draft.detailed = true">{{ t('detailed') }}</button>
+    <fieldset :disabled="sent" class="plain r-stack">
+      <!-- Report type -->
+      <div class="r-tabs" role="tablist">
+        <button type="button" role="tab" :aria-selected="draft.report === 'conditions'"
+          :class="{ on: draft.report === 'conditions' }" @click="draft.report = 'conditions'">
+          <Icon name="snow" size="18" />{{ t('conditions') }}</button>
+        <button type="button" role="tab" :aria-selected="draft.report === 'pit'"
+          :class="{ on: draft.report === 'pit' }" @click="draft.report = 'pit'">
+          <Icon name="pit" size="18" />{{ t('pitTests') }}</button>
       </div>
 
       <MediaBar :draft="draft" :readonly="sent" />
 
-      <ConditionsForm v-if="draft.report === 'conditions'" :draft="draft" />
-      <PitForm v-else :draft="draft" />
+      <!-- Quick report: the essentials -->
+      <ConditionsForm v-if="draft.report === 'conditions'" :draft="draft" part="quick" />
+      <PitForm v-else :draft="draft" part="quick" />
 
-      <h2>{{ t('notes') }}</h2>
-      <textarea v-model="draft.notes"></textarea>
+      <FormSection icon="note" :title="t('notes')" :summary="draft.notes ? draft.notes.slice(0, 30) : ''" :open="!!draft.notes">
+        <textarea class="r-input r-text" v-model="draft.notes" :placeholder="t('notesHint')"></textarea>
+      </FormSection>
 
-      <h2>{{ t('when') }}</h2>
-      <input type="datetime-local" v-model="observedLocal" />
+      <!-- The rest, behind "More details" -->
+      <button type="button" :class="['r-more', { open: draft.detailed }]" @click="draft.detailed = !draft.detailed">
+        {{ draft.detailed ? t('fewerDetails') : t('moreDetails') }}<Icon name="more" size="16" />
+      </button>
 
-      <details>
-        <summary>{{ t('details') }}</summary>
-        <div class="row">
-          <label class="field"><span>{{ t('elevation') }}</span>
-            <input type="number" inputmode="numeric" :placeholder="draft.auto.elevation_m ?? ''"
-              :value="draft.override.elevation_m ?? ''" @change="overrideValue('elevation_m', $event)" /></label>
-          <label class="field"><span>{{ t('slope') }}</span>
-            <input type="number" inputmode="numeric" :placeholder="draft.auto.slope_deg ?? ''"
-              :value="draft.override.slope_deg ?? ''" @change="overrideValue('slope_deg', $event)" /></label>
-          <label class="field"><span>{{ t('aspect') }}</span>
-            <input type="number" inputmode="numeric" :placeholder="draft.auto.aspect_deg ?? ''"
-              :value="draft.override.aspect_deg ?? ''" @change="overrideValue('aspect_deg', $event)" /></label>
-        </div>
-        <p class="hint">{{ t('auto') }}: Copernicus GLO-90 (Open-Meteo)</p>
-        <label class="check"><input type="checkbox" v-model="draft.blur" /> {{ t('blur') }}</label>
-      </details>
+      <template v-if="draft.detailed">
+        <ConditionsForm v-if="draft.report === 'conditions'" :draft="draft" part="more" />
+        <PitForm v-else :draft="draft" part="more" />
+
+        <FormSection icon="clock" :title="t('when')" :summary="whenText" :open="false">
+          <input class="r-input" type="datetime-local" v-model="observedLocal" />
+        </FormSection>
+
+        <FormSection icon="pin" :title="t('positionDetails')" :summary="posText" :open="false">
+          <div class="r-row r-row-3">
+            <label class="r-field"><span>{{ t('elevation') }}</span>
+              <input class="r-input" type="number" inputmode="numeric" :placeholder="draft.auto.elevation_m ?? ''"
+                :value="draft.override.elevation_m ?? ''" @change="overrideValue('elevation_m', $event)" /></label>
+            <label class="r-field"><span>{{ t('slope') }}</span>
+              <input class="r-input" type="number" inputmode="numeric" :placeholder="draft.auto.slope_deg ?? ''"
+                :value="draft.override.slope_deg ?? ''" @change="overrideValue('slope_deg', $event)" /></label>
+            <label class="r-field"><span>{{ t('aspect') }}</span>
+              <input class="r-input" type="number" inputmode="numeric" :placeholder="draft.auto.aspect_deg ?? ''"
+                :value="draft.override.aspect_deg ?? ''" @change="overrideValue('aspect_deg', $event)" /></label>
+          </div>
+          <p class="fine">{{ t('autoFrom') }} Copernicus GLO-90 (Open-Meteo)</p>
+          <label class="consent-row acct-row r-check"><input type="checkbox" class="tick" v-model="draft.blur" />
+            <span class="acct-row-text">{{ t('blur') }}</span></label>
+        </FormSection>
+      </template>
     </fieldset>
 
-    <div v-if="message" :class="['status', message.kind]">{{ message.text }}</div>
-    <p v-if="!session && !sent" class="hint"><router-link to="/account">{{ t('signIn') }}</router-link></p>
+    <p v-if="message" :class="['r-banner', message.kind]">{{ message.text }}</p>
+    <p v-if="!session && !sent" class="fine"><router-link to="/account">{{ t('signIn') }}</router-link></p>
 
-    <button v-if="!sent" class="big primary" :disabled="busy" @click="send">
-      {{ busy ? t('sending') : `📤 ${t('send')}` }}
-    </button>
-    <button v-if="!sent" class="btn wide" @click="router.push('/')">💾 {{ t('done') }}</button>
-    <button class="btn danger wide" @click="remove">{{ confirmDelete ? t('confirmDelete') : t('deleteDraft') }}</button>
-  </template>
+    <div class="r-actions">
+      <button v-if="!sent" class="btn-sm primary r-send" :disabled="busy" @click="send">
+        <Icon name="send" size="16" />{{ busy ? t('sending') : t('send') }}</button>
+      <div class="r-actions-row">
+        <button v-if="!sent" class="btn-sm" @click="router.push('/')"><Icon name="drafts" size="16" />{{ t('finishLater') }}</button>
+        <button :class="['btn-sm', 'danger', { armed: confirmDelete }]" @click="remove">
+          <Icon name="trash" size="16" />{{ confirmDelete ? t('confirmDelete') : t('deleteDraft') }}</button>
+      </div>
+    </div>
+  </div>
 </template>
