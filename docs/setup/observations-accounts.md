@@ -87,7 +87,7 @@ Free plan, as of this check: 500 MB database, 1 GB file storage, 5 GB transfer a
    ```json
    [
      {
-       "AllowedOrigins": ["https://trifonasb.github.io", "http://localhost:5173"],
+       "AllowedOrigins": ["https://trifonasb.github.io", "http://localhost:5173", "http://localhost:5181"],
        "AllowedMethods": ["PUT", "GET", "HEAD"],
        "AllowedHeaders": ["content-type"],
        "MaxAgeSeconds": 3600
