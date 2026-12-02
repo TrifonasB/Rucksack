@@ -279,6 +279,22 @@ a.acct-row { text-decoration: none; }
 .consent-actions { display: flex; flex-direction: column; gap: 8px; }
 .consent-go { min-height: 44px; font-size: 15px; }
 
+/* Map settings: rows with line icons; terrain filter blocks (dial, slope chips, elevation slider) */
+.row-label { display: inline-flex; align-items: center; gap: 10px; }
+.row-label.strong { font-weight: 700; }
+.f-block { padding: 12px 0 4px; border-top: 1px solid var(--line); margin-top: 8px; }
+.f-label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+.f-value { margin-left: auto; color: var(--text); font-weight: 600; font-size: 13px; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-opt { min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--line); background: transparent;
+  color: var(--text); font-size: 13px; cursor: pointer; }
+.chip-opt.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+.chip-opt.flat.on { background: rgb(60, 170, 130); border-color: rgb(60, 170, 130); color: #fff; }
+.range-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.hint.center { text-align: center; }
+.legend-item .icon { color: var(--muted); }
+.legend-asp { display: inline-flex; align-items: center; gap: 3px; }
+
 /* Report period in the settings sheet: a compact segmented control */
 .period-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px;
   border-top: 1px solid var(--line); }

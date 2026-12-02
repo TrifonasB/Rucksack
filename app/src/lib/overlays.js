@@ -13,8 +13,20 @@ const EARTH = 40075016.686
 // Short form on the map; the full Copernicus acknowledgement is on the Credits page (#/credits)
 export const DEM_ATTRIBUTION = 'Terrain: <a href="https://mapterhorn.com/attribution">Mapterhorn</a> · <a href="#/credits">Copernicus</a>'
 
-export const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].map((name) => ({ name }))
-const FILTER_RGB = [230, 20, 60]
+// Aspect colours: the filter paints matching slopes in their aspect's colour (the dial is the legend)
+export const ASPECTS = [
+  { name: 'N', color: [40, 90, 230] },
+  { name: 'NE', color: [0, 170, 210] },
+  { name: 'E', color: [40, 180, 90] },
+  { name: 'SE', color: [150, 200, 40] },
+  { name: 'S', color: [240, 200, 0] },
+  { name: 'SW', color: [250, 140, 0] },
+  { name: 'W', color: [225, 50, 50] },
+  { name: 'NW', color: [180, 70, 200] },
+]
+export const FLAT_RGB = [60, 170, 130] // gentle ground (the "Flat" slope option): one calm colour, aspect ignored
+export const FLAT_MAX = 25 // degrees: below this, terrain is generally too gentle to release
+const NO_ASPECT_BELOW = 5 // degrees: on near-flat ground the aspect is just noise
 
 // Latitude of a pixel row in a web-mercator tile
 function rowLat(z, y, row, size) {
@@ -75,18 +87,27 @@ function blur(h, size, r) {
 
 // Painters: (heights, size, z, y, params, out RGBA)
 const PAINTERS = {
-  // Slopes at least `s` facing one of `a`, at or above `e` (optional). Slope and aspect come from
-  // lightly smoothed heights (less speckle); the elevation test uses the real heights.
-  // Set by hand now; later filled from the forecast ("where today's problems are").
+  // Slopes between `s` and `S` degrees, facing one of `a` (empty = any), between elevations `e` and `x`
+  // (each optional), painted in their aspect's colour. `m=flat`: gentle ground in one colour, aspect
+  // ignored. Slope and aspect come from lightly smoothed heights (less speckle); the elevation test
+  // uses the real heights. Set by hand now; later filled from the forecast ("where today's problems are").
   filter(h, size, z, y, p, out) {
     const want = new Set((p.get('a') || '').split(',').filter(Boolean))
-    const minSlope = Number(p.get('s'))
+    const minSlope = Number(p.get('s') || 0)
+    const maxSlope = p.get('S') ? Number(p.get('S')) : 91
     const minElev = p.get('e') ? Number(p.get('e')) : null
+    const maxElev = p.get('x') ? Number(p.get('x')) : null
+    const flat = p.get('m') === 'flat'
     gradient(blur(h, size, 1), size, z, y, (i, slope, aspect) => {
-      if (slope < minSlope) return
+      if (slope < minSlope || slope >= maxSlope) return
       if (minElev != null && h[i] < minElev) return
-      if (want.size && !want.has(ASPECTS[Math.round(aspect / 45) % 8].name)) return
-      set(out, i, FILTER_RGB)
+      if (maxElev != null && h[i] > maxElev) return
+      if (h[i] <= 0) return // sea
+      if (flat) { set(out, i, FLAT_RGB); return }
+      if (slope < NO_ASPECT_BELOW) return
+      const a = ASPECTS[Math.round(aspect / 45) % 8]
+      if (want.size && !want.has(a.name)) return
+      set(out, i, a.color)
     })
   },
 }

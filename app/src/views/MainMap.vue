@@ -1,13 +1,15 @@
 <!-- Main screen: the map (O-20). Pins of published observations, background switch, menu, one ➕ (O-21).
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, featureBounds, gpsElement, initialBase, maplibregl,
   pinElement, rememberBase, setBase as showBase, setMapLang,
 } from '../lib/mapbase.js'
-import { ASPECTS, addOverlay, removeOverlay } from '../lib/overlays.js'
+import { ASPECTS, FLAT_MAX, FLAT_RGB, addOverlay, removeOverlay } from '../lib/overlays.js'
+import AspectDial from '../components/AspectDial.vue'
+import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
@@ -30,13 +32,35 @@ let me = null
 
 // Terrain filter (O-24), remembered on this phone. It replaced the separate slope, aspect and
 // elevation layers (2026-12-02): one filter covers all three.
-const ELEV_CHOICES = [1600, 1800, 2000, 2200]
+// slope: 'all' | 'flat' (gentle ground, < FLAT_MAX) | a minimum angle; elevation: a min-max band in
+// metres (null at either end = no limit)
+const ELEV_MIN = 0, ELEV_MAX = 3000, ELEV_STEP = 100
+const SLOPE_OPTIONS = ['all', 'flat', 27, 30, 35, 40]
 function storedOverlays() {
   try { return JSON.parse(localStorage.getItem('overlays')) || {} } catch { return {} }
 }
-const DEFAULT_FILTER = { on: false, aspects: ['N', 'NE', 'E'], minSlope: 30, minElev: null }
+const DEFAULT_FILTER = { on: false, aspects: ['N', 'NE', 'E'], slope: 30, minElev: null, maxElev: null }
 const stored = storedOverlays()
-const ov = ref({ filter: { ...DEFAULT_FILTER, ...(stored.filter || {}) } })
+const storedFilter = { ...(stored.filter || {}) }
+if (storedFilter.slope == null && storedFilter.minSlope != null) storedFilter.slope = storedFilter.minSlope // older phones
+delete storedFilter.minSlope
+const ov = ref({ filter: { ...DEFAULT_FILTER, ...storedFilter } })
+const elevLow = computed({
+  get: () => ov.value.filter.minElev ?? ELEV_MIN,
+  set: (v) => setFilter('minElev', v <= ELEV_MIN ? null : v),
+})
+const elevHigh = computed({
+  get: () => ov.value.filter.maxElev ?? ELEV_MAX,
+  set: (v) => setFilter('maxElev', v >= ELEV_MAX ? null : v),
+})
+const fmtM = (v) => `${v.toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR')} m`
+const elevText = computed(() => {
+  const { minElev: lo, maxElev: hi } = ov.value.filter
+  if (lo == null && hi == null) return t('any')
+  if (hi == null) return `> ${fmtM(lo)}`
+  if (lo == null) return `< ${fmtM(hi)}`
+  return `${fmtM(lo)} – ${fmtM(hi)}`
+})
 const zoom = ref(START_ZOOM)
 
 // What the map shows (remembered on this phone): range names, the range highlight (fill), field reports.
@@ -82,31 +106,39 @@ watch(() => sheet.value, (s) => {
   }
 })
 
-// Compass layout for the aspect rose (null = centre cell)
-const ROSE = ['NW', 'N', 'NE', 'W', null, 'E', 'SW', 'S', 'SE']
-const SLOPE_MIN_CHOICES = [27, 30, 35, 40]
-
 // The filter sits under the labels
+function filterParams(f) {
+  const slope = f.slope === 'flat' ? { s: 0, S: FLAT_MAX, m: 'flat' } : f.slope === 'all' ? { s: 0 } : { s: f.slope }
+  return { a: f.aspects.join(','), ...slope, e: f.minElev, x: f.maxElev }
+}
 function applyOverlays() {
   removeOverlay(map, 'filter')
   const f = ov.value.filter
-  if (f.on) addOverlay(map, 'filter', { a: f.aspects.join(','), s: f.minSlope, e: f.minElev }, FIRST_LABEL)
+  if (f.on) addOverlay(map, 'filter', filterParams(f), FIRST_LABEL)
   // Dim the range tint under the filter so its colour stays true
   applyRangeOpacity()
   try { localStorage.setItem('overlays', JSON.stringify(ov.value)) } catch { /* private mode */ }
 }
-function toggleFilterAspect(a) {
-  const arr = ov.value.filter.aspects
-  const i = arr.indexOf(a)
-  if (i >= 0) arr.splice(i, 1); else arr.push(a)
-  applyOverlays()
+// Repaint the filter at most once per frame while a slider is dragged
+let repaint = null
+function setFilter(key, v) {
+  ov.value.filter[key] = v
+  cancelAnimationFrame(repaint)
+  repaint = requestAnimationFrame(applyOverlays)
 }
-function setFilter(key, v) { ov.value.filter[key] = v; applyOverlays() }
+const slopeText = (s) => (s === 'all' ? t('slopeAll') : s === 'flat' ? t('slopeFlat') : `≥ ${s}°`)
+// Legend: the selected aspects as coloured dots, then slope and elevation in words
+const legendAspects = computed(() => {
+  const f = ov.value.filter
+  if (f.slope === 'flat') return []
+  return ASPECTS.filter((a) => !f.aspects.length || f.aspects.includes(a.name))
+})
 function filterSummary() {
   const f = ov.value.filter
-  const asp = f.aspects.length && f.aspects.length < 8 ? ASPECTS.map((a) => a.name).filter((n) => f.aspects.includes(n)).join(' ') : t('allAspects')
-  return `${asp} · ≥ ${f.minSlope}°${f.minElev ? ` · > ${f.minElev} m` : ''}`
+  const asp = f.slope === 'flat' ? '' : (f.aspects.length && f.aspects.length < 8 ? '' : `${t('allAspects')} · `)
+  return `${asp}${slopeText(f.slope)}${f.minElev != null || f.maxElev != null ? ` · ${elevText.value}` : ''}`
 }
+const rgbCss = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
 const anyOverlay = () => ov.value.filter.on
 
 // Ranges (O-27, O-28) and the range panel (O-25): no rating yet, recent observations in the range
@@ -344,9 +376,9 @@ async function newReport() {
       </div>
 
       <!-- What the map shows -->
-      <div v-for="row in [['labels', '🏷️', 'showLabels'], ['highlight', '🟧', 'showHighlight'], ['reports', '📍', 'showReports']]"
+      <div v-for="row in [['labels', 'tag', 'showLabels'], ['highlight', 'area', 'showHighlight'], ['reports', 'pin', 'showReports']]"
         :key="row[0]" class="show-row">
-        <span>{{ row[1] }} {{ t(row[2]) }}</span>
+        <span class="row-label"><Icon :name="row[1]" size="18" class="muted" />{{ t(row[2]) }}</span>
         <button :class="['switch', { on: show[row[0]] }]" role="switch" :aria-checked="show[row[0]]" :aria-label="t(row[2])"
           @click="toggleShow(row[0])"><span></span></button>
       </div>
@@ -360,38 +392,47 @@ async function newReport() {
       <p v-if="show.labels && show.reports" class="hint">{{ t('showBoth') }}</p>
 
       <div class="filter-head">
-        <h2>🎯 {{ t('terrainFilter') }}</h2>
+        <span class="row-label strong"><Icon name="filter" size="18" />{{ t('terrainFilter') }}</span>
         <button :class="['switch', { on: ov.filter.on }]" role="switch" :aria-checked="ov.filter.on"
           :aria-label="t('terrainFilter')" @click="setFilter('on', !ov.filter.on)"><span></span></button>
       </div>
       <p v-if="!ov.filter.on" class="hint">{{ t('filterWhat') }}</p>
       <template v-if="ov.filter.on">
-        <p class="hint">{{ t('aspectPick') }}</p>
-        <div class="rose">
-          <template v-for="(a, i) in ROSE" :key="i">
-            <button v-if="a" :class="['toggle', { on: ov.filter.aspects.includes(a) }]" @click="toggleFilterAspect(a)">{{ a }}</button>
-            <span v-else class="rose-centre">🧭</span>
-          </template>
+        <div class="f-block">
+          <div class="f-label"><Icon name="compass" size="16" />{{ t('aspectPick') }}</div>
+          <AspectDial :model-value="ov.filter.aspects" :disabled="ov.filter.slope === 'flat'"
+            @update:model-value="(v) => setFilter('aspects', v)" />
+          <p v-if="ov.filter.slope === 'flat'" class="hint center">{{ t('flatNoAspect') }}</p>
         </div>
-        <p class="hint">{{ t('minSlope') }}</p>
-        <div class="grid4">
-          <button v-for="s in SLOPE_MIN_CHOICES" :key="s" :class="['toggle', { on: ov.filter.minSlope === s }]"
-            @click="setFilter('minSlope', s)">≥ {{ s }}°</button>
+
+        <div class="f-block">
+          <div class="f-label"><Icon name="slope" size="16" />{{ t('slopeLabel') }}</div>
+          <div class="chips-row" role="radiogroup" :aria-label="t('slopeLabel')">
+            <button v-for="s in SLOPE_OPTIONS" :key="s" :class="['chip-opt', { on: ov.filter.slope === s, flat: s === 'flat' }]"
+              role="radio" :aria-checked="ov.filter.slope === s" @click="setFilter('slope', s)">{{ slopeText(s) }}</button>
+          </div>
         </div>
-        <p class="hint">{{ t('minElev') }}</p>
-        <div class="grid5">
-          <button :class="['toggle', { on: ov.filter.minElev == null }]" @click="setFilter('minElev', null)">{{ t('any') }}</button>
-          <button v-for="e in ELEV_CHOICES" :key="e" :class="['toggle', { on: ov.filter.minElev === e }]"
-            @click="setFilter('minElev', e)">{{ e }}</button>
+
+        <div class="f-block">
+          <div class="f-label"><Icon name="elevation" size="16" />{{ t('elevLabel') }}<span class="f-value">{{ elevText }}</span></div>
+          <RangeSlider v-model:low="elevLow" v-model:high="elevHigh" :min="ELEV_MIN" :max="ELEV_MAX" :step="ELEV_STEP"
+            :label-low="t('elevFrom')" :label-high="t('elevTo')" />
+          <div class="range-ends"><span>{{ fmtM(ELEV_MIN) }}</span><span>{{ fmtM(ELEV_MAX) }}</span></div>
         </div>
       </template>
       <p class="hint">{{ t('ovNote') }}</p>
     </div>
 
     <div v-if="anyOverlay() && !sheet" class="legend">
-      <p v-if="zoom < 9" class="legend-zoom">🔍 {{ t('ovZoomIn') }}</p>
+      <p v-if="zoom < 9" class="legend-zoom">{{ t('ovZoomIn') }}</p>
       <div class="legend-row">
-        <span class="legend-item"><i style="background: rgb(230,20,60)"></i>🎯 {{ filterSummary() }}</span>
+        <span class="legend-item"><Icon name="filter" size="14" />
+          <template v-if="ov.filter.slope === 'flat'"><i :style="{ background: rgbCss(FLAT_RGB) }"></i></template>
+          <template v-else-if="ov.filter.aspects.length && ov.filter.aspects.length < 8">
+            <span v-for="a in legendAspects" :key="a.name" class="legend-asp"><i :style="{ background: rgbCss(a.color) }"></i>{{ a.name }}</span>
+          </template>
+          <span>{{ filterSummary() }}</span>
+        </span>
       </div>
     </div>
     <div v-if="sheet === 'range' && range" class="sheet">
