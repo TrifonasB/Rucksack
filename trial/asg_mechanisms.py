@@ -199,8 +199,11 @@ def run_case(mountain: str, season: int, snowpack: str) -> int:
             tirol_ini(run_ini, smet_dir, sno_dir, out_dir, ini)
         rc, errors = run_snowpack(snowpack, run_ini, out_dir, end, begin)
         status = "ok" if rc == 0 and not errors else f"FAILED (exit {rc}, {len(errors)} errors)"
-        if status != "ok" and not errors:
-            # A crash (no logged error) stops every station after it: rerun one station at a time.
+        if status != "ok":
+            # A crash, or a logged SNOWPACK error ("Temperature out of bound", "transportVapourMass"),
+            # stops every station after it: rerun one station at a time, so the others run their full
+            # season and the failing one keeps its profiles up to the error (the signals then skip the
+            # days it has no profile for). Added 2026-12-02 after 9 ECMWF/Tirol runs stopped this way.
             crashed = []
             for sid, *_ in stations(mountain):
                 with open(os.path.join(out_dir, f"snowpack-{sid}.log"), "w", encoding="utf-8") as lf:
