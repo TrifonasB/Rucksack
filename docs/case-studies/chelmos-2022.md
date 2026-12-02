@@ -52,8 +52,8 @@ Season 2021-22 from 1 October, at the Chelmos summit point, N slopes at 2,000 an
 ## What we don't know yet
 
 - Exact release elevation and slope angle; avalanche type (slab, wet, loose) and size.
-- Weather before the day: new snow, wind, warming. The model can supply this.
 - Time of release.
+- Whether the slopes were really icy at the release (the chronicle) or soft over facets (the model).
 
 ## How it can be used
 
@@ -64,4 +64,5 @@ Season 2021-22 from 1 October, at the Chelmos summit point, N slopes at 2,000 an
 
 ## To do
 
-- Run SNOWPACK for Chelmos, season 2021-22, with the shortlist setups; read the N slopes at 2,000 and 2,300 m on 5 Feb 2022 (started 2026-12-02 via `trial/asg_mechanisms.py --season 2021 --mountain chelmos`).
+- ~~Run SNOWPACK for Chelmos 2021-22~~ done 2026-12-02 (above).
+- Ask the guides who did the recovery what the snow looked like at the crown (slab thickness, sugary grains under it): that would confirm or reject the model's answer.
