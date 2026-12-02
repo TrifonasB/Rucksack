@@ -76,7 +76,8 @@ async function isReviewer(uid: string) {
 
 async function ownObservation(uid: string, obsId: string) {
   if (!UUID.test(obsId)) throw new Fail(400, "bad observation_id")
-  const { data } = await admin.from("observations").select("id, observer_id").eq("id", obsId).maybeSingle()
+  const { data, error } = await admin.from("observations").select("id, observer_id").eq("id", obsId).maybeSingle()
+  if (error) throw new Fail(500, `database: ${error.message}`)
   if (!data || data.observer_id !== uid) throw new Fail(403, "not your report")
 }
 
@@ -121,8 +122,9 @@ async function confirm(uid: string, b: Record<string, unknown>) {
 async function view(uid: string | null, b: Record<string, unknown>) {
   const obsId = String(b.observation_id)
   if (!UUID.test(obsId)) throw new Fail(400, "bad observation_id")
-  const { data: obs } = await admin.from("observations").select("observer_id, status, blur_location")
+  const { data: obs, error: e0 } = await admin.from("observations").select("observer_id, status, blur_location")
     .eq("id", obsId).maybeSingle()
+  if (e0) throw new Fail(500, `database: ${e0.message}`)
   if (!obs) throw new Fail(404, "no such report")
   const full = !!uid && (obs.observer_id === uid || await isReviewer(uid))
   if (!full && obs.status !== "published") throw new Fail(403, "not published")
