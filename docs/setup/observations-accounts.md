@@ -126,7 +126,7 @@ The app never holds the R2 keys. A small Supabase function checks the login and 
 
 **Check:** send a test report with a photo; the thumbnail gets a ✓ and the photo shows on the review page.
 
-**Clean-up:** deleted reports and accounts remove the database rows at once; their files are removed by the function's `sweep` action, run by a reviewer (for now by hand, later weekly with the usage watch).
+**Clean-up:** deleted reports and accounts remove the database rows at once; their files are removed by the function's `sweep` action every Monday, by the `media-cleanup` job in `.github/workflows/usage-watch.yml` (privacy policy: within a week). It authenticates with **`CLEANUP_TOKEN`**: a random string of 40+ letters and digits, saved under that name both in Supabase (Edge Functions → Secrets) and in GitHub (Settings → Secrets and variables → Actions). Set up and tested 2026-12-02. A reviewer can also run `sweep` from the app's session at any time.
 
 ---
 
