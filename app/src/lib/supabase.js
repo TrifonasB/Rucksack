@@ -22,7 +22,7 @@ export const profileLoaded = ref(false)
 
 // Version of the privacy policy + terms (public/privacy.html, public/terms.html). Bump it when either
 // changes materially: everyone is asked to consent again (terms §6).
-export const CONSENT_VERSION = '2026-12-01'
+export const CONSENT_VERSION = '2026-12-02' // privacy v2: media, map providers
 export const needsConsent = computed(() => !!session.value && profileLoaded.value
   && profile.value?.consent_version !== CONSENT_VERSION)
 

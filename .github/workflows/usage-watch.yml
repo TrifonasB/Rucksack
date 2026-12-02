@@ -4,8 +4,11 @@
 #
 # Supabase: database size, file storage, users active in the last 30 days, via public.usage_report()
 #   (supabase/migrations/20261202000005_usage_report.sql), called with the SUPABASE_SECRET_KEY secret.
-# Cloudflare R2 is not checked here yet: it isn't switched on. Until it is, Cloudflare's own billing
-#   notification is the alert (docs/setup/observations-accounts.md, "Usage alerts").
+# Cloudflare R2 usage isn't checked here: Cloudflare's own billing notification is the alert
+#   (docs/setup/observations-accounts.md, "Usage alerts").
+# Media clean-up (privacy policy, "How long we keep data"): the media function's sweep removes files
+#   of deleted reports and accounts, and uploads never finished after a day. Same secret key; it must
+#   match the RUCKSACK_SECRET_KEY secret of the Supabase function.
 name: usage-watch
 
 on:
@@ -61,3 +64,26 @@ jobs:
           check "File storage" "$(jq -r .storage_bytes /tmp/usage.json)" "$LIMIT_STORAGE_BYTES" 1048576 MB
           check "Active users (30 days)" "$(jq -r .active_30d /tmp/usage.json)" "$LIMIT_MAU" 1 users
           exit $fail
+
+  media-cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: app/.env
+          sparse-checkout-cone-mode: false
+      - name: Remove media of deleted reports
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -a; . app/.env; set +a
+          code=$(curl -s -o /tmp/sweep.json -w '%{http_code}' -X POST \
+            "$VITE_SUPABASE_URL/functions/v1/media" \
+            -H "Authorization: Bearer $SUPABASE_SECRET_KEY" -H "apikey: $SUPABASE_SECRET_KEY" \
+            -H "Content-Type: application/json" -d '{"action":"sweep"}')
+          cat /tmp/sweep.json; echo
+          if [ "$code" != 200 ]; then
+            echo "::error::media sweep answered $code (is RUCKSACK_SECRET_KEY in Supabase the same key as this secret?)"; exit 1
+          fi
+          echo "### Media clean-up" >> "$GITHUB_STEP_SUMMARY"
+          echo "- removed $(jq -r .deleted /tmp/sweep.json) files; $(jq -r .waiting /tmp/sweep.json) unfinished uploads waiting a day" >> "$GITHUB_STEP_SUMMARY"

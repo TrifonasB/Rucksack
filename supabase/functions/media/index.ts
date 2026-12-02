@@ -14,7 +14,7 @@
 //   view    {observation_id} → {items:[{id, kind, mime, duration_s, url}]}  GET links, 1 hour
 //           owner and reviewers: everything; anyone else: published reports only, and no videos when
 //           the observer rounded their public position (videos keep the phone's location data)
-//   sweep   {} → {deleted, waiting}  reviewers only: removes files whose report no longer exists
+//   sweep   {} → {deleted, waiting}  reviewers, or the weekly job with the secret key: removes files whose report no longer exists
 //           (deleted reports and accounts, privacy policy) at once, and uploads never confirmed after a day
 
 import { createClient } from "npm:@supabase/supabase-js@2"
@@ -138,8 +138,18 @@ async function view(uid: string | null, b: Record<string, unknown>) {
   return { items, hidden: (rows ?? []).length - visible.length }
 }
 
-async function sweep(uid: string) {
-  if (!(await isReviewer(uid))) throw new Fail(403, "reviewers only")
+// The weekly GitHub job (usage-watch.yml) calls sweep with the project's secret key instead of a login.
+function isSystem(req: Request) {
+  const k = env("RUCKSACK_SECRET_KEY")
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "")
+  if (!k || token.length !== k.length) return false
+  let diff = 0
+  for (let i = 0; i < k.length; i++) diff |= k.charCodeAt(i) ^ token.charCodeAt(i)
+  return diff === 0
+}
+
+async function sweep(uid: string | null, system: boolean) {
+  if (!system && !(uid && await isReviewer(uid))) throw new Fail(403, "reviewers only")
   const { data: rows, error } = await admin.from("media").select("object_key")
   if (error) throw new Fail(500, `database: ${error.message}`)
   const known = new Set((rows ?? []).map((r) => r.object_key))
@@ -179,7 +189,7 @@ async function sweep(uid: string) {
 
 // Health check, safe to call by anyone: which code runs, which kind of key it has (never the key),
 // whether the database and the bucket answer.
-const VERSION = "2026-12-02.5"
+const VERSION = "2026-12-02.6"
 async function ping() {
   const k = env("RUCKSACK_SECRET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY")
   const keyKind = !k ? "none" : k.startsWith("sb_secret_") ? "secret key" : k.startsWith("sb_publishable_") ? "PUBLISHABLE key (wrong one)" : k.startsWith("eyJ") ? "legacy JWT key" : "unknown"
@@ -210,12 +220,13 @@ Deno.serve(async (req) => {
   try {
     const b = await req.json().catch(() => ({})) as Record<string, unknown>
     if (b.action === "ping") return reply(await ping())
+    if (b.action === "sweep" && isSystem(req)) return reply(await sweep(null, true))
     const user = await userOf(req)
     if (b.action === "view") return reply(await view(user?.id ?? null, b))
     if (!user) throw new Fail(401, "sign in first")
     if (b.action === "sign") return reply(await sign(user.id, b))
     if (b.action === "confirm") return reply(await confirm(user.id, b))
-    if (b.action === "sweep") return reply(await sweep(user.id))
+    if (b.action === "sweep") return reply(await sweep(user.id, false))
     throw new Fail(400, "unknown action")
   } catch (e) {
     const status = e instanceof Fail ? e.status : 500
