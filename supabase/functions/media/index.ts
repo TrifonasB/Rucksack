@@ -166,17 +166,28 @@ async function sweep(uid: string) {
 
 // Health check, safe to call by anyone: which code runs, which kind of key it has (never the key),
 // whether the database and the bucket answer.
-const VERSION = "2026-12-02.3"
+const VERSION = "2026-12-02.4"
 async function ping() {
   const k = env("RUCKSACK_SECRET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY")
   const keyKind = !k ? "none" : k.startsWith("sb_secret_") ? "secret key" : k.startsWith("sb_publishable_") ? "PUBLISHABLE key (wrong one)" : k.startsWith("eyJ") ? "legacy JWT key" : "unknown"
   const db = await admin.from("observations").select("id", { count: "exact", head: true })
-  const r2head = await r2.fetch(`${r2Base}?list-type=2&max-keys=1`).then((r) => r.status).catch((e) => String(e))
+  // R2 answers errors as XML with a <Code> and <Message>; neither contains the keys.
+  const r2head = await r2.fetch(`${r2Base}?list-type=2&max-keys=1`).then(async (r) => {
+    if (r.ok) return 200
+    const x = await r.text()
+    return `${r.status} ${x.match(/<Code>(.*?)<\/Code>/)?.[1] ?? ""}: ${x.match(/<Message>(.*?)<\/Message>/)?.[1] ?? ""}`
+  }).catch((e) => String(e))
   return {
     version: VERSION, keyFrom: env("RUCKSACK_SECRET_KEY") ? "RUCKSACK_SECRET_KEY" : "SUPABASE_SERVICE_ROLE_KEY", keyKind,
     database: db.error ? `error: ${db.error.message}` : `ok, ${db.count} reports visible`,
     bucket: r2head === 200 ? "ok" : `status ${r2head}`,
-    r2Secrets: ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"].filter((n) => !env(n)).join(", ") || "all set",
+    r2Missing: ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"].filter((n) => !env(n)).join(", ") || "none",
+    // Shapes only, never values: account ID is 32 hex characters, access key ID 32, secret 64
+    r2Shapes: {
+      accountId: /^[0-9a-f]{32}$/.test(env("R2_ACCOUNT_ID")) ? "ok" : `unexpected (${env("R2_ACCOUNT_ID").length} chars)`,
+      accessKeyId: `${env("R2_ACCESS_KEY_ID").length} chars`, secretKey: `${env("R2_SECRET_ACCESS_KEY").length} chars`,
+      bucket: env("R2_BUCKET") === "rucksack-media" ? "ok" : `unexpected (${env("R2_BUCKET").length} chars)`,
+    },
   }
 }
 
