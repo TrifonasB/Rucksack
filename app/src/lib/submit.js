@@ -33,7 +33,7 @@ export async function submitDraft(d) {
     overridden: Object.keys(d.override).filter((k) => d.override[k] != null),
     kind: d.report,
     detail_level: d.detailed ? 'detailed' : 'quick',
-    signs: d.signs,
+    signs: d.signs.filter((s) => s !== 'none'), // "none" was dropped 2026-12-02: nothing ticked = nothing seen
     new_snow_cm: d.newSnowCm,
     surface: d.surface,
     wind_transport: d.windTransport,

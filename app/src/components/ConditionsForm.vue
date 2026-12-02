@@ -2,7 +2,7 @@
      part="quick": the essentials, shown first. part="more": the rest, behind "More details".
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { t } from '../lib/i18n.js'
 import FormSection from './FormSection.vue'
 import Icon from './Icon.vue'
@@ -10,26 +10,43 @@ import Icon from './Icon.vue'
 const props = defineProps({ draft: Object, part: { type: String, default: 'quick' } })
 const d = props.draft
 
-const SIGNS = ['whumpf', 'cracks', 'recent_avalanches', 'none']
+// Only what was seen is ticked; nothing ticked means nothing seen, so there are no "none" or
+// "unknown" options (author's rule, 2026-12-02: only essential buttons).
+const SIGNS = ['whumpf', 'cracks', 'recent_avalanches']
 const SURFACES = ['powder', 'wind_affected', 'crust', 'wet', 'ice', 'sastrugi', 'other']
 const SNOW = [0, 5, 10, 20, 30, 50]
 const SKY = ['sky_clear', 'sky_few', 'sky_broken', 'sky_overcast', 'sky_fog']
-const PRECIP = ['p_none', 'p_snow', 'p_graupel', 'p_mixed', 'p_rain']
+const PRECIP = ['p_snow', 'p_graupel', 'p_mixed', 'p_rain']
 const INTENSITY = ['i_light', 'i_moderate', 'i_heavy']
 const WIND = ['w_calm', 'w_light', 'w_moderate', 'w_strong', 'w_extreme']
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 const AV_TYPES = ['a_slab', 'a_loose', 'a_wet', 'a_glide', 'a_cornice']
-const TRIGGERS = ['t_natural', 't_human', 't_explosive', 't_unknown']
+const TRIGGERS = ['t_natural', 't_human', 't_explosive']
+
+// Drafts from before 2026-12-02 may hold the old "none" choices
+{
+  const n = d.signs.indexOf('none'); if (n >= 0) d.signs.splice(n, 1)
+  if (d.weather.precip === 'p_none') d.weather.precip = null
+  if (d.windTransport === false) d.windTransport = null
+  for (const a of d.avalanches) if (a.trigger === 't_unknown') a.trigger = null
+}
 
 function toggle(list, value) {
   const arr = d[list]
   const i = arr.indexOf(value)
-  if (i >= 0) { arr.splice(i, 1); return }
-  if (list === 'signs') {
-    if (value === 'none') arr.splice(0, arr.length)
-    else { const n = arr.indexOf('none'); if (n >= 0) arr.splice(n, 1) }
+  if (i >= 0) arr.splice(i, 1); else arr.push(value)
+}
+// New snow: the chips cover most days; the exact field opens from "50+" or for a value between chips
+const SNOW_CHIPS = SNOW.slice(0, -1)
+const snowExact = ref(d.newSnowCm != null && !SNOW_CHIPS.includes(d.newSnowCm))
+function pickSnow(n) {
+  if (n === 50) {
+    snowExact.value = !snowExact.value
+    d.newSnowCm = snowExact.value ? 50 : null
+    return
   }
-  arr.push(value)
+  snowExact.value = false
+  d.newSnowCm = d.newSnowCm === n ? null : n
 }
 function pick(obj, key, value) { obj[key] = obj[key] === value ? null : value }
 function num(obj, key, ev) { obj[key] = ev.target.value === '' ? null : Number(ev.target.value) }
@@ -40,10 +57,9 @@ function addAvalanche() {
 // One-line summaries for the section headers
 const list = (arr) => arr.map((x) => t(x)).join(', ')
 const sum = computed(() => ({
-  signs: list(d.signs),
+  signs: [...d.signs.map((x) => t(x)), ...(d.windTransport ? [t('blowingSnow')] : [])].join(', '),
   snow: d.newSnowCm == null ? '' : `${d.newSnowCm} cm`,
   surface: list(d.surface),
-  wind: d.windTransport == null ? '' : t(d.windTransport ? 'yes' : 'no'),
   weather: [d.weather.sky, d.weather.precip, d.weather.wind].filter(Boolean).map((x) => t(x)).join(' · ')
     + (d.weather.airTemp != null ? ` · ${d.weather.airTemp} °C` : ''),
   pen: [d.penetration.foot_cm, d.penetration.ski_cm].some((x) => x != null)
@@ -58,15 +74,18 @@ const sum = computed(() => ({
       <div class="opts">
         <button v-for="s in SIGNS" :key="s" type="button" :class="['opt', { on: d.signs.includes(s) }]"
           @click="toggle('signs', s)">{{ t(s) }}</button>
+        <button type="button" :class="['opt', { on: d.windTransport === true }]"
+          @click="d.windTransport = d.windTransport ? null : true">{{ t('blowingSnow') }}</button>
       </div>
     </FormSection>
 
     <FormSection icon="snow" :title="t('newSnow')" :summary="sum.snow">
       <div class="opts opts-6">
-        <button v-for="n in SNOW" :key="n" type="button" :class="['opt', { on: d.newSnowCm === n }]"
-          @click="d.newSnowCm = d.newSnowCm === n ? null : n">{{ n === 50 ? '50+' : n }}</button>
+        <button v-for="n in SNOW" :key="n" type="button"
+          :class="['opt', { on: n === 50 ? snowExact : d.newSnowCm === n && !snowExact }]"
+          @click="pickSnow(n)">{{ n === 50 ? '50+' : n }}</button>
       </div>
-      <input class="r-input" type="number" inputmode="numeric" min="0" max="500" :placeholder="t('otherValue')"
+      <input v-if="snowExact" class="r-input" type="number" inputmode="numeric" min="0" max="500" :placeholder="t('newSnow')"
         :value="d.newSnowCm ?? ''" @change="num(d, 'newSnowCm', $event)" />
     </FormSection>
 
@@ -74,15 +93,6 @@ const sum = computed(() => ({
       <div class="opts">
         <button v-for="s in SURFACES" :key="s" type="button" :class="['opt', { on: d.surface.includes(s) }]"
           @click="toggle('surface', s)">{{ t(s) }}</button>
-      </div>
-    </FormSection>
-
-    <FormSection icon="wind" :title="t('windTransport')" :summary="sum.wind">
-      <div class="opts opts-2">
-        <button type="button" :class="['opt', { on: d.windTransport === true }]"
-          @click="d.windTransport = d.windTransport === true ? null : true">{{ t('yes') }}</button>
-        <button type="button" :class="['opt', { on: d.windTransport === false }]"
-          @click="d.windTransport = d.windTransport === false ? null : false">{{ t('no') }}</button>
       </div>
     </FormSection>
   </template>
@@ -99,7 +109,7 @@ const sum = computed(() => ({
         <button v-for="s in PRECIP" :key="s" type="button" :class="['opt', { on: d.weather.precip === s }]"
           @click="pick(d.weather, 'precip', s)">{{ t(s) }}</button>
       </div>
-      <div v-if="d.weather.precip && d.weather.precip !== 'p_none'" class="opts opts-3 r-gap">
+      <div v-if="d.weather.precip" class="opts opts-3 r-gap">
         <button v-for="s in INTENSITY" :key="s" type="button" :class="['opt', { on: d.weather.precipIntensity === s }]"
           @click="pick(d.weather, 'precipIntensity', s)">{{ t(s) }}</button>
       </div>

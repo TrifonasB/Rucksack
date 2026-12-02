@@ -459,6 +459,16 @@ a.acct-row { text-decoration: none; }
 .locmap { position: relative; height: 230px; border-radius: 16px; overflow: hidden; margin: 4px 0 6px; }
 .locmap-map { position: absolute; inset: 0; }
 .locmap.expanded { position: fixed; inset: 0; height: auto; border-radius: 0; z-index: 2000; margin: 0; }
-.locmap-expand { position: absolute; z-index: 1000; top: 8px; right: 8px; gap: 6px; font-size: var(--fs-sm);
-  min-height: 36px; min-width: 36px; border-width: 1px; }
+.locmap-tools { position: absolute; z-index: 1000; top: 8px; right: 8px; display: flex; gap: 6px; }
+.locmap-tools .chip { gap: 6px; font-size: var(--fs-sm); min-height: 36px; min-width: 36px; padding: 0 8px; border-width: 1px; }
+.locmap-panel { position: absolute; z-index: 1001; top: 52px; right: 8px; width: min(260px, calc(100% - 16px));
+  max-height: calc(100% - 60px); overflow-y: auto; padding: 10px 12px; border-radius: 12px;
+  background: rgba(11, 29, 46, .94); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.locmap-panel .show-row { min-height: 36px; font-size: var(--fs-sm); }
+.base-row-sm { gap: 8px; margin-bottom: 6px; }
+.base-row-sm .base-thumb { width: 46px; height: 46px; border-radius: 9px; }
+.base-row-sm .base-name { font-size: var(--fs-2xs); }
+.aspect-key { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 0 0 6px 26px; font-size: var(--fs-2xs); color: var(--muted); }
+.aspect-key span { display: inline-flex; align-items: center; gap: 3px; }
+.aspect-key i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .loc-line { font-size: var(--fs-sm); color: var(--muted); margin: 4px 0 8px; }

@@ -3,7 +3,7 @@
      density, and tests CT / RB / PST and the fracture character. CAAML v6 on send.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { t } from '../lib/i18n.js'
 import {
   CT_CODES, ECT_CODES, FRACTURE, GRAINS, HARDNESS, MARKS, PST_END, RB_CODES, WETNESS,
@@ -14,7 +14,6 @@ import Icon from './Icon.vue'
 
 const props = defineProps({ draft: Object, part: { type: String, default: 'quick' } })
 const pit = props.draft.pit
-const help = ref(null) // which ⓘ is open (texts come later, O-23)
 
 if (!pit.layers.length) pit.layers.push(newLayer())
 if (!pit.tests.length) pit.tests.push(newTest('ECT'))
@@ -29,7 +28,6 @@ function toggleMark(l, m) {
   const i = l.marks.indexOf(m)
   if (i >= 0) l.marks.splice(i, 1); else l.marks.push(m)
 }
-function showHelp(key) { help.value = help.value === key ? null : key }
 
 const sum = computed(() => ({
   hs: pit.hs != null ? `${pit.hs} cm` : '',
@@ -48,11 +46,7 @@ const sum = computed(() => ({
     </FormSection>
 
     <FormSection icon="pit" :title="t('layers')" :summary="sum.layers">
-      <p class="r-label">
-        <button type="button" class="r-help" @click="showHelp('layers')"><Icon name="info" size="14" />{{ t('howTo') }}</button>
-        <span v-if="pit.hs && layerSum" class="r-right">Σ {{ layerSum }} / {{ pit.hs }} cm</span>
-      </p>
-      <p v-if="help === 'layers'" class="hint">{{ t('howToSoon') }}</p>
+      <p v-if="pit.hs && layerSum" class="r-label"><span class="r-right">Σ {{ layerSum }} / {{ pit.hs }} cm</span></p>
 
       <div v-for="(l, i) in pit.layers" :key="i" class="r-sub">
         <div class="r-sub-head">
@@ -62,9 +56,7 @@ const sum = computed(() => ({
         </div>
         <label class="r-field"><span>{{ t('thickness') }}</span>
           <input class="r-input" type="number" inputmode="numeric" min="0" :value="l.thickness ?? ''" @change="num(l, 'thickness', $event)" /></label>
-        <p class="r-label">{{ t('hardness') }}
-          <button type="button" class="r-help" @click="showHelp('hardness')" :aria-label="t('howTo')"><Icon name="info" size="14" /></button></p>
-        <p v-if="help === 'hardness'" class="hint">{{ t('howToSoon') }}</p>
+        <p class="r-label">{{ t('hardness') }}</p>
         <div class="opts opts-6">
           <button v-for="h in HARDNESS" :key="h" type="button" :class="['opt', { on: l.hardness === h }]"
             @click="pick(l, 'hardness', h)">{{ h }}</button>
@@ -97,17 +89,16 @@ const sum = computed(() => ({
 
     <FormSection icon="test" :title="t('tests')" :summary="sum.tests">
       <div v-for="(x, i) in pit.tests" :key="i" class="r-sub">
-        <div class="r-sub-head">
-          <div class="opts opts-4 r-grow">
+        <div v-if="TEST_TYPES.length > 1 || pit.tests.length > 1" class="r-sub-head">
+          <div v-if="TEST_TYPES.length > 1" class="opts opts-4 r-grow">
             <button v-for="ty in TEST_TYPES" :key="ty" type="button" :class="['opt', { on: x.type === ty }]"
               @click="x.type = ty; x.code = null">{{ ty }}</button>
           </div>
+          <span v-else class="r-grow">{{ x.type }}</span>
           <button v-if="pit.tests.length > 1" type="button" class="icon-btn" :aria-label="t('remove')"
             @click="pit.tests.splice(i, 1)"><Icon name="trash" size="16" /></button>
         </div>
-        <p class="r-label">{{ t('result') }}
-          <button type="button" class="r-help" @click="showHelp('test-' + x.type)" :aria-label="t('howTo')"><Icon name="info" size="14" /></button></p>
-        <p v-if="help === 'test-' + x.type" class="hint">{{ t('howToSoon') }}</p>
+        <p class="r-label">{{ TEST_TYPES.length === 1 && pit.tests.length === 1 ? `ECT · ${t('result')}` : t('result') }}</p>
         <div class="opts opts-4">
           <button v-for="c in CODES[x.type]" :key="c" type="button" :class="['opt', { on: x.code === c }]"
             @click="pick(x, 'code', c)">{{ c }}</button>
