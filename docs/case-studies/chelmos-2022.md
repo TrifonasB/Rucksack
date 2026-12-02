@@ -15,9 +15,21 @@ Greek test case (D-27). **Fatal avalanche, confirmed** by a mountain guides' acc
 | Conditions | "Generally warm (+7 °C)", poor visibility; slopes icy, a "very frozen" steep section that needed crampons and an ice axe | No new snow, wind or temperature history given; no pits, tests or bulletin |
 | Recovery | 6 Feb: guides found the debris from above around 10:00; a guides' team reached it from below and recovered all three by 15:00 | The chronicle's lessons are mostly about mountain rescue (helicopters, coordination) |
 
+## Location (added 2026-12-02)
+
+The author placed the accident at **37.97881 N, 22.20196 E, about 2,069 m** (approximate). The terrain model there (Copernicus GLO-30, `tools/terrain_at.py`):
+
+| Around the point | Slope | Aspect | Elevation |
+|---|---|---|---|
+| The point itself | 3° (a bench or edge) | – | 2,084 m |
+| Within 100 m | mean 23°, max 51° | **N** (5°) | 2,025–2,106 m |
+| Within 200 m | mean 29°, max 59° | **N–NNE** (13°) | 1,996–2,234 m |
+
+So the release was most likely on **north-facing slopes of about 30–50°, at roughly 2,050–2,200 m**, above the cliffs into the Styx gorge. Model slopes from a 30 m grid smooth the steepest parts.
+
 ## What we don't know yet
 
-- Release elevation, aspect and slope angle; avalanche type (slab, wet, loose) and size.
+- Exact release elevation and slope angle; avalanche type (slab, wet, loose) and size.
 - Weather before the day: new snow, wind, warming. The model can supply this.
 - Time of release.
 
@@ -30,5 +42,4 @@ Greek test case (D-27). **Fatal avalanche, confirmed** by a mountain guides' acc
 
 ## To do
 
-- Find the release area on the map (Styx falls / Mavrolimni, Chelmos) to estimate aspect and elevation; ask the author or the guides involved if a description exists.
-- Run SNOWPACK for Chelmos, season 2021-22, with the shortlist setups (a small addition to the ASG mechanism test, or its own run).
+- Run SNOWPACK for Chelmos, season 2021-22, with the shortlist setups; read the N slopes at 2,000 and 2,300 m on 5 Feb 2022 (started 2026-12-02 via `trial/asg_mechanisms.py --season 2021 --mountain chelmos`).

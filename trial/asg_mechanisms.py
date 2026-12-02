@@ -83,6 +83,8 @@ MOUNTAINS = {
     "chelmos": ("CHE", 37.97389, 22.20694),
 }
 SEASONS = (2023, 2024, 2025)  # season starting 1 Oct of that year, ending 30 Apr of the next
+# Extra seasons that can be run on request for case studies (e.g. Chelmos 2021-22), not part of test 6
+EXTRA_SEASONS = (2021, 2022)
 ELEVATIONS = (2000, 2300)
 AZIMUTHS = {"N": 0.0, "NE": 45.0, "E": 90.0, "SE": 135.0, "S": 180.0, "SW": 225.0, "W": 270.0, "NW": 315.0}
 # (name, model, longwave, rain threshold, tirol)
@@ -465,7 +467,7 @@ def report() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--snowpack", default=r"C:\Program Files\Snowpack\bin\snowpack.exe")
-    ap.add_argument("--season", type=int, choices=SEASONS)
+    ap.add_argument("--season", type=int, choices=SEASONS + EXTRA_SEASONS)
     ap.add_argument("--mountain", choices=sorted(MOUNTAINS))
     ap.add_argument("--fetch-only", action="store_true")
     ap.add_argument("--signals", action="store_true")
