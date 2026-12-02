@@ -164,11 +164,28 @@ async function sweep(uid: string) {
   return { deleted }
 }
 
+// Health check, safe to call by anyone: which code runs, which kind of key it has (never the key),
+// whether the database and the bucket answer.
+const VERSION = "2026-12-02.3"
+async function ping() {
+  const k = env("RUCKSACK_SECRET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY")
+  const keyKind = !k ? "none" : k.startsWith("sb_secret_") ? "secret key" : k.startsWith("sb_publishable_") ? "PUBLISHABLE key (wrong one)" : k.startsWith("eyJ") ? "legacy JWT key" : "unknown"
+  const db = await admin.from("observations").select("id", { count: "exact", head: true })
+  const r2head = await r2.fetch(`${r2Base}?list-type=2&max-keys=1`).then((r) => r.status).catch((e) => String(e))
+  return {
+    version: VERSION, keyFrom: env("RUCKSACK_SECRET_KEY") ? "RUCKSACK_SECRET_KEY" : "SUPABASE_SERVICE_ROLE_KEY", keyKind,
+    database: db.error ? `error: ${db.error.message}` : `ok, ${db.count} reports visible`,
+    bucket: r2head === 200 ? "ok" : `status ${r2head}`,
+    r2Secrets: ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"].filter((n) => !env(n)).join(", ") || "all set",
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS })
   if (req.method !== "POST") return reply({ error: "POST only" }, 405)
   try {
     const b = await req.json().catch(() => ({})) as Record<string, unknown>
+    if (b.action === "ping") return reply(await ping())
     const user = await userOf(req)
     if (b.action === "view") return reply(await view(user?.id ?? null, b))
     if (!user) throw new Fail(401, "sign in first")
