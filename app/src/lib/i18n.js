@@ -49,7 +49,7 @@ const T = {
   addTempShort: ['Μέτρηση', 'Reading'],
   slopeLabel: ['Κλίση', 'Slope'],
   slopeAll: ['Όλες', 'All'],
-  slopeFlat: ['Επίπεδα (< 25°)', 'Flat (< 25°)'],
+  slopeFlat: ['Επίπεδα (< 15°)', 'Flat (< 15°)'],
   flatNoAspect: ['Στα επίπεδα ο προσανατολισμός δεν μετράει.', 'On flat ground the aspect does not matter.'],
   elevLabel: ['Υψόμετρο', 'Elevation'],
   elevFrom: ['Υψόμετρο από', 'Elevation from'],

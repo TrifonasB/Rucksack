@@ -25,7 +25,7 @@ export const ASPECTS = [
   { name: 'NW', color: [180, 70, 200] },
 ]
 export const FLAT_RGB = [60, 170, 130] // gentle ground (the "Flat" slope option): one calm colour, aspect ignored
-export const FLAT_MAX = 25 // degrees: below this, terrain is generally too gentle to release
+export const FLAT_MAX = 15 // degrees: gentle ground for the "Flat" option (author's choice, 2026-12-02; was 25)
 const NO_ASPECT_BELOW = 5 // degrees: on near-flat ground the aspect is just noise
 
 // Latitude of a pixel row in a web-mercator tile
