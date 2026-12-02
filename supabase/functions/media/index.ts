@@ -14,8 +14,8 @@
 //   view    {observation_id} → {items:[{id, kind, mime, duration_s, url}]}  GET links, 1 hour
 //           owner and reviewers: everything; anyone else: published reports only, and no videos when
 //           the observer rounded their public position (videos keep the phone's location data)
-//   sweep   {} → {deleted}  reviewers only: removes files whose report no longer exists (deleted
-//           reports and accounts, privacy policy) and uploads never confirmed after a day
+//   sweep   {} → {deleted, waiting}  reviewers only: removes files whose report no longer exists
+//           (deleted reports and accounts, privacy policy) at once, and uploads never confirmed after a day
 
 import { createClient } from "npm:@supabase/supabase-js@2"
 import { AwsClient } from "npm:aws4fetch@1.0.20"
@@ -140,10 +140,13 @@ async function view(uid: string | null, b: Record<string, unknown>) {
 
 async function sweep(uid: string) {
   if (!(await isReviewer(uid))) throw new Fail(403, "reviewers only")
-  const { data: rows } = await admin.from("media").select("object_key")
+  const { data: rows, error } = await admin.from("media").select("object_key")
+  if (error) throw new Fail(500, `database: ${error.message}`)
   const known = new Set((rows ?? []).map((r) => r.object_key))
   const dayAgo = Date.now() - 86400000
-  let deleted = 0
+  // Files not recorded in the database: of a deleted report → remove now (privacy policy);
+  // of an existing report → an upload that never finished, removed after a day.
+  const orphans: { key: string; obs: string; mod: number }[] = []
   let token = ""
   do {
     const u = new URL(r2Base)
@@ -154,19 +157,29 @@ async function sweep(uid: string) {
     for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
       const key = m[1].match(/<Key>(.*?)<\/Key>/)?.[1] ?? ""
       const mod = Date.parse(m[1].match(/<LastModified>(.*?)<\/LastModified>/)?.[1] ?? "")
-      if (key && !known.has(key) && mod < dayAgo) {
-        await r2.fetch(`${r2Base}/${key}`, { method: "DELETE" })
-        deleted++
-      }
+      if (key && !known.has(key)) orphans.push({ key, obs: key.split("/")[1], mod })
     }
     token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? (xml.match(/<NextContinuationToken>(.*?)<\/NextContinuationToken>/)?.[1] ?? "") : ""
   } while (token)
-  return { deleted }
+  const ids = [...new Set(orphans.map((o) => o.obs))].filter((id) => UUID.test(id))
+  const { data: alive, error: e2 } = ids.length
+    ? await admin.from("observations").select("id").in("id", ids)
+    : { data: [], error: null }
+  if (e2) throw new Fail(500, `database: ${e2.message}`)
+  const exists = new Set((alive ?? []).map((r) => r.id))
+  let deleted = 0
+  for (const o of orphans) {
+    if (!exists.has(o.obs) || o.mod < dayAgo) {
+      await r2.fetch(`${r2Base}/${o.key}`, { method: "DELETE" })
+      deleted++
+    }
+  }
+  return { deleted, waiting: orphans.length - deleted }
 }
 
 // Health check, safe to call by anyone: which code runs, which kind of key it has (never the key),
 // whether the database and the bucket answer.
-const VERSION = "2026-12-02.4"
+const VERSION = "2026-12-02.5"
 async function ping() {
   const k = env("RUCKSACK_SECRET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY")
   const keyKind = !k ? "none" : k.startsWith("sb_secret_") ? "secret key" : k.startsWith("sb_publishable_") ? "PUBLISHABLE key (wrong one)" : k.startsWith("eyJ") ? "legacy JWT key" : "unknown"
