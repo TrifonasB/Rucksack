@@ -1,21 +1,28 @@
-<!-- Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
+<!-- Profile / account: who you are, your public nickname, consent, sign out, delete (O-09).
+     Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { deleteMyAccount, profile, saveNickname, session, signInWithGoogle, signOut } from '../lib/supabase.js'
+import { deleteMyAccount, profile, saveNickname, session, signOut } from '../lib/supabase.js'
+import { avatarError, avatarUrl, displayName, initials } from '../lib/user.js'
 import { lang, t } from '../lib/i18n.js'
+import Icon from '../components/Icon.vue'
+import GoogleSignIn from '../components/GoogleSignIn.vue'
 
 const router = useRouter()
 const nick = ref('')
 const message = ref(null)
+const saving = ref(false)
 const deleteStep = ref(0) // 0 idle, 1 asked, 2 deleting
 const base = import.meta.env.BASE_URL
 watch(profile, (p) => { nick.value = p?.nickname || '' }, { immediate: true })
 
 async function save() {
   message.value = null
+  saving.value = true
   try { await saveNickname(nick.value.trim()); message.value = { kind: 'ok', text: t('saved') } }
   catch (e) { message.value = { kind: 'err', text: e.code === '23505' ? t('nickTaken') : e.message } }
+  finally { saving.value = false }
 }
 
 async function removeAccount() {
@@ -36,30 +43,56 @@ function when(iso) {
 </script>
 
 <template>
-  <h1>{{ t('account') }}</h1>
-  <template v-if="!session">
-    <p class="hint">{{ t('signInWhy') }}</p>
-    <button class="big primary" @click="signInWithGoogle">{{ t('signIn') }}</button>
-    <p class="hint">{{ t('signInNotice') }}
-      <a :href="`${base}privacy.html`" target="_blank" rel="noopener">{{ t('privacyPolicy') }}</a> ·
-      <a :href="`${base}terms.html`" target="_blank" rel="noopener">{{ t('termsOfUse') }}</a></p>
-  </template>
-  <template v-else>
-    <p>{{ session.user.email }}</p>
-    <label class="field"><span>{{ t('nickname') }}</span>
-      <input type="text" v-model="nick" maxlength="32" /></label>
-    <button class="btn primary wide" @click="save">{{ t('save') }}</button>
-    <div v-if="message" :class="['status', message.kind]">{{ message.text }}</div>
+  <div class="acct">
+    <template v-if="!session">
+      <div class="acct-hero">
+        <span class="avatar avatar-lg"><Icon name="user" size="30" /></span>
+        <h1>{{ t('account') }}</h1>
+      </div>
+      <GoogleSignIn />
+      <p class="fine acct-note">{{ t('signInWhy') }}</p>
+    </template>
 
-    <p v-if="profile?.consented_at" class="hint">✓ {{ t('consentGiven') }} {{ when(profile.consented_at) }}
-      (<a :href="`${base}privacy.html`" target="_blank" rel="noopener">{{ t('privacyPolicy') }}</a> ·
-      <a :href="`${base}terms.html`" target="_blank" rel="noopener">{{ t('termsOfUse') }}</a>)</p>
+    <template v-else>
+      <div class="acct-hero">
+        <span class="avatar avatar-lg">
+          <img v-if="avatarUrl" :src="avatarUrl" alt="" referrerpolicy="no-referrer" @error="avatarError">
+          <template v-else>{{ initials }}</template>
+        </span>
+        <h1>{{ displayName }}</h1>
+        <p class="acct-email">{{ session.user.email }}</p>
+        <span v-if="profile?.verified_observer" class="acct-badge"><Icon name="check" size="14" />{{ t('verifiedObserver') }}</span>
+      </div>
 
-    <button class="btn wide" @click="signOut">{{ t('signOut') }}</button>
+      <section class="acct-card">
+        <label class="acct-label" for="nick">{{ t('nicknameShort') }}</label>
+        <div class="acct-inline">
+          <input id="nick" type="text" v-model="nick" maxlength="32" autocomplete="nickname" />
+          <button class="btn-sm primary" :disabled="saving || nick.trim() === (profile?.nickname || '')" @click="save">
+            {{ t('save') }}</button>
+        </div>
+        <p class="fine">{{ t('nicknameHint') }}</p>
+        <p v-if="message" :class="['acct-msg', message.kind]">{{ message.text }}</p>
+      </section>
 
-    <h2>{{ t('deleteAccount') }}</h2>
-    <p class="hint">{{ t('deleteAccountHint') }}</p>
-    <button class="btn danger wide" :disabled="deleteStep === 2" @click="removeAccount">
-      {{ deleteStep === 1 ? t('deleteAccountConfirm') : t('deleteAccount') }}</button>
-  </template>
+      <section class="acct-card acct-list">
+        <div v-if="profile?.consented_at" class="acct-row">
+          <Icon name="shield" size="18" class="muted" />
+          <span class="acct-row-text">{{ t('consentGiven') }} {{ when(profile.consented_at) }}
+            <small><a :href="`${base}privacy.html`" target="_blank" rel="noopener">{{ t('privacyPolicy') }}</a> ·
+              <a :href="`${base}terms.html`" target="_blank" rel="noopener">{{ t('termsOfUse') }}</a></small></span>
+        </div>
+        <button class="acct-row acct-action" @click="signOut">
+          <Icon name="logout" size="18" class="muted" />
+          <span class="acct-row-text">{{ t('signOut') }}</span>
+        </button>
+      </section>
+
+      <section class="acct-danger">
+        <p class="fine">{{ t('deleteAccountHint') }}</p>
+        <button :class="['btn-sm', 'danger', { armed: deleteStep === 1 }]" :disabled="deleteStep === 2" @click="removeAccount">
+          <Icon name="trash" size="16" />{{ deleteStep === 1 ? t('deleteAccountConfirm') : t('deleteAccount') }}</button>
+      </section>
+    </template>
+  </div>
 </template>

@@ -4,6 +4,7 @@ import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { needsConsent } from './lib/supabase.js'
 import { t } from './lib/i18n.js'
+import Icon from './components/Icon.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,7 +23,7 @@ function back() {
   <router-view v-if="route.meta.fullscreen" />
   <template v-else>
     <header class="bar">
-      <button class="chip" @click="back">← {{ t('back') }}</button>
+      <button class="icon-btn bar-back" :aria-label="t('back')" :title="t('back')" @click="back"><Icon name="back" size="22" /></button>
       <router-link to="/" class="brand">Rucksack</router-link>
     </header>
     <main>
