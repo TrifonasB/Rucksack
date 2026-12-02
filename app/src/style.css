@@ -349,6 +349,8 @@ a.acct-row { text-decoration: none; }
 .media-btn.rec { border-color: var(--danger); color: var(--danger); }
 .media-btn:disabled { opacity: .6; }
 .media-row-2 { grid-template-columns: repeat(2, 1fr); }
+.media-row-4 { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.media-row-4 .media-btn { min-height: 54px; }
 .thumb-up { position: absolute; right: 4px; bottom: 4px; width: 18px; height: 18px; border-radius: 50%;
   background: var(--ok); color: #111; display: grid; place-items: center; }
 .r-progress { display: grid; gap: 6px; }

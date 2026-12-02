@@ -1,5 +1,5 @@
-<!-- Photos, video and voice for any report (O-12, O-21). One button for photos and video: on a phone it
-     opens the system chooser (take a photo, record a video, or pick from the gallery or files).
+<!-- Photos, video and voice for any report (O-12, O-21): Photo and Video open the camera, Gallery picks
+     existing photos and videos (several at once), Voice records a note.
      Photos are resized on the phone (about 2,048 px) and re-saved, which also drops their hidden
      location data; videos are checked against the 90 s limit. Kept on the phone until uploaded.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
@@ -11,6 +11,8 @@ import Icon from './Icon.vue'
 
 const props = defineProps({ draft: Object, readonly: Boolean })
 const fileInput = ref(null)
+const photoInput = ref(null)
+const videoInput = ref(null)
 const recorder = ref(null)
 const thumbs = ref({})
 const busy = ref(false)
@@ -115,14 +117,21 @@ async function drop(m) {
 </script>
 
 <template>
-  <div v-if="!readonly" class="media-row media-row-2">
+  <div v-if="!readonly" class="media-row media-row-4">
+    <button type="button" class="media-btn" :disabled="busy" @click="photoInput.click()">
+      <Icon name="camera" size="20" />{{ t('photoShort') }}</button>
+    <button type="button" class="media-btn" :disabled="busy" @click="videoInput.click()">
+      <Icon name="video" size="20" />{{ t('video') }}</button>
     <button type="button" class="media-btn" :disabled="busy" @click="fileInput.click()">
-      <Icon name="camera" size="20" />{{ busy ? t('mediaWorking') : t('photoVideo') }}</button>
+      <Icon name="image" size="20" />{{ busy ? t('mediaWorking') : t('gallery') }}</button>
     <button type="button" :class="['media-btn', { rec: recorder }]" @click="toggleVoice">
       <Icon :name="recorder ? 'stop' : 'mic'" size="20" />{{ recorder ? t('stop') : t('voice') }}
     </button>
   </div>
-  <!-- No "capture" attribute: phones then offer camera, video, gallery and files in one chooser -->
+  <!-- Photo and Video open the camera straight away ("capture"); Gallery opens the phone's picker.
+       Android 13+ shows its photo picker without a camera option, so one button can't do both. -->
+  <input ref="photoInput" type="file" accept="image/*" capture="environment" hidden @change="onFiles" />
+  <input ref="videoInput" type="file" accept="video/*" capture="environment" hidden @change="onFiles" />
   <input ref="fileInput" type="file" accept="image/*,video/*" multiple hidden @change="onFiles" />
   <p v-if="recorder" class="r-rec"><span class="rec-dot"></span>{{ t('recording') }}</p>
   <p v-if="warn" class="r-banner err">{{ warn }}</p>
