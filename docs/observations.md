@@ -47,6 +47,13 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
   - Media stored on **Cloudflare R2** (10 GB free, no download charges) through one-time upload links granted after login; Supabase holds the database, logins and thumbnails.
   - **Upload over mobile data is the default**; a setting lets the user switch to Wi-Fi only.
   - Drafts stay on the phone until sent (offline storage). ⚠ Test video capture on real iPhones (known bitrate and rotation quirks).
+  - **Built 2026-12-02.**
+    - One "Photo / video" button: camera, gallery or files, through the phone's own chooser. Photos are resized to 2,048 px and re-saved without location data. Videos are checked for 90 s and upload as recorded; they still carry the phone's location.
+    - The report is sent first; its files go up after it, with progress and an "Upload files" retry. The Supabase function `media` (`supabase/functions/media/`) hands out one-hour links and records each file once R2 has it.
+    - Viewing: owners and reviewers see everything; others see published reports only, and no videos where the observer rounded their position.
+    - Clean-up: the function's `sweep` removes files of deleted reports, and unfinished uploads after a day; a reviewer runs it by hand for now.
+    - Tested end to end on 2026-12-02.
+    - Not done yet: compressing video on the phone (not reliable in a browser).
 - **O-13 — Transcription: none for now.** The author reviews narrated videos and voice notes directly; few reports are expected in season one. Automatic transcription later (hosted, about $0.003 per minute, or Whisper run locally).
 - **O-14 — Sign-in:** Google, plus a login link by email through a free sending service (Resend or Brevo; Supabase's own email only reaches the project team). Facebook later if users ask; Apple only with a store app ($99/year developer account).
   - **Launch with Google only (2026-12-01).** The email link needs our own domain (Brevo rewrites Gmail senders and Gmail files them as spam), and the domain comes later (O-10). Email login is added when the domain exists ([setup/observations-accounts.md](setup/observations-accounts.md), step 4).
