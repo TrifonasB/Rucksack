@@ -72,6 +72,7 @@ Decision IDs refer to [product.md](product.md) (P), [conditions.md](conditions.m
 - Caps on AI use (P-04).
 - Add LICENSE files: AGPL-3.0 for code, CC BY 4.0 for docs and rules, ODbL for the catalog (P-11, G-07). Needed before any AWSOME code is copied in.
 - Greek and English UI (P-03).
+- **Native mobile apps (later):** open the phone's own camera with its gallery button and photo/video switch in one screen (not possible from the web app: Android opens the camera in a locked single-shot mode for web pages). Until then the web app keeps one "Photo / video" button with the system chooser (2026-12-02).
 
 ## Version 2 — community
 
