@@ -358,10 +358,10 @@ async function newReport() {
       </div>
     </div>
 
-    <div class="rating-banner">⏳ {{ t('noDangerYet') }}</div>
+    <div class="rating-banner"><Icon name="clock" size="13" />{{ t('noDangerYet') }}</div>
     <div v-if="error" class="status err map-msg">{{ error }}</div>
 
-    <button class="fab" @click="newReport">＋ <span>{{ t('newReport') }}</span></button>
+    <button class="fab" @click="newReport"><Icon name="plus" size="20" /><span>{{ t('newReport') }}</span></button>
 
     <div v-if="sheet" class="sheet-backdrop" @click="sheet = null"></div>
     <div v-if="sheet === 'layers'" class="sheet layers-sheet">
@@ -438,8 +438,8 @@ async function newReport() {
     <div v-if="sheet === 'range' && range" class="sheet">
       <h1>{{ rangeName(range, lang) }}</h1>
       <p class="hint">{{ t('summitApprox') }} {{ range.properties.summit_m }} m · {{ range.properties.area_km2 }} km²</p>
-      <div class="status">⏳ {{ t('noRatingYet') }} — {{ t('noRatingWhy') }}</div>
-      <button class="btn wide" @click="zoomToRange">🔍 {{ t('zoomToRange') }}</button>
+      <p class="r-note"><Icon name="clock" size="16" />{{ t('noRatingYet') }} — {{ t('noRatingWhy') }}</p>
+      <button class="btn-sm wide-sm r-gap" @click="zoomToRange"><Icon name="expand" size="16" />{{ t('zoomToRange') }}</button>
       <h2>{{ t('recentObs') }} ({{ t(period) }})</h2>
       <p v-if="!rangeObs().length" class="hint">{{ t('nothingHere') }}</p>
       <router-link v-for="o in rangeObs()" :key="o.id" :to="`/obs/${o.id}`" class="card">

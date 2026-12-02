@@ -62,9 +62,9 @@ function key(e, fn) {
 .dial.disabled .seg, .dial.disabled .centre { cursor: default; }
 .seg path { stroke-linejoin: round; transition: fill-opacity .12s; }
 .seg:focus-visible path { stroke: var(--accent); stroke-width: 3; }
-.seg text { font-size: 12px; font-weight: 700; fill: #fff; pointer-events: none; }
+.seg text { font-size: var(--fs-xs); font-weight: 700; fill: #fff; pointer-events: none; }
 .seg text.off { fill: var(--muted); font-weight: 600; }
 .centre circle { fill: var(--panel); stroke: var(--line); }
 .centre:focus-visible circle { stroke: var(--accent); stroke-width: 2; }
-.centre text { font-size: 11px; font-weight: 700; fill: var(--text); pointer-events: none; text-transform: uppercase; letter-spacing: .04em; }
+.centre text { font-size: var(--fs-2xs); font-weight: 700; fill: var(--text); pointer-events: none; text-transform: uppercase; letter-spacing: .04em; }
 </style>
