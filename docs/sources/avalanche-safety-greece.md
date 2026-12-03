@@ -36,6 +36,16 @@ EAWS problem codes: NS new snow, WS wind slab, PW persistent weak layer, WET wet
 
 Also on the page, not bulletins: condolences for Vardousia (2025-12-27, tagged by Facebook as AI-generated content); explanations of the danger levels (2024-02-14, including a level assessment of the Feb 2024 Borovets avalanche); course announcements.
 
+**What the wind-slab posts describe** (posts re-read 2026-12-03 for test 7; paraphrased). The bulletins name WS for three different situations, and only the first fits a rule that looks back 72 h for new snow:
+
+| Kind | Bulletins | What the post says |
+|---|---|---|
+| **Fresh drifts** (snow and wind in the last 1–3 days) | 2024-02-12, 2024-04-18, 2024-12-08, 2026-01-09, 2026-02-01 | Drifts collected after the latest snowfall (12 Feb 24; danger rising with warming); heavy wet snow with S–SW wind (18 Apr 24); heavy snow the day before and big drifts in lee spots (8 Dec 24); strong W–SW wind on new snow over an ice crust, N–NE–E (9 Jan 26); 10–20 cm with S–SW wind on an old icy surface, N–NE (1 Feb 26) |
+| **Forecast of a coming storm** (posted before or as the snow starts) | 2024-11-29, 2025-03-14, 2026-03-18, 2026-04-03 | Large amounts in a few hours with wind, drifts up to 1 m in lee spots (29 Nov–2 Dec 24); moderate winds changing direction during the storm, 30–50 cm drifts (14 Mar 25, for 19–22 Mar); new snow with E–NE wind (18 Mar 26); E wind during the snowfall, then W and S, then N: slabs on many aspects (3 Apr 26) |
+| **Old drifts that persist**, often reactivated by warming | 2024-02-15, 2026-01-04, 2026-01-13, 2026-04-20 | Thin-snow year: spring-like conditions, wind slab plus warming (15 Feb 24); despite sublimation, still significant accumulations on E lee slopes and on slopes facing the W wind (4 Jan 26); sudden warming on pre-existing wind accumulations, "a classic setup" in Greek mountains, existing slabs stay sensitive and the heat makes them heavier (13 Jan 26); as temperatures rise the danger stays where snow accumulated (hiker-triggered slide, Gomarostalo, 20 Apr 26) |
+
+2024-03-28 (WS on NE–N–NW, Olympus) wasn't found in this pass. Consequences for the model: a wind-slab signal must (1) be scored over the bulletin's valid period, not only the post date, and (2) remember wind-deposited snow on a slope for as long as the profile keeps it unbonded, and flag it again when it warms. A 72-hour weather window can do neither; tracking deposited layers in the snowpack (test 7b) can.
+
 **Gaps:** no snow-pit results are posted (they recommend pits and ECT but don't publish them); there is no fixed region, schedule or archive; levels are sometimes words, not numbers ("Αυξημένος", raised, and "Μεγάλος", which EAWS uses for 3 but which they also use loosely).
 
 ## 2. Mechanisms they describe → candidate rules (for review)
