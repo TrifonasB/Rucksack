@@ -70,6 +70,7 @@ Ground rules for every test:
 | 5b | 2026-12-02 | What does the model show at the Chelmos 2022 release area? | ECMWF and Tirol (ICON-EU has no 2021-22 data), N slopes at 2,000 and 2,300 m, 5 Feb 2022 | All 4 profiles: a 30–40 cm slab on facets, most unstable at 37–42 cm (punstable 0.83–0.93): a persistent weak layer. No wet snow, no fresh crust, no wind loading | Supports A-22 / A-23 on a second Greek case (no pit, so unverified). The "icy" surface in the chronicle isn't in the model. ICON-EU archive doesn't reach 2021-22 |
 | 6 | 2026-12-01 – 12-03 | Do the other ASG mechanisms fire on their bulletin days, and how often on other days? | 3 variants (ECMWF, ICON-EU, Tirol); 6 mountains × 8 aspects × 2 elevations; 3 full seasons; signals M1–M7, M14, A-22, and M5r (ASG's "over 50 cm in 12 h", added 2026-12-02 before any signals were computed) ([script header](../trial/asg_mechanisms.py)); 19 bulletin days | **Useful:** M5, M5r, M6, M14 fire rarely overall and strongly on their days. **Too common to warn alone:** M1, M3, M7, A-22 (a third of all slope-days). **Dead:** M4 (≈ 0 % everywhere). Parnassos 6 Apr 2026 matches the bulletin (details below) | First hit/base-rate numbers per mechanism; M4 needs a new signal; M1/M3/A-22 need combining conditions. Run note: SNOWPACK 3.7.0 numerical errors on 6 setups; reruns slope by slope keep the profiles up to the error |
 | 7 | 2026-12-03 | Wind slab (M4): is the 10 m wind the reason it never fires? | M4 rule unchanged, four wind sources: 10 m wind, 10 m gusts, ICON-EU free-air wind at slope height, ICON-EU 700 hPa; method and pass criteria fixed beforehand ([method](#test-7-method-wind-slab-fixed-2026-12-03-before-any-results), [script](../trial/wind_slab.py)); 15 bulletin days | **No source passes** (needs ≥ 50 % on bulletin days; best 25–29 %). But the **hypothesis holds**: 10 m wind after snow is 4 m/s at the median, free-air wind 12 m/s. With free-air wind (W2), M4 fires on **11 %** of slope-days and **36 % vs 16 %** on named vs other aspects. The remaining failure is the **"≥ 5 mm of new snow in 72 h" condition**: 6 of 15 bulletin days have almost none | W2 replaces 10 m wind as the M4 candidate (A-18, A-27). Next: snow available for transport instead of new snow only, and real drift in SNOWPACK (test 7b). The fixed criterion 1 was too strict on "all aspects" bulletins (details below) |
+| 7b | 2026-12-03 | Wind slab: does simulated snow drift (SNOWPACK virtual slopes) mark ASG's wind-slab periods, including old drifts? | ECMWF and ICON-EU; 6 mountains × 3 seasons × 2 elevations × 8 aspects; drift driven by ICON-EU free-air wind; surplus of young snow against test 6; scored over each bulletin's valid period ([method](#test-7b-method-simulated-snow-drift-fixed-2026-12-03-before-the-full-run), [script](../trial/drift_run.py)) | **No signal passes.** Drift is **precise but insensitive**: fires on 1–2 % of slope-days, 21 vs 6 % on named vs other aspects, 2.5× chance, but hits only 23 % of bulletin periods. Catches old drifts plus warming in Jan 2026. W2 scored the same way: **64 % (chance 34 %)**, just short of twice chance. 31 of 144 runs broke when slopes went bare; 109 kept in full, 25 cut short, 10 dropped | Stock SNOWPACK 3.7.0 can drift (A-11). Bare windward ridges are realistic; the break is the flaw (A-28). Live runs must let slopes go bare and build up again. W2 is the stronger candidate, drift a possible aspect check; both need new labels (details below) |
 
 ### Test 6 in detail (2026-12-03)
 
@@ -141,6 +142,76 @@ Threshold sweep for W2: the fire rate falls from 14 % at 5 m/s to 3 % at 15 m/s,
 - (a) a weather-plus-profile rule: free-air wind with dry, low-density surface snow on the windward side, taken from the SNOWPACK profile;
 - (b) a real drift simulation: SNOWPACK with virtual slopes, where snow eroded on the windward slope is deposited on the lee slope (`NUMBER_SLOPES = 5`, AWSOME openavy `wind_drift=True`), driven by the free-air wind. It's documented for the NVE branch. First check whether stock 3.7.0 runs it (A-11).
 
+### Test 7b method: simulated snow drift (fixed 2026-12-03, before the full run)
+
+**Question.** If SNOWPACK moves snow from windward to lee slopes, driven by ridge-level wind, does the drifted snow mark ASG's wind-slab periods, including old drifts that persist ([the three kinds of wind-slab bulletin](sources/avalanche-safety-greece.md))?
+
+**Feasibility probe** ([`trial/drift_probe.py`](../trial/drift_probe.py); Vardousia 2,300 m, ECMWF, 1 Dec 2025 – 15 Jan 2026):
+- Stock SNOWPACK 3.7.0 runs virtual slopes with `SNOW_EROSION = TRUE` and `SNOW_REDISTRIBUTION = TRUE`. The NVE-branch values `REDEPOSIT` / `ADVANCED` are rejected.
+- With the January westerlies, the E slope grows to 146 cm (100 cm without drift) and the W slope is stripped from 37 cm to 0.
+- Drifted snow is deposited light, about 75 kg/m³ (A-10), and the profile doesn't mark it as drifted.
+
+**Setup.**
+- Models: ECMWF (`ecmwf_ifs_iswr_p1.2`) and ICON-EU (`icon_eu_iswr_p1.2`). Same settings as test 6, plus drift.
+- 6 mountains, 3 seasons, 2,000 and 2,300 m.
+- Each elevation runs twice as a flat station plus 4 virtual slopes at 30°: once facing N/E/S/W, once facing NE/SE/SW/NW. In the second run the wind direction fed to the drift code is turned by −45°, so the windward and lee pairs line up.
+- Drift wind: ICON-EU free-air wind at the slope's elevation (test 7 W2) as `VW_DRIFT`, and its direction as `DW`. The 10 m wind still drives the energy balance.
+- **No drift when the air is at or above 0 °C** (`VW_DRIFT = 0`). Wet snow doesn't drift (`LI-1997`). *Added after a smoke run on Vardousia 2025-26 and before any signal was computed:* in that run, 4 of 8 setups crashed silently (access violation) between 2 March and 24 April, during daytime melt, which would have cut the spring bulletins.
+- **Crash retries** (also added before any signal was computed). With the dry-only rule, 2 of 8 still crashed (30 Nov and 31 Mar). After a crash, drift is switched off from 6 h before to 3 h after the last hour written, and the run is repeated. If it crashes at the same hour again, the window widens to 96 h, 384 h and then 1,536 h before. At most 5 retries; a run that still fails keeps its profiles up to the crash, as in test 6. Each run's `done` file lists the crash hours and the total calm hours.
+
+**Signals** (per slope and day, read at 09:00). The surplus is the thickness of snow younger than N days on the slope in the drift run, minus the same in test 6's run without drift (same model and slope):
+- **WSf (fresh drift):** surplus of snow ≤ 3 days old ≥ 10 cm.
+- **WSo (drift still there):** surplus of snow ≤ 14 days old ≥ 20 cm.
+- Reported only: WSo on a day with liquid water in the top 50 cm ≥ 1 % (M3), for "old drifts plus warming".
+
+**Scoring** over each bulletin's valid period, not only the post date. The valid period runs from the post date (or the stated start) to the stated end, or 3 days where none is stated (ASG's own 1–3 days). A slope hits if the signal fires on any day of the period. Where ASG named aspects: named against others. Where ASG named none: the share of mountain-elevation-model points where at least one aspect fires.
+
+**Pass criteria, per signal:**
+1. ≥ 50 % hits on the bulletin periods, pooled, and at least twice the hit share of all periods of the same length, 1 Dec – 30 Apr;
+2. daily fire rate on slope-days with snow ≤ 20 %;
+3. named aspects > other aspects, pooled.
+
+Test 7's weather rule (W2) is scored the same way for comparison.
+
+**Broken runs** (rule fixed 2026-12-03 after the full run finished and before any signal was computed; chosen by the user, option 1). Of 144 runs, 31 failed: 22 stopped on a SNOWPACK error (mostly "temperature out of bound", also vapour transport and water-content errors), 9 still crashed silently after 5 retries. The failures follow erosion stripping a slope to a few millimetres. A bare windward ridge is realistic in Greece (user's field knowledge, A-28); SNOWPACK just can't handle the change to bare ground. Rule:
+- A failed run is scored only on days **before the day it broke** (its profiles up to then are valid).
+- A run with **more than 400 h of drift switched off** in all is dropped: it is no longer a drift run.
+- The report lists, per mountain and model, the runs kept in full, cut short (with the date) and dropped.
+
+Not done: keeping a minimum snow depth on windward slopes to avoid the crash. That would hold snow on ridges that are really bare.
+
+### Test 7b in detail (2026-12-03)
+
+Raw output: `runs/asg-drift/report.md`. 403 bulletin points (slope or mountain-elevation-model points with snow in the valid period); 63,381 slope-days with snow.
+
+**Runs kept.** 109 in full, 25 cut short, 10 dropped for more than 400 h of drift off (Olympus 6, Smolikas 2, Tymfi 1, Vardousia 1; 6 of them had also failed). Olympus is thin: 10 of 24 runs in full. Chelmos is almost complete (23 of 24 in full).
+
+| Signal | 1. Bulletin periods (chance) | 2. Daily fire rate | 3. Named vs other | Pass |
+|---|---|---|---|---|
+| WSf fresh drift (≥ 10 cm surplus, ≤ 3 days) | 23 % (chance 9 %) | 1.6 % | 21 vs 6 % | no (1) |
+| WSo drift still there (≥ 20 cm surplus, ≤ 14 days) | 13 % (chance 5 %) | 1.0 % | 13 vs 2 % | no (1) |
+| WSow WSo + wet surface (reported only) | 2 % (chance 1 %) | 0.1 % | 2 vs 1 % | no |
+| W2 test 7 weather rule, same scoring | 64 % (chance 34 %) | 12.1 % | 58 vs 22 % | no (1: 1.9× chance, needs 2×) |
+
+**Reading.**
+- **The simulated drift is precise but insensitive.** It fires on 1–2 % of slope-days, mostly on the named aspects, at 2.5 times the chance rate. But it catches only a quarter of the bulletin periods.
+- **By kind of bulletin** ([sources](sources/avalanche-safety-greece.md)):
+  - *Fresh drifts:* 44 % on the named aspects against 10 % on others (9 Jan 2026), 25 % (12 Feb 2024), 29 % (8 Dec 2024), 13 % (1 Feb 2026).
+  - *Old drifts that persist:* 13–17 Jan 2026 works. WSo fires at 50 % (chance 13 %), and WSow, drifts plus warming, at 21 % (chance 4 %), which is ASG's reactivation story. 4–6 Jan 2026: WSf 59 % on E against 11 % elsewhere. 15–20 Feb 2024: nothing fires, not even W2; the model has no drift on N/NE then. 20–22 Apr 2026: only 4 points with snow left, none fire.
+  - *Forecast of a coming storm:* 29 Nov – 2 Dec 2024 works (WSf 54 %, chance 9 %). 19–22 Mar 2025 and 18–20 Mar 2026: almost nothing. 3–6 Apr 2026: below chance.
+- **The weather rule W2 nearly passes when scored over the valid period.** It reaches 64 % against 25 % in test 7, from scoring over the valid period and per point for "all aspects" bulletins. It misses criterion 1 only on the twice-chance part (64 % against 68 % needed). Criteria 2 and 3 pass.
+- **Possible reasons the drift fires so little** (hypotheses, not tested):
+  1. No drift at or above 0 °C. Many Greek snowfalls at 2,000 m are near 0 °C, so drift is switched off during them.
+  2. The 10 cm and 20 cm surplus thresholds.
+  3. One lee slope per wind direction (A-28).
+  4. Late-season days lost to broken runs.
+
+  Changing any of these now would be tuning on the same bulletins.
+
+**Next (each needs its method fixed first):**
+- Score W2 as the wind-slab trigger, with the drift signal as confirmation of the aspect, on new labels: the comparison regions (D-24) or the 2026-27 season.
+- For live use: handle slopes going bare and building up again (section 7).
+
 ## 6. Current settings and thresholds
 
 **Variant shortlist,** after tests 1–5:
@@ -168,10 +239,11 @@ Kept for the spread but weaker: the ICON-EU variants with −0.5 °C and the clo
 ## 7. Known weak points
 
 - **Slab density too low** (A-10): the model gives 85–117 kg/m³ for snow the report calls heavy and moist.
-- **No wind transport between slopes** (A-11): wind slab is judged from the weather only. That needs the NVE SNOWPACK branch.
+- **Wind transport between slopes** (A-11, A-28): stock SNOWPACK 3.7.0 can drift snow from windward to lee virtual slopes (test 7b), but the drifted snow is too light, there's one lee slope per wind direction, and runs break when a slope goes bare. Wind slab is still judged mainly from the weather (W2).
 - **Ridge wind** (A-03): 10 m model wind is smoothed. Test 7: it's about a third of the free-air wind on snow days. ICON-EU 850/700 hPa wind is now used (A-27). ECMWF has no upper-air wind in Open-Meteo's archive.
 - **AVAPRO's surface-only window** (A-15): it misses buried persistent layers. The whole-profile search (A-22) covers this.
 - **SNOWPACK 3.7.0 crash** (access violation) in some ICON −0.5 °C runs. Reported per station.
+- **Drift runs break when a slope goes bare** (test 7b, A-28): 31 of 144 failed. **Needed before going live:** the operational run must handle a slope that goes bare and builds up again from later-season snowfall (user, 2026-12-03). Options: clear a slope below about 1 cm to bare ground and restart it from zero, or restart the run from the last good state with that slope reset.
 - **Benchmarks are thin:** one accident, plus one team's bulletins. Comparison regions (D-24) are the real test.
 
 ## 8. Road to the final OK

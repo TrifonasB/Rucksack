@@ -1,0 +1,427 @@
+# Rucksack — test 7b: simulated snow drift (virtual slopes) and wind-slab signals.
+# Copyright (C) 2026 the Rucksack contributors
+#
+# This program is free software: you can redistribute it and/or modify it under the terms of
+# the GNU Affero General Public License as published by the Free Software Foundation, either
+# version 3 of the License, or (at your option) any later version. See LICENSE.
+"""
+Test 7b (method fixed 2026-12-03 in docs/model-testing.md, "Test 7b method", before the full run).
+
+Per mountain, season, model and elevation, two SNOWPACK 3.7.0 runs, each a flat station plus 4
+virtual slopes at 30 degrees with snow erosion and redistribution on:
+  rot 0   slopes N, E, S, W   (station id e.g. OLY2300)
+  rot 45  slopes NE, SE, SW, NW, with the drift direction turned by -45 degrees (OLY2300R)
+Drift wind: ICON-EU free-air wind at the slope's elevation (test 7, W2) as VW_DRIFT and DW.
+Signals compare each slope with the same slope in test 6's run without drift:
+  WSf  surplus of snow <= 3 days old >= 10 cm
+  WSo  surplus of snow <= 14 days old >= 20 cm
+  WSow WSo on a day with >= 1 % liquid water in the top 50 cm (reported only)
+  W2   test 7's weather rule, for comparison
+Scored over each bulletin's valid period.
+
+Usage:  .venv/Scripts/python trial/drift_run.py --run [--workers 6]
+        .venv/Scripts/python trial/drift_run.py --signals
+        .venv/Scripts/python trial/drift_run.py --report
+"""
+
+import argparse
+import configparser
+import glob
+import itertools
+import json
+import os
+import re
+import subprocess
+import sys
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from datetime import date, datetime, timedelta
+
+import numpy as np
+from openavy.config_writer import _write_sno_file, slope_sno_dir, write_ini
+from openavy.smet_reader import Station
+from snowpacktools.snowpro import snowpro
+
+from asg_mechanisms import (ALL, BULLETINS, ELEVATIONS, LWC_PCT, MOUNTAINS, RUN_DIR, SEASONS, VARIANTS, fetch,
+                            lwc_top, span)
+from m1_crust import layers
+from vardousia_trial import ROOT, patch_ini, write_smet
+from wind_slab import AZI, SOURCES, UPPER, fetch_extra, fires, free_air, window, winds
+
+DRIFT_DIR = os.path.join(ROOT, "runs", "asg-drift")
+SNOWPACK = r"C:\Program Files\Snowpack\bin\snowpack.exe"
+RUN_VARIANTS = [v for v in VARIANTS if not v[4]]  # ECMWF and ICON-EU, no Tirol
+ANGLE = 30.0
+ROTATIONS = {0: ("N", "E", "S", "W"), 45: ("NE", "SE", "SW", "NW")}
+F3, F3_CM, F14, F14_CM = 3.0, 10.0, 14.0, 20.0
+DRY_TA_K = 273.15  # no drift when the air is at or above 0 C (added after the smoke run's spring crashes)
+RUN_VERSION = "v3"  # v1: drift at any temperature; v2: no retries after a crash
+MAX_RETRIES, CALM_BEFORE_H, CALM_AFTER_H = 5, 6, 3  # repeat crash at the same hour: 96, 384, 1536 h before
+SIGS = ("WSf", "WSo", "WSow", "W2")
+MAX_OFF_H = 400  # a run with more drift-off hours is dropped (broken-run rule, fixed before any signal)
+# Valid periods (first, last day) of the wind-slab bulletins: post date (or stated start) to stated end,
+# else 3 days. From docs/sources/avalanche-safety-greece.md, section 1.
+VALID = {
+    "2024-02-12": ("2024-02-12", "2024-02-14"), "2024-02-15": ("2024-02-15", "2024-02-20"),
+    "2024-03-28": ("2024-03-28", "2024-03-30"), "2024-04-18": ("2024-04-18", "2024-04-28"),
+    "2024-11-29": ("2024-11-29", "2024-12-02"), "2024-12-08": ("2024-12-08", "2024-12-10"),
+    "2025-01-14": ("2025-01-14", "2025-01-16"), "2025-03-14": ("2025-03-19", "2025-03-22"),
+    "2026-01-04": ("2026-01-04", "2026-01-06"), "2026-01-09": ("2026-01-09", "2026-01-11"),
+    "2026-01-13": ("2026-01-14", "2026-01-17"), "2026-02-01": ("2026-02-01", "2026-02-03"),
+    "2026-03-18": ("2026-03-18", "2026-03-20"), "2026-04-03": ("2026-04-03", "2026-04-06"),
+    "2026-04-20": ("2026-04-20", "2026-04-22"),
+}
+
+
+def sid_of(mountain: str, z: int, rot: int) -> str:
+    return f"{MOUNTAINS[mountain][0]}{z}{'R' if rot else ''}"
+
+
+def case_dir(mountain: str, season: int, variant: str, sid: str) -> str:
+    return os.path.join(DRIFT_DIR, f"{mountain}-{season}", variant, sid)
+
+
+def last_time(pro: str) -> datetime | None:
+    """The last profile time written to a .pro file."""
+    if not os.path.exists(pro):
+        return None
+    with open(pro, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        f.seek(max(0, f.tell() - 400_000))
+        tail = f.read().decode("utf-8", errors="replace")
+    stamps = [ln[5:] for ln in tail.splitlines() if ln.startswith("0500,") and ln[5:6].isdigit()]
+    return datetime.strptime(stamps[-1].strip(), "%d.%m.%Y %H:%M:%S") if stamps else None
+
+
+def drift_smet(path: str, sid: str, z: int, data: dict, ws: dict, wd: dict, rot: int, lat: float, lon: float,
+               calm: frozenset = frozenset()) -> int:
+    """The usual SMET with DW = free-air direction turned by -rot, and a VW_DRIFT column (0 in `calm` hours)."""
+    missing = write_smet(path, sid, z, 0.0, 0.0, data, with_ilwr=False, lat=lat, lon=lon)
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    out, in_data = [], False
+    for ln in lines:
+        if ln.startswith("fields"):
+            out.append(ln + " VW_DRIFT")
+        elif ln == "[DATA]":
+            in_data = True
+            out.append(ln)
+        elif in_data and ln:
+            cols = ln.split("\t")
+            t = datetime.fromisoformat(cols[0][:16])
+            v, d = ws.get(t), wd.get(t)
+            cols[5] = "-999" if d is None else f"{(d - rot) % 360.0:.0f}"
+            ta = float(cols[1])
+            if v is not None and ((ta != -999 and ta >= DRY_TA_K) or t in calm):
+                v = 0.0  # wet snow doesn't drift (LI-1997); also avoids SNOWPACK's spring crashes
+            cols.append("-999" if v is None else f"{v:.2f}")
+            out.append("\t".join(cols))
+        else:
+            out.append(ln)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(out) + "\n")
+    return missing
+
+
+def job(mountain: str, season: int, variant: str, model: str, z: int, rot: int) -> str:
+    _p, lat, lon = MOUNTAINS[mountain]
+    sid = sid_of(mountain, z, rot)
+    base = case_dir(mountain, season, variant, sid)
+    done = os.path.join(base, "done")
+    if os.path.exists(done):
+        with open(done, encoding="utf-8") as f:
+            s = f.read()
+            if s.startswith(RUN_VERSION + " ") and "FAILED" not in s:
+                return f"{mountain}-{season} {variant} {sid}: already run"
+    smet_dir, sno_dir, ini_dir, out_dir = (os.path.join(base, d) for d in ("smet", "sno", "ini", "output"))
+    for d in (smet_dir, sno_dir, ini_dir, out_dir):
+        os.makedirs(d, exist_ok=True)
+    start, end_day = span(season)
+    ws, wd = free_air(fetch_extra(mountain, season, "icon_eu", UPPER, "upper"), float(z))
+    station = Station(sid, lat, lon, float(z), 0.0, ANGLE, False)
+    ini = write_ini(station, smet_dir, sno_dir, out_dir, ini_dir, wind_drift=True)
+    folder = slope_sno_dir(sno_dir, sid)
+    os.makedirs(folder, exist_ok=True)
+    d0 = date.fromisoformat(start)
+    _write_sno_file(os.path.join(folder, f"{sid}.sno"), station, sid, 0.0, 0.0, d0)
+    for k, aspect in enumerate(ROTATIONS[rot], start=1):
+        _write_sno_file(os.path.join(folder, f"{sid}{k}.sno"), station, f"{sid}{k}", ANGLE, AZI[aspect], d0)
+    patch_ini(ini, "1.2")
+    cfg = configparser.ConfigParser(delimiters=("=",), interpolation=None)
+    cfg.optionxform = str
+    cfg.read(ini, encoding="utf-8")
+    cfg["SnowpackAdvanced"]["SNOW_EROSION"] = "TRUE"
+    cfg["SnowpackAdvanced"]["SNOW_REDISTRIBUTION"] = "TRUE"
+    cfg["Output"]["TS_WRITE"] = "FALSE"
+    with open(ini, "w", encoding="utf-8") as f:
+        cfg.write(f)
+    begin = (d0 + timedelta(days=1)).isoformat() + "T00:00"
+    data = fetch(mountain, season, model, z)
+    calm: set = set()
+    crashes = []
+    for attempt in range(MAX_RETRIES + 1):
+        for old in glob.glob(os.path.join(out_dir, "slopes", sid, "*.pro")):
+            os.remove(old)
+        drift_smet(os.path.join(smet_dir, f"{sid}.smet"), sid, z, data, ws, wd, rot, lat, lon, frozenset(calm))
+        with open(os.path.join(base, "snowpack.log"), "w", encoding="utf-8") as lf:
+            rc = subprocess.run([SNOWPACK, "-b", begin, "-e", f"{end_day}T23:00", "-c", ini], stdout=lf,
+                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=ini_dir,
+                                timeout=14400).returncode
+        with open(os.path.join(base, "snowpack.log"), encoding="utf-8", errors="replace") as lf:
+            errors = [ln.strip() for ln in lf if ln.startswith("[E]")]
+        if rc == 0 and not errors:
+            break
+        # A silent crash (access violation) in the drift code: switch drift off for a few hours around the
+        # last hour written, and run again (added 2026-12-03, before any signal was computed)
+        times = [t for t in (last_time(p) for p in glob.glob(os.path.join(out_dir, "slopes", sid, "*.pro"))) if t]
+        if not times or errors:
+            break
+        t = min(times)
+        crashes.append(t.isoformat(timespec="hours"))
+        # same crash hour again: the state that crashes built up earlier, so widen the calm period
+        before = CALM_BEFORE_H * 4 ** crashes.count(crashes[-1]) if crashes.count(crashes[-1]) > 1 else CALM_BEFORE_H
+        calm |= {t + timedelta(hours=h) for h in range(-before, CALM_AFTER_H + 1)}
+    status = "ok" if rc == 0 and not errors else f"FAILED (exit {rc}): {errors[0][:120] if errors else ''}"
+    if crashes:
+        status += f"; drift off before {', '.join(crashes)} ({len(calm)} h in all)"
+    with open(os.path.join(base, "done"), "w", encoding="utf-8") as f:
+        f.write(f"{RUN_VERSION} {status}\n")  # a failed run keeps its profiles up to the error, as in test 6
+    return f"{mountain}-{season} {variant} {sid}: {status}"
+
+
+def run_all(workers: int, mountain: str | None, season: int | None) -> int:
+    jobs = [(m, s, name, model, z, rot)
+            for m, s, (name, model, *_r), z, rot in itertools.product(MOUNTAINS, SEASONS, RUN_VARIANTS, ELEVATIONS, ROTATIONS)
+            if (mountain is None or m == mountain) and (season is None or s == season)]
+    for m, s in {(j[0], j[1]) for j in jobs}:  # fetch upper-air data once, before the workers start
+        fetch_extra(m, s, "icon_eu", UPPER, "upper")
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        futs = [ex.submit(job, *j) for j in jobs]
+        for k, fu in enumerate(as_completed(futs), start=1):
+            print(f"[{k}/{len(jobs)}] {fu.result()}", flush=True)
+    return 0
+
+
+# ---------------------------------------------------------------- signals
+
+def fresh(p, when: datetime, days: float) -> float:
+    if p is None or len(p.get("height", [])) == 0:
+        return 0.0
+    return sum(l["bot"] - l["top"] for l in layers(p, when) if not np.isnan(l["age"]) and l["age"] <= days)
+
+
+def run_status(base: str) -> tuple[bool, int]:
+    """(failed, drift-off hours in all) from a run's done file."""
+    with open(os.path.join(base, "done"), encoding="utf-8") as f:
+        s = f.read()
+    m = re.search(r"\((\d+) h in all\)", s)
+    return "FAILED" in s, int(m.group(1)) if m else 0
+
+
+def compute_signals(mountain: str, season: int) -> None:
+    start, end = span(season)
+    days = [date.fromisoformat(start) + timedelta(days=k) for k in range(2, 300)]
+    days = [d for d in days if d <= date.fromisoformat(end)]
+    for name, model, *_r in RUN_VARIANTS:
+        target = os.path.join(DRIFT_DIR, f"{mountain}-{season}", name, "signals.json")
+        dirs = [case_dir(mountain, season, name, sid_of(mountain, z, rot)) for z in ELEVATIONS for rot in ROTATIONS]
+        if os.path.exists(target) or not all(os.path.exists(os.path.join(d, "done")) for d in dirs):
+            continue
+        result, coverage = {}, {}
+        for z, rot in itertools.product(ELEVATIONS, ROTATIONS):
+            sid = sid_of(mountain, z, rot)
+            cdir = case_dir(mountain, season, name, sid)
+            out_dir = os.path.join(cdir, "output", "slopes", sid)
+            failed, off_h = run_status(cdir)
+            if off_h > MAX_OFF_H:
+                coverage[sid] = {"status": "dropped", "drift_off_h": off_h}
+                continue
+            cutoff = None  # a failed run counts only on days before the day it broke
+            if failed:
+                times = [t for t in (last_time(p) for p in glob.glob(os.path.join(out_dir, "*.pro"))) if t]
+                cutoff = min(times).date() if times else date.min
+            coverage[sid] = {"status": "cut" if failed else "full", "drift_off_h": off_h,
+                             "until": cutoff.isoformat() if cutoff else None}
+            w = winds(mountain, season, model, z)
+            for k, aspect in enumerate(ROTATIONS[rot], start=1):
+                slope = f"{MOUNTAINS[mountain][0]}{z}{aspect}"
+                pd = os.path.join(out_dir, f"{sid}{k}.pro")
+                pb = os.path.join(RUN_DIR, f"{mountain}-{season}", name, "output", f"{slope}.pro")
+                if not (os.path.exists(pd) and os.path.exists(pb)):
+                    continue
+                drift = snowpro.read_pro(pd, res="1h")[0]
+                base = snowpro.read_pro(pb, res="1h")[0]
+                per_day = {}
+                for d in days:
+                    if cutoff is not None and d >= cutoff:
+                        break
+                    when = datetime(d.year, d.month, d.day, 9)
+                    p, q = drift.get(when), base.get(when)
+                    if p is None or q is None:
+                        continue
+                    snow = len(p.get("height", [])) > 0
+                    s3 = fresh(p, when, F3) - fresh(q, when, F3)
+                    s14 = fresh(p, when, F14) - fresh(q, when, F14)
+                    wet = snow and max((lwc_top(x) for x in (drift.get(when.replace(hour=h)) for h in range(9, 16))
+                                        if x is not None), default=0.0) >= LWC_PCT
+                    w2 = fires(window(w["ta"], w["p"], *w["W2"], when, SOURCES["W2"]), AZI[aspect])
+                    per_day[d.isoformat()] = {"snow": snow, "s3": round(s3, 1), "s14": round(s14, 1),
+                                              "WSf": snow and s3 >= F3_CM, "WSo": snow and s14 >= F14_CM,
+                                              "WSow": snow and s14 >= F14_CM and wet, "W2": snow and w2}
+                result[slope] = per_day
+                del drift, base
+        tmp = target + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(result, f, default=lambda o: o.item() if hasattr(o, "item") else str(o))
+        os.replace(tmp, target)
+        with open(os.path.join(os.path.dirname(target), "coverage.json"), "w", encoding="utf-8") as f:
+            json.dump(coverage, f, indent=1)
+        print(f"signals {mountain}-{season} {name}: {len(result)} slopes", flush=True)
+
+
+# ---------------------------------------------------------------- report
+
+def load() -> dict:
+    out = {}
+    for path in glob.glob(os.path.join(DRIFT_DIR, "*-*", "*", "signals.json")):
+        variant = os.path.basename(os.path.dirname(path))
+        case = os.path.basename(os.path.dirname(os.path.dirname(path)))
+        with open(path, encoding="utf-8") as f:
+            out[(case, variant)] = json.load(f)
+    return out
+
+
+def window_hits(sig, season, mountains, aspects, first: date, last: date, k: str) -> tuple[int, int, int, int]:
+    """(hits, points) on the named aspects (or per mountain-elevation-model point when ASG named none),
+    and (hits, points) on the other aspects."""
+    span_days = [(first + timedelta(days=i)).isoformat() for i in range((last - first).days + 1)]
+    h = n = oh = on = 0
+    for m, (name, *_r) in itertools.product(mountains, RUN_VARIANTS):
+        per_slope = sig.get((f"{m}-{season}", name), {})
+        if aspects is ALL:
+            for z in ELEVATIONS:
+                slopes = [s for s in per_slope if s[3:7] == str(z)]
+                snowy = any(per_slope[s].get(d, {}).get("snow") for s in slopes for d in span_days)
+                if not snowy:
+                    continue
+                n += 1
+                h += any(per_slope[s].get(d, {}).get(k) for s in slopes for d in span_days)
+            continue
+        for s, per_day in per_slope.items():
+            if not any(per_day.get(d, {}).get("snow") for d in span_days):
+                continue
+            f = any(per_day.get(d, {}).get(k) for d in span_days)
+            if s[7:] in aspects:
+                h, n = h + f, n + 1
+            else:
+                oh, on = oh + f, on + 1
+    return h, n, oh, on
+
+
+def report(out_path: str) -> int:
+    sig = load()
+    pct = lambda a, b: 100 * a / b if b else float("nan")
+    lines = ["# Test 7b: simulated snow drift", "", "Method: docs/model-testing.md, \"Test 7b method\".", ""]
+    lines += ["## Runs kept (broken-run rule)", "", "| Mountain | Model | Full | Cut short (scored until) | Dropped |",
+              "|---|---|---|---|---|"]
+    for m in MOUNTAINS:
+        for name, *_r in RUN_VARIANTS:
+            full, cut, dropped = 0, [], 0
+            for s in SEASONS:
+                path = os.path.join(DRIFT_DIR, f"{m}-{s}", name, "coverage.json")
+                if not os.path.exists(path):
+                    continue
+                with open(path, encoding="utf-8") as f:
+                    for sid, c in json.load(f).items():
+                        if c["status"] == "full":
+                            full += 1
+                        elif c["status"] == "cut":
+                            cut.append(f"{sid} {c['until']}")
+                        else:
+                            dropped += 1
+            lines.append(f"| {m} | {name.split('_')[0]} | {full} | {len(cut)}{': ' + ', '.join(cut) if cut else ''} "
+                         f"| {dropped} |")
+    lines.append("")
+    lines += ["## Per bulletin (valid period): hits on named aspects | others; chance = same-length periods, same season", ""]
+    pooled = {k: [0, 0, 0.0, 0, 0, 0, 0] for k in SIGS}  # hits, n, expected hits, named h/n (named bulletins), other h/n
+    for bid, _day, mountains, exp in BULLETINS:
+        if "M4" not in exp:
+            continue
+        aspects = exp["M4"]
+        first, last = (date.fromisoformat(x) for x in VALID[bid])
+        season = first.year if first.month >= 10 else first.year - 1
+        length = (last - first).days
+        cells = []
+        for k in SIGS:
+            h, n, oh, on = window_hits(sig, season, mountains, aspects, first, last, k)
+            # chance: every period of the same length starting 1 Dec - 30 Apr of that season
+            ch = cn = 0
+            t0 = date(season, 12, 1)
+            while t0 + timedelta(days=length) <= date(season + 1, 4, 30):
+                a, b, _x, _y = window_hits(sig, season, mountains, aspects, t0, t0 + timedelta(days=length), k)
+                ch, cn = ch + a, cn + b
+                t0 += timedelta(days=1)
+            chance = ch / cn if cn else 0.0
+            P = pooled[k]
+            P[0] += h
+            P[1] += n
+            P[2] += chance * n
+            if aspects is not ALL:
+                P[3] += h
+                P[4] += n
+                P[5] += oh
+                P[6] += on
+            other = "" if aspects is ALL else f" | {pct(oh, on):.0f} %"
+            cells.append(f"{k} {pct(h, n):.0f} % ({h}/{n}){other}, chance {100 * chance:.0f} %")
+        named = "any aspect" if aspects is ALL else "/".join(aspects)
+        lines.append(f"- **{bid}** ({VALID[bid][0]} – {VALID[bid][1]}; {named}): " + "; ".join(cells))
+
+    lines += ["", "## Pass criteria", "",
+              "| Signal | 1. Bulletin periods (chance) | 2. Daily fire rate | 3. Named vs other | Pass |",
+              "|---|---|---|---|---|"]
+    for k in SIGS:
+        n_days = fired = 0
+        for (_case, _v), per_slope in sig.items():
+            for per_day in per_slope.values():
+                for day, s in per_day.items():
+                    if s.get("snow") and date.fromisoformat(day).month not in (10, 11):
+                        n_days += 1
+                        fired += bool(s.get(k))
+        P = pooled[k]
+        hit, chance, rate = pct(P[0], P[1]), pct(P[2], P[1]), pct(fired, n_days)
+        named, other = pct(P[3], P[4]), pct(P[5], P[6])
+        ok = hit >= 50 and hit >= 2 * chance and rate <= 20 and named > other
+        tag = " (reported only)" if k == "WSow" else (" (test 7 rule)" if k == "W2" else "")
+        lines.append(f"| {k}{tag} | {hit:.0f} % ({P[0]}/{P[1]}) (chance {chance:.0f} %) | {rate:.1f} % of {n_days} "
+                     f"| {named:.0f} % vs {other:.0f} % | {'yes' if ok else 'no'} |")
+    tmp = out_path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    os.replace(tmp, out_path)
+    print("\n".join(lines))
+    return 0
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--run", action="store_true")
+    ap.add_argument("--signals", action="store_true")
+    ap.add_argument("--report", action="store_true")
+    ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
+    ap.add_argument("--mountain", choices=sorted(MOUNTAINS))
+    ap.add_argument("--season", type=int, choices=SEASONS)
+    ap.add_argument("--out", default=os.path.join(DRIFT_DIR, "report.md"))
+    a = ap.parse_args()
+    if a.run:
+        run_all(a.workers, a.mountain, a.season)
+    if a.signals:
+        for m, s in itertools.product(MOUNTAINS, SEASONS):
+            if (a.mountain is None or m == a.mountain) and (a.season is None or s == a.season):
+                compute_signals(m, s)
+    if a.report:
+        report(a.out)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
