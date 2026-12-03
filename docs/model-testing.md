@@ -69,6 +69,7 @@ Ground rules for every test:
 | 5 | 2026-12-01 | M1: is "new snow on an ice crust" just facets at the crust (A-22)? | 7 variants; Olympus, Tymfi, Vardousia; N/NE/E at 2,000 and 2,300 m; 4 bulletin dates; facets within 3 cm of the crust | Fresh crust under new snow: facets at **6 of 64** slope-points. Old crusts carry facets | M1 is its own rule, kept as **A-26**. *Post-hoc:* the "new snow ≤ 7 days" condition was added after the first run. SNOWPACK crashes on Olympus 2,000 m with ICON −0.5 °C |
 | 5b | 2026-12-02 | What does the model show at the Chelmos 2022 release area? | ECMWF and Tirol (ICON-EU has no 2021-22 data), N slopes at 2,000 and 2,300 m, 5 Feb 2022 | All 4 profiles: a 30–40 cm slab on facets, most unstable at 37–42 cm (punstable 0.83–0.93): a persistent weak layer. No wet snow, no fresh crust, no wind loading | Supports A-22 / A-23 on a second Greek case (no pit, so unverified). The "icy" surface in the chronicle isn't in the model. ICON-EU archive doesn't reach 2021-22 |
 | 6 | 2026-12-01 – 12-03 | Do the other ASG mechanisms fire on their bulletin days, and how often on other days? | 3 variants (ECMWF, ICON-EU, Tirol); 6 mountains × 8 aspects × 2 elevations; 3 full seasons; signals M1–M7, M14, A-22, and M5r (ASG's "over 50 cm in 12 h", added 2026-12-02 before any signals were computed) ([script header](../trial/asg_mechanisms.py)); 19 bulletin days | **Useful:** M5, M5r, M6, M14 fire rarely overall and strongly on their days. **Too common to warn alone:** M1, M3, M7, A-22 (a third of all slope-days). **Dead:** M4 (≈ 0 % everywhere). Parnassos 6 Apr 2026 matches the bulletin (details below) | First hit/base-rate numbers per mechanism; M4 needs a new signal; M1/M3/A-22 need combining conditions. Run note: SNOWPACK 3.7.0 numerical errors on 6 setups; reruns slope by slope keep the profiles up to the error |
+| 7 | 2026-12-03 | Wind slab (M4): is the 10 m wind the reason it never fires? | M4 rule unchanged, four wind sources: 10 m wind, 10 m gusts, ICON-EU free-air wind at slope height, ICON-EU 700 hPa; method and pass criteria fixed beforehand ([method](#test-7-method-wind-slab-fixed-2026-12-03-before-any-results), [script](../trial/wind_slab.py)); 15 bulletin days | **No source passes** (needs ≥ 50 % on bulletin days; best 25–29 %). But the **hypothesis holds**: 10 m wind after snow is 4 m/s at the median, free-air wind 12 m/s. With free-air wind (W2), M4 fires on **11 %** of slope-days and **36 % vs 16 %** on named vs other aspects. The remaining failure is the **"≥ 5 mm of new snow in 72 h" condition**: 6 of 15 bulletin days have almost none | W2 replaces 10 m wind as the M4 candidate (A-18, A-27). Next: snow available for transport instead of new snow only, and real drift in SNOWPACK (test 7b). The fixed criterion 1 was too strict on "all aspects" bulletins (details below) |
 
 ### Test 6 in detail (2026-12-03)
 
@@ -91,6 +92,55 @@ Raw output: `runs/asg/report.md`; one mountain over a few days: `trial/asg_mecha
 
 **Limits:** 19 bulletin days only; bulletins say when a mechanism applies, not when it doesn't, so the fire rate stands in for false alarms; ICON-EU starts in 2022-23. Next step is labelled days with and without each problem from the comparison regions (D-24).
 
+### Test 7 method: wind slab (fixed 2026-12-03, before any results)
+
+**Question.** Does M4 (wind slab) come alive with a wind that represents the ridges, and does it then fire on ASG's wind-slab days and rarely otherwise?
+
+**Data.** Open-Meteo's archive has no upper-air wind for ECMWF IFS (all null), but ICON-EU has 850 and 700 hPa wind and geopotential height for all three seasons. So the upper-air wind comes from **ICON-EU for all three setups** (new assumption A-27); snowfall and the 10 m wind come from each setup's own model, as in test 6.
+
+**Wind sources** (each used in the unchanged M4 rule):
+
+| Source | What | Threshold |
+|---|---|---|
+| W0 | 10 m wind, own model (test 6 baseline) | 7.7 m/s (A-18) |
+| W1 | 10 m gusts, own model | 11.5 m/s (7.7 × a gust factor of 1.5; assumption, secondary) |
+| **W2 (primary)** | ICON-EU free-air wind at the slope's elevation: linear in height between 850 and 700 hPa, 700 hPa above that | 7.7 m/s (A-18) |
+| W3 | ICON-EU 700 hPa wind (about 3,000 m) | 7.7 m/s (A-18) |
+
+**Rule (unchanged from M4).** ≥ 5 mm of snow in the 72 h before 09:00, ≥ 3 h of wind ≥ threshold at or after the first snow hour, slope within 67.5° of the lee (vector-mean direction of those hours + 180°). Slope-days with snow only, as in test 6.
+
+**Part A (descriptive).** Wind on the 12 wind-slab bulletin days: highest wind after the first snow hour and hours above threshold, per source, against the same numbers on all snow days of the season.
+
+**Part B (pass criteria, fixed now).** A source passes if all three hold:
+1. it fires on ≥ 50 % of slope-points on the M4 bulletin days (on the named aspects where ASG named them, otherwise overall), pooled;
+2. its fire rate over all slope-days with snow, 1 Dec – 30 Apr, is ≤ 20 %;
+3. where ASG named aspects, the share firing on the named aspects is higher than on the others, pooled.
+
+W2 at 7.7 m/s is the candidate. W0, W1 and W3 are reported for comparison. A threshold sweep (5, 7.7, 10, 12.5, 15 m/s) on W2 is reported but is descriptive only: a threshold picked from it would be post-hoc, and would need a fresh test (comparison regions, D-24).
+
+### Test 7 in detail (2026-12-03)
+
+Raw output: `runs/asg/wind_slab.md`. Pass criteria as fixed: 1. ≥ 50 % on bulletin days; 2. fire rate ≤ 20 %; 3. named aspects > others.
+
+| Source | 1. Bulletin days | 2. Fire rate | 3. Named vs other | Pass |
+|---|---|---|---|---|
+| W0 10 m wind, 7.7 m/s (test 6) | 1 % | 0.5 % | 4 vs 1 % | no |
+| W1 10 m gusts, 11.5 m/s | 29 % | 12.6 % | 47 vs 13 % | no (1) |
+| **W2 free-air wind at slope height, 7.7 m/s** | 25 % | 11.0 % | 36 vs 16 % | no (1) |
+| W3 700 hPa, 7.7 m/s | 28 % | 14.6 % | 40 vs 17 % | no (1) |
+
+**What failed, and why.**
+- **The wind source (hypothesis confirmed).** On snow days, the highest 10 m wind after the snow starts is 4.0 m/s at the median and 7.2 m/s at the 90th percentile. So 7.7 m/s almost never happens at 10 m. The free-air wind at slope height is 11.9 m/s at the median.
+- **The new-snow condition.** The rule needs ≥ 5 mm of snow in the 72 h before. Six of the 15 bulletin days have a median of 0–3 mm, and the rule can't fire on them: 15 Feb 2024, 18 Apr 2024, 29 Nov 2024, 14 Jan 2026, 18 Mar 2026 and 20 Apr 2026. ASG names wind slab on these days for drifting of older snow, or for snow that fell earlier. On the snowy bulletin days, W2 fires strongly on the named aspects: 92 % (12 Feb 24), 77 % (4 Jan 26), 57 % (9 Jan 26) and 53 % (28 Mar 24), against 12–26 % on the others. 1 Feb 2026 has no aspect contrast (39 vs 37 %).
+- **A flaw in criterion 1, found after the run.** M4 fires only on slopes within 67.5° of the lee, which is 3 of 8 aspects. On "all aspects" bulletins it can therefore reach at most about 37.5 %, and 7 of the 15 bulletins are of that kind. Criterion 1 stays as fixed (fail). The next test scores "all aspects" bulletins against the lee aspects only.
+- **Free-air wind still separates the days.** Its median is 14.1 m/s on bulletin days against 11.9 m/s on all snow days, so the separation is modest. Speed alone won't do it; the snow available to blow matters.
+
+Threshold sweep for W2: the fire rate falls from 14 % at 5 m/s to 3 % at 15 m/s, and bulletin-day hits fall faster. There's no sign that a higher threshold helps. This is descriptive only.
+
+**Next (test 7b, method to be fixed first):** drifting needs loose snow, not only new snow. Two parts:
+- (a) a weather-plus-profile rule: free-air wind with dry, low-density surface snow on the windward side, taken from the SNOWPACK profile;
+- (b) a real drift simulation: SNOWPACK with virtual slopes, where snow eroded on the windward slope is deposited on the lee slope (`NUMBER_SLOPES = 5`, AWSOME openavy `wind_drift=True`), driven by the free-air wind. It's documented for the NVE branch. First check whether stock 3.7.0 runs it (A-11).
+
 ## 6. Current settings and thresholds
 
 **Variant shortlist,** after tests 1–5:
@@ -110,7 +160,7 @@ Kept for the spread but weaker: the ICON-EU variants with −0.5 °C and the clo
 | New snow on a crust | everything above it ≤ 7 days old | post-hoc, test 5 | M1 |
 | Rain/snow line | +1.2 °C | test 1 | all runs |
 | Wet snow | mean liquid water in the top 50 cm ≥ 1 % | Mitterer et al. 2016 (LWC index 0.33), cited from memory: ⚠ not yet in the bibliography or checked | M3 |
-| Snow transport | 10 m wind ≥ 7.7 m/s for ≥ 3 h, with ≥ 5 mm of snow | `LI-1997` (A-18) | M4 |
+| Snow transport | ICON-EU free-air wind at slope height ≥ 7.7 m/s for ≥ 3 h, with ≥ 5 mm of snow (was 10 m wind until test 7) | `LI-1997` (A-18), A-27 | M4 |
 | New-snow amount | ≥ 30 cm in 72 h | ASG; `SCHWEIZER-2021` | M5 |
 | New-snow rate | ≥ 50 cm in 12 h, anywhere in the 72 h before | ASG (field rule of thumb, not in our sources) | M5r |
 | Thick crust | ≥ 3 cm | fixed for test 6 | M7 |
@@ -119,7 +169,7 @@ Kept for the spread but weaker: the ICON-EU variants with −0.5 °C and the clo
 
 - **Slab density too low** (A-10): the model gives 85–117 kg/m³ for snow the report calls heavy and moist.
 - **No wind transport between slopes** (A-11): wind slab is judged from the weather only. That needs the NVE SNOWPACK branch.
-- **Ridge wind** (A-03): 10 m model wind is smoothed. Upper-air wind isn't in the data yet.
+- **Ridge wind** (A-03): 10 m model wind is smoothed. Test 7: it's about a third of the free-air wind on snow days. ICON-EU 850/700 hPa wind is now used (A-27). ECMWF has no upper-air wind in Open-Meteo's archive.
 - **AVAPRO's surface-only window** (A-15): it misses buried persistent layers. The whole-profile search (A-22) covers this.
 - **SNOWPACK 3.7.0 crash** (access violation) in some ICON −0.5 °C runs. Reported per station.
 - **Benchmarks are thin:** one accident, plus one team's bulletins. Comparison regions (D-24) are the real test.
