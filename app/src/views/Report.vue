@@ -112,10 +112,15 @@ async function upload() {
   }
 }
 
+// Leave the report to where it was opened from: the drafts list, or the map
+function leave() {
+  router.replace(window.history.state?.back === '/drafts' ? '/drafts' : '/')
+}
+
 async function remove() {
   if (!confirmDelete.value) { confirmDelete.value = true; return }
   await deleteDraft(draft.value)
-  router.replace('/')
+  leave()
 }
 </script>
 
@@ -192,7 +197,7 @@ async function remove() {
       <button v-if="!sent" class="btn-sm primary r-send" :disabled="busy" @click="send">
         <Icon name="send" size="16" />{{ busy ? t('sending') : t('send') }}</button>
       <div class="r-actions-row">
-        <button v-if="!sent" class="btn-sm" @click="router.push('/')"><Icon name="drafts" size="16" />{{ t('finishLater') }}</button>
+        <button v-if="!sent" class="btn-sm" @click="leave"><Icon name="drafts" size="16" />{{ t('finishLater') }}</button>
         <button :class="['btn-sm', 'danger', { armed: confirmDelete }]" @click="remove">
           <Icon name="trash" size="16" />{{ confirmDelete ? t('confirmDelete') : t('deleteDraft') }}</button>
       </div>
