@@ -68,7 +68,28 @@ Ground rules for every test:
 | 4 | 2026-12-01 | Does AWSOME's operational Tirol setup do better? Does the slope angle matter? | Tirol settings (ECMWF, cloud cover via MeteoIO, 38°); best variant at 38° | Tirol: **exactly 2 crusts**, weak layer at 37–39 cm; also flags 2,000 m, where nothing was observed. 38° changes almost nothing | Tirol joins the shortlist. The cloud-cover failure was our formula, not cloud cover (A-08). A-13, A-24 to `testing` |
 | 5 | 2026-12-01 | M1: is "new snow on an ice crust" just facets at the crust (A-22)? | 7 variants; Olympus, Tymfi, Vardousia; N/NE/E at 2,000 and 2,300 m; 4 bulletin dates; facets within 3 cm of the crust | Fresh crust under new snow: facets at **6 of 64** slope-points. Old crusts carry facets | M1 is its own rule, kept as **A-26**. *Post-hoc:* the "new snow ≤ 7 days" condition was added after the first run. SNOWPACK crashes on Olympus 2,000 m with ICON −0.5 °C |
 | 5b | 2026-12-02 | What does the model show at the Chelmos 2022 release area? | ECMWF and Tirol (ICON-EU has no 2021-22 data), N slopes at 2,000 and 2,300 m, 5 Feb 2022 | All 4 profiles: a 30–40 cm slab on facets, most unstable at 37–42 cm (punstable 0.83–0.93): a persistent weak layer. No wet snow, no fresh crust, no wind loading | Supports A-22 / A-23 on a second Greek case (no pit, so unverified). The "icy" surface in the chronicle isn't in the model. ICON-EU archive doesn't reach 2021-22 |
-| 6 | 2026-12-01 (running) | Do the other ASG mechanisms fire on their bulletin days, and how often on other days? | 3 variants (ECMWF, ICON-EU, Tirol); 6 mountains × 8 aspects × 2 elevations; 3 full seasons; signals M1–M7, M14, A-22, and M5r (ASG's "over 50 cm in 12 h", added 2026-12-02 before any signals were computed) ([script header](../trial/asg_mechanisms.py)) | *pending* | *pending*. Run note: 9 ECMWF/Tirol runs stopped with SNOWPACK 3.7.0 numerical errors; the script now reruns slope by slope after any failure |
+| 6 | 2026-12-01 – 12-03 | Do the other ASG mechanisms fire on their bulletin days, and how often on other days? | 3 variants (ECMWF, ICON-EU, Tirol); 6 mountains × 8 aspects × 2 elevations; 3 full seasons; signals M1–M7, M14, A-22, and M5r (ASG's "over 50 cm in 12 h", added 2026-12-02 before any signals were computed) ([script header](../trial/asg_mechanisms.py)); 19 bulletin days | **Useful:** M5, M5r, M6, M14 fire rarely overall and strongly on their days. **Too common to warn alone:** M1, M3, M7, A-22 (a third of all slope-days). **Dead:** M4 (≈ 0 % everywhere). Parnassos 6 Apr 2026 matches the bulletin (details below) | First hit/base-rate numbers per mechanism; M4 needs a new signal; M1/M3/A-22 need combining conditions. Run note: SNOWPACK 3.7.0 numerical errors on 6 setups; reruns slope by slope keep the profiles up to the error |
+
+### Test 6 in detail (2026-12-03)
+
+Raw output: `runs/asg/report.md`; one mountain over a few days: `trial/asg_mechanisms.py --slice CASE/FIRST/LAST`. "Fire rate" = share of slope-days with snow, 1 Dec – 30 Apr, all mountains and variants; a signal is useful when it fires much more on its bulletin days than its fire rate.
+
+| Signal | Fire rate 2023-24 / 24-25 / 25-26 | On its bulletin days | Reading |
+|---|---|---|---|
+| M1 new snow on an ice crust | 34 / 31 / 35 % | 83 % (6 Mar 24), 78 % (9 Jan 26), 21 % and **0 %** (1 Feb, 23 Jan 26 on the named aspects) | fires on a third of all days and no more on the named aspects: not a warning alone |
+| M2 | 7 / 5 / 4 % | 43 % (12 Feb 24), mostly ICON | promising, one day |
+| M3 wet snow / warming | 43 / 36 / 35 % | 94–100 % on spring days; 27 % on S vs 2 % other aspects (13 Jan 26) | right aspects, right season, but far too common: needs a strength or timing condition |
+| M4 wind slab | 0 / 0 / 1 % | 0–12 % on 12 bulletin days | **dead: never fires**, though wind slab is ASG's most-named problem. It needs ≥ 3 h of 10 m wind ≥ 7.7 m/s (A-18) after snow starts. *Hypothesis, untested:* Open-Meteo's 10 m wind is for the smoothed model terrain, well below the ridges, and rarely reaches that speed. Test 7 checks the wind distribution and tries pressure-level (700 hPa) wind, defined before looking at results |
+| M5 new snow | 5 / 9 / 14 % | 97 % (14 Jan 25), 75 % (3 Apr 26); 0 % on 4 other days | good when it fires; misses days when the snow fell outside the window or the model's precipitation is low |
+| M5r ≥ 50 cm in 12 h | 1 / 1 / 3 % | 22 % (3 Apr 26: ECMWF and Tirol, not ICON), 3 % (14 Jan 25) | rare and specific, as ASG intends |
+| M6 | 3 / 5 / 6 % | 33 % (27 Dec 24), 21 % (4 Jan 26) | good contrast |
+| M7 | 43 / 36 / 45 % | 7 % on the named aspects vs 52 % on others (28 Mar 24) | inverted and too common: rewrite |
+| M14 rain on snow | 13 / 16 / 13 % | 97 % (18 Apr 24) | good contrast |
+| A-22 persistent weak layer | 18 / 26 / 32 % | 99 % on N/NE/NW vs 83 % elsewhere (23 Jan 26); 83 % (27 Dec 24); 0 % on spring days | finds the layers ASG names, but is on for a quarter to a third of the season: needs a trigger condition (new load, warming) to become a warning |
+
+**Parnassos, 6 April 2026 (fatal avalanche, [case file](case-studies/parnassos-2026.md)).** ECMWF and Tirol: **≥ 50 cm in 12 h (M5r) on all 16 slopes on 2–4 April**, then **wet snow (M3) on all 16 slopes 4–7 April** (Tirol: 11–15 slopes, mostly E–S–W). ICON: no M5r, but rain on snow (M14) at 2,000 m and M3 everywhere. This is the bulletin's story (heavy snowfall, then warming, wet snow and slabs, all aspects). One case, no pit: support, not acceptance (D-36).
+
+**Limits:** 19 bulletin days only; bulletins say when a mechanism applies, not when it doesn't, so the fire rate stands in for false alarms; ICON-EU starts in 2022-23. Next step is labelled days with and without each problem from the comparison regions (D-24).
 
 ## 6. Current settings and thresholds
 

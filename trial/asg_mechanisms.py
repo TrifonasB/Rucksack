@@ -390,8 +390,11 @@ def compute_signals(mountain: str, season: int) -> None:
                     per_day[d.isoformat()] = s
             result[sid] = per_day
             del profs
-        with open(target, "w", encoding="utf-8") as f:
-            json.dump(result, f)
+        # numpy bools/numbers become plain JSON; write to a temp file first so a crash leaves no half file
+        tmp = target + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(result, f, default=lambda o: o.item() if hasattr(o, "item") else str(o))
+        os.replace(tmp, target)
         print(f"signals {mountain}-{season} {name}: {len(result)} slopes", flush=True)
 
 
@@ -503,6 +506,38 @@ def detail(spec: str) -> int:
     return 0
 
 
+def case_slice(spec: str) -> int:
+    """Per variant and day, which signals fire on how many of the 16 slopes of one mountain.
+    spec: CASE/FIRST_DAY/LAST_DAY, e.g. parnassos-2025/2026-04-03/2026-04-06"""
+    case, first, last = spec.split("/")
+    d0, d1 = date.fromisoformat(first), date.fromisoformat(last)
+    sig = load_signals()
+    for (c, variant), stations in sorted(sig.items()):
+        if c != case:
+            continue
+        print(f"## {case} {variant}")
+        d = d0
+        while d <= d1:
+            day = d.isoformat()
+            fired = {k: [] for k in SIGNALS}
+            n = 0
+            for sid, per_day in stations.items():
+                s = per_day.get(day)
+                if not s:
+                    continue
+                n += 1
+                for k in SIGNALS:
+                    if s.get(k):
+                        fired[k].append(sid[3:])
+            parts = [f"{k} {len(v)}" for k, v in fired.items() if v]
+            print(f"  {day}  slopes {n:2d}:  " + (", ".join(parts) if parts else "nothing"))
+            for k in ("M3", "M14", "M5r"):
+                if fired[k] and len(fired[k]) < n:
+                    print(f"      {k} on {' '.join(fired[k])}")
+            d += timedelta(days=1)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--snowpack", default=r"C:\Program Files\Snowpack\bin\snowpack.exe")
@@ -512,7 +547,10 @@ def main() -> int:
     ap.add_argument("--signals", action="store_true")
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--detail", help="CASE/VARIANT/STATION/YYYY-MM-DDTHH:MM: print one profile and its signals")
+    ap.add_argument("--slice", help="CASE/FIRST_DAY/LAST_DAY: signals per day on one mountain")
     args = ap.parse_args()
+    if args.slice:
+        return case_slice(args.slice)
     if args.detail:
         return detail(args.detail)
     if args.report:
