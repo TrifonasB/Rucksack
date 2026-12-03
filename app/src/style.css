@@ -149,6 +149,20 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .sheet { position: absolute; z-index: 1200; left: 0; right: 0; bottom: 0; background: var(--bg); font-size: var(--fs-md);
   border-radius: 16px 16px 0 0; padding: 12px 14px max(18px, env(safe-area-inset-bottom)); max-height: 75vh; overflow: auto; }
 .sheet h1 { font-size: var(--fs-lg); margin: 4px 0 8px; }
+/* A report in full, over the map or the review list */
+.obs-sheet { max-height: 85vh; padding-top: 6px; }
+.sheet-fixed, .sheet-backdrop.sheet-fixed { position: fixed; }
+.sheet-fixed.sheet { max-width: 640px; margin: 0 auto; }
+.sheet-bar { position: sticky; top: -6px; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  margin: -6px -14px 4px; padding: 6px 8px; background: var(--bg); }
+.sheet-grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto; }
+.sheet-bar .icon-btn:only-of-type { margin-left: auto; }
+.obs { display: flex; flex-direction: column; gap: 8px; }
+.obs-h { display: flex; align-items: center; gap: 6px; font-size: var(--fs-md); margin: 8px 0 2px; }
+.obs-h small { font-weight: 400; font-size: var(--fs-xs); }
+.obs .pit-table { font-size: var(--fs-sm); }
+.obs .test-label { margin: 2px 0; }
+.card-btn { width: 100%; text-align: left; border: 0; color: var(--text); font: inherit; cursor: pointer; }
 .sheet h2 { margin: 14px 0 6px; }
 .maplibregl-ctrl-group button { width: 34px !important; height: 34px !important; }
 .mapscreen .maplibregl-ctrl-bottom-right { margin-bottom: 80px; }

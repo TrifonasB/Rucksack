@@ -16,6 +16,7 @@ import { isReviewer, session, supabase } from '../lib/supabase.js'
 import { avatarError, avatarUrl, displayName, initials } from '../lib/user.js'
 import Icon from '../components/Icon.vue'
 import GoogleSignIn from '../components/GoogleSignIn.vue'
+import ObservationDetail from '../components/ObservationDetail.vue'
 import { aspectName } from '../lib/terrain.js'
 import { lang, setLang, t } from '../lib/i18n.js'
 
@@ -153,6 +154,26 @@ function zoomToRange() {
 
 function openRange(f) { range.value = f; sheet.value = 'range' }
 
+// A report in full, in a sheet over the map (not a separate page). From a range's list, the sheet's
+// back arrow returns to that range.
+const obsOpen = ref(null)
+const obsFromRange = ref(false)
+function openObs(o) {
+  obsFromRange.value = sheet.value === 'range'
+  obsOpen.value = o
+  sheet.value = 'obs'
+  for (const m of pins) if (m.getPopup()?.isOpen()) m.togglePopup()
+}
+function closeObs() { sheet.value = obsFromRange.value ? 'range' : null; obsOpen.value = null }
+// "More" in a pin's popup (plain HTML) carries the report id
+function onPopupClick(e) {
+  const a = e.target.closest?.('[data-obs]')
+  if (!a) return
+  e.preventDefault()
+  const o = observations.value.find((x) => x.id === a.dataset.obs)
+  if (o) openObs(o)
+}
+
 // Ranges are the focus of the map: each one is filled with a warm tint (no border), strong when zoomed
 // out, lighter close up so relief, contours and paths read through it, and faint while a terrain
 // overlay is on, so the overlay's colours stay true. It sits under water, contours, roads and overlays.
@@ -271,7 +292,8 @@ onMounted(async () => {
   })
   draftCount.value = (await listDrafts()).filter((d) => d.status !== 'submitted').length
 })
-onBeforeUnmount(() => { if (map) map.remove() })
+onMounted(() => document.addEventListener('click', onPopupClick))
+onBeforeUnmount(() => { document.removeEventListener('click', onPopupClick); if (map) map.remove() })
 watch(period, load)
 
 function setBase(b) {
@@ -301,7 +323,7 @@ function popup(o) {
   const tests = o.pit?.snowProfileResults?.stbTests || []
   if (tests.length) bits.push(esc(tests.map((x) => x.notation).join(' · ')))
   return `${head}${bits.length ? '<br>' + bits.join('<br>') : ''}`
-    + `<br><a href="#/obs/${o.id}">${esc(t('more'))} →</a>`
+    + `<br><a href="#/obs/${o.id}" data-obs="${o.id}">${esc(t('more'))} →</a>`
 }
 
 async function load() {
@@ -442,12 +464,20 @@ async function newReport() {
       <button class="btn-sm wide-sm r-gap" @click="zoomToRange"><Icon name="expand" size="16" />{{ t('zoomToRange') }}</button>
       <h2>{{ t('recentObs') }} ({{ t(period) }})</h2>
       <p v-if="!rangeObs().length" class="hint">{{ t('nothingHere') }}</p>
-      <router-link v-for="o in rangeObs()" :key="o.id" :to="`/obs/${o.id}`" class="card">
+      <button v-for="o in rangeObs()" :key="o.id" type="button" class="card card-btn" @click="openObs(o)">
         <strong>{{ o.kind === 'pit' ? t('pitTests') : t('conditions') }}</strong> · {{ when(o.observed_at) }}
         <div class="meta">{{ o.elevation_m ?? '–' }} m · {{ o.slope_deg ?? '–' }}° · {{ aspectName(o.aspect_deg) }}
           <template v-if="(o.signs || []).some((s) => s !== 'none') || o.avalanches?.length"> · ⚠</template></div>
-      </router-link>
+      </button>
       <p class="hint">{{ t('outlineDraft') }}</p>
+    </div>
+    <div v-if="sheet === 'obs' && obsOpen" class="sheet obs-sheet">
+      <div class="sheet-bar">
+        <button v-if="obsFromRange" class="icon-btn" :aria-label="t('back')" @click="closeObs"><Icon name="back" size="18" /></button>
+        <span class="sheet-grab"></span>
+        <button class="icon-btn" :aria-label="t('close')" @click="obsFromRange = false; closeObs()"><Icon name="close" size="18" /></button>
+      </div>
+      <ObservationDetail :obs="obsOpen" />
     </div>
     <!-- App menu: a panel from the left with the profile on top, the main pages, small settings at the foot -->
     <nav v-if="sheet === 'menu'" class="drawer" :aria-label="t('menu')">

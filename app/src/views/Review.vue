@@ -7,6 +7,7 @@ import { aspectName } from '../lib/terrain.js'
 import { lang, t } from '../lib/i18n.js'
 import Icon from '../components/Icon.vue'
 import MediaGallery from '../components/MediaGallery.vue'
+import ObservationDetail from '../components/ObservationDetail.vue'
 
 const STATUSES = [
   { key: 'submitted', icon: 'inbox' },
@@ -19,6 +20,7 @@ const loading = ref(false)
 const error = ref(null)
 const notes = ref({})
 const busy = ref({})
+const openId = ref(null) // a published report shown in a sheet
 
 // Greece with some margin (O-08: implausible values are flagged, not blocked)
 const GR = { latMin: 34.5, latMax: 42.0, lonMin: 19.0, lonMax: 30.0 }
@@ -124,8 +126,8 @@ function weatherText(w) {
               <span v-if="o.verified_observer" class="rv-verified"><Icon name="review" size="12" />{{ t('verifiedObserver') }}</span>
             </small>
           </span>
-          <router-link v-if="status === 'published'" :to="`/obs/${o.id}`" class="rv-open" :aria-label="t('more')">
-            <Icon name="chevron" size="16" /></router-link>
+          <button v-if="status === 'published'" type="button" class="rv-open icon-btn" :aria-label="t('more')"
+            @click="openId = o.id"><Icon name="chevron" size="16" /></button>
         </header>
 
         <!-- Where and when -->
@@ -187,6 +189,18 @@ function weatherText(w) {
             <Icon name="review" size="14" />{{ o.verified_observer ? t('unmarkVerified') : t('markVerified') }}</button>
         </div>
       </article>
+    </template>
+
+    <!-- A published report as the public sees it, in a sheet over the list -->
+    <template v-if="openId">
+      <div class="sheet-backdrop sheet-fixed" @click="openId = null"></div>
+      <div class="sheet sheet-fixed obs-sheet">
+        <div class="sheet-bar">
+          <span class="sheet-grab"></span>
+          <button class="icon-btn" :aria-label="t('close')" @click="openId = null"><Icon name="close" size="18" /></button>
+        </div>
+        <ObservationDetail :id="openId" />
+      </div>
     </template>
   </div>
 </template>
