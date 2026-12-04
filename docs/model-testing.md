@@ -72,6 +72,7 @@ Ground rules for every test:
 | 7 | 2026-12-03 | Wind slab (M4): is the 10 m wind the reason it never fires? | M4 rule unchanged, four wind sources: 10 m wind, 10 m gusts, ICON-EU free-air wind at slope height, ICON-EU 700 hPa; method and pass criteria fixed beforehand ([method](#test-7-method-wind-slab-fixed-2026-12-03-before-any-results), [script](../trial/wind_slab.py)); 15 bulletin days | **No source passes** (needs ≥ 50 % on bulletin days; best 25–29 %). But the **hypothesis holds**: 10 m wind after snow is 4 m/s at the median, free-air wind 12 m/s. With free-air wind (W2), M4 fires on **11 %** of slope-days and **36 % vs 16 %** on named vs other aspects. The remaining failure is the **"≥ 5 mm of new snow in 72 h" condition**: 6 of 15 bulletin days have almost none | W2 replaces 10 m wind as the M4 candidate (A-18, A-27). Next: snow available for transport instead of new snow only, and real drift in SNOWPACK (test 7b). The fixed criterion 1 was too strict on "all aspects" bulletins (details below) |
 | 7b | 2026-12-03 | Wind slab: does simulated snow drift (SNOWPACK virtual slopes) mark ASG's wind-slab periods, including old drifts? | ECMWF and ICON-EU; 6 mountains × 3 seasons × 2 elevations × 8 aspects; drift driven by ICON-EU free-air wind; surplus of young snow against test 6; scored over each bulletin's valid period ([method](#test-7b-method-simulated-snow-drift-fixed-2026-12-03-before-the-full-run), [script](../trial/drift_run.py)) | **No signal passes.** Drift is **precise but insensitive**: fires on 1–2 % of slope-days, 21 vs 6 % on named vs other aspects, 2.5× chance, but hits only 23 % of bulletin periods. Catches old drifts plus warming in Jan 2026. W2 scored the same way: **64 % (chance 34 %)**, just short of twice chance. 31 of 144 runs broke when slopes went bare; 109 kept in full, 25 cut short, 10 dropped | Stock SNOWPACK 3.7.0 can drift (A-11). Bare windward ridges are realistic; the break is the flaw (A-28). Live runs must let slopes go bare and build up again. W2 is the stronger candidate, drift a possible aspect check; both need new labels (details below) |
 | 8 | 2026-12-04 | Can drift runs survive slopes going bare, by running in 7-day pieces with a bare reset under 1 cm? | Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs); chunked runner v4 with 1 cm / 5 cm resets and drift-free days as the last fallback ([method](#test-8-method-slopes-that-go-bare-and-build-up-again-fixed-2026-12-04-before-the-run), [script](../trial/drift_run.py)) | **Fails criterion 3.** Runs survive: **139 of 144** complete (7b: 113), 6 drift-free days of 30,432, 81 resets removing 84 cm in all, largest 4.3 cm. But the depth agrees with 7b within 0.5 cm on only **55 %** of slope-days (needs 99 %). Runs with no reset at all agree no better (53 %), and differences start at piece boundaries, on the flat field too: **a SNOWPACK 3.7.0 restart from its saved state doesn't continue the season exactly** | The resets are harmless in size (A-29), but piecing itself changes the snowpack (A-30, failing). The runner isn't live-ready and 7c is not rerun with it. Next: find what the restart loses, before any new runner (details below) |
+| 8b | 2026-12-04 | Is SNOWPACK repeatable, and what does a restart lose? | Smolikas 2023, ECMWF, 2,300 m, flat + 4 slopes, 2 Oct – 1 Dec; continuous twice, with and without saved state, and one restart on 6 Nov; drift on and off ([method](#test-8b-method-single-slope-restart-check-fixed-2026-12-04-before-the-run), [script](../trial/restart_check.py)) | **Repeatable:** identical runs give identical output, and saving state changes nothing. **Restart not exact:** identical for 4.8 days, then at the first snowfall the restarted run's first layer has ~0.8 kg/m² less mass (2.62 vs 3.34 cm), with drift on and off; up to 4 cm by 1 Dec | Earlier tests (all continuous runs) are unaffected. The restart drops precipitation SNOWPACK holds in memory (A-30). Next: restart only where a run breaks |
 
 ### Test 6 in detail (2026-12-03)
 
@@ -275,6 +276,51 @@ Raw output: `runs/asg-drift-8/accept.md`, `run.log`, a `resets.json` per run. Sm
 **Next (each needs its method fixed first):**
 1. Find what the restart loses: one slope, continuous against a single restart, comparing the saved `.sno` with the continuous run's layers at the same hour (precision of the written values, or state not written at all).
 2. If it can't be made exact: restart only where a run actually breaks, from the last saved state before the break, so most of a season stays continuous. Judge it by the same criteria.
+
+### Test 8b method: single-slope restart check (fixed 2026-12-04, before the run)
+
+**Why.** Test 8 showed that a restarted run drifts away from the continuous one. Before any new runner, find out (a) whether SNOWPACK is even repeatable, since every earlier test rests on that, and (b) what the restart loses. The user asked for this check (2026-12-04).
+
+**Which tests could be affected.** Only the test 8 runner and its probe restart SNOWPACK. Tests 1–7c ran each season in one go (checked in `trial/`: no other script sets `SNOW_WRITE`). So the restart flaw alone can't touch them. Non-repeatable runs would.
+
+**Case.** Smolikas 2023-24, ECMWF, 2,300 m, flat + N/E/S/W (`SMO2300`), 2 Oct → 1 Dec 2023. It's a clean run in both tests (no reset, no drift-off hours), and it diverged on all five profiles, the flat field included, by 11 Nov. Restart point: **6 Nov 2023 00:00**, a test 8 piece boundary. The same test 8 settings are run twice: with drift (as in test 8), and with drift off (erosion and redistribution off).
+
+**Runs per setting** ([script](../trial/restart_check.py), `runs/restart-check/`):
+- **A0:** continuous, without `SNOW_WRITE` (test 7b's setup).
+- **A1, A2:** continuous, with `SNOW_WRITE` (test 8's setup), run twice.
+- **B:** to 6 Nov 00:00, then restarted from the written state to 1 Dec (as in test 8: no `-b` on the second leg).
+
+**Checks, all on every hourly profile of the 5 `.pro` files** (element heights 0501, density 0502, temperature 0503):
+1. **Repeatable:** A1 and A2 identical.
+2. **Writing state is harmless:** A0 and A1 identical.
+3. **Restart exact:** B identical to A1. If not, report the first hour and variable that differ, and the largest 09:00 depth difference by 1 Dec.
+4. **Where it comes from** (descriptive): B's written `.sno` at 6 Nov against A1's profile at that hour (values, digits, header fields), and whether the first difference is in the first hour after the restart.
+
+**Reading, fixed beforehand.**
+- **1 or 2 fails:** SNOWPACK isn't repeatable in our setup. Every earlier comparison has a noise floor that must be measured before any result is trusted. Stop and report.
+- **1 and 2 pass, 3 fails:** the restart loses or rounds state. Earlier continuous tests are unaffected. Fix or avoid the restart (test 8, Next 2).
+- **1–3 pass:** test 8's divergence has another cause (the first piece's `-b`, or the reset code touching clean slopes). Look there before anything else.
+- **Drift on vs off:** if only the drift setting diverges, the lost state is drift-specific.
+
+### Test 8b in detail (2026-12-04)
+
+Raw output: `runs/restart-check/report.md`. All 8 runs completed.
+
+| Check | Drift on | Drift off |
+|---|---|---|
+| 1. Repeatable (A1 = A2) | **identical**, all 5 profiles, 1,441 hours | **identical** |
+| 2. Writing state harmless (A0 = A1) | **identical** | **identical** |
+| 3. Restart exact (B = A1) | no: first difference 10 Nov 19:00, all 5 profiles; by 1 Dec up to 3.4–4.0 cm at 09:00 | no: same hour; up to 1.4–2.8 cm |
+
+**Reading** (as fixed beforehand: checks 1 and 2 pass, check 3 fails):
+- **SNOWPACK is repeatable, and saving state changes nothing.** Every earlier test ran each season in one go, so none of them is affected by the restart flaw, and their comparisons have no hidden run-to-run noise.
+- **The restart loses something that isn't in the state file, and it isn't drift-specific.** Nothing differs for 4.8 days after the restart. Then, at the first snowfall after it, the continuous run lays down a first layer of 3.34 cm and the restarted run 2.62 cm, at the same density (110.9 kg/m³): about 0.8 kg/m² more mass in the continuous run. From there the difference carries through the season, and drift amplifies it.
+
+**Check 4, where it comes from** (descriptive). At the restart all five slopes were bare (`nSnowLayerData = 0`), so the state file had nothing to round, and its header is the same for both runs. Every precipitation hour from 2 Oct to 10 Nov 15:00 was above the rain line (+1.2 °C). So the missing mass is held in SNOWPACK's memory, not in a layer. The most likely candidate is the accumulated precipitation SNOWPACK keeps until it can form a new element, which the 3.7.0 state file doesn't store. Not confirmed in the source.
+
+**What it means for test 8.** Each 7-day piece throws that held amount away. One restart moves the depth by a few cm here; test 8 has about 30 restarts a season, and drift turns small mass differences into different erosion and deposition, which explains differences up to 45 cm.
+
+**Next (each needs its method fixed first).** Restart only where a run actually breaks (test 8, Next 2), so most runs never restart and the rest restart once or twice. Judge it by test 8's criteria, with the expectation that criterion 3 reflects only the runs that broke.
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
