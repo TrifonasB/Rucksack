@@ -60,16 +60,21 @@ MAX_RETRIES, CALM_BEFORE_H, CALM_AFTER_H = 5, 6, 3  # repeat crash at the same h
 SIGS = ("WSf", "WSo", "WSow", "W2")
 MAX_OFF_H = 400  # a run with more drift-off hours is dropped (broken-run rule, fixed before any signal)
 # Test 7c (method fixed 2026-12-03 before the run): switch at the rain line, and two drift winds
-TESTS = {"7b": ("asg-drift", 273.15, "W2"),
-         "7c-W2": ("asg-drift-7c-W2", 273.15 + RAIN_T, "W2"),
-         "7c-W3": ("asg-drift-7c-W3", 273.15 + RAIN_T, "W3")}
+# Test 8 (method fixed 2026-12-04 before the run): chunked runs with bare resets (run version v4)
+TESTS = {"7b": ("asg-drift", 273.15, "W2", False),
+         "7c-W2": ("asg-drift-7c-W2", 273.15 + RAIN_T, "W2", False),
+         "7c-W3": ("asg-drift-7c-W3", 273.15 + RAIN_T, "W3", False),
+         "8": ("asg-drift-8", 273.15, "W2", True)}
+CHUNKED = False
+PIECE_DAYS, BARE_CM, BARE_RETRY_CM = 7, 1.0, 5.0
 
 
 def configure(test: str) -> None:
-    """Point the module at one test's output folder, temperature switch and drift wind."""
-    global DRIFT_DIR, DRY_TA_K, WIND
-    folder, DRY_TA_K, WIND = TESTS[test]
+    """Point the module at one test's output folder, temperature switch, drift wind and runner."""
+    global DRIFT_DIR, DRY_TA_K, WIND, CHUNKED, RUN_VERSION
+    folder, DRY_TA_K, WIND, CHUNKED = TESTS[test]
     DRIFT_DIR = os.path.join(ROOT, "runs", folder)
+    RUN_VERSION = "v4" if CHUNKED else "v3"
 # Valid periods (first, last day) of the wind-slab bulletins: post date (or stated start) to stated end,
 # else 3 days. From docs/sources/avalanche-safety-greece.md, section 1.
 VALID = {
@@ -134,6 +139,124 @@ def drift_smet(path: str, sid: str, z: int, data: dict, ws: dict, wd: dict, rot:
     return missing
 
 
+# ---------------------------------------------------------------- chunked runner (test 8)
+
+def sno_header(path: str) -> dict:
+    out = {}
+    with open(path, encoding="utf-8") as f:
+        for ln in f:
+            if ln.startswith("[DATA]"):
+                break
+            if "=" in ln:
+                k, v = ln.split("=", 1)
+                out[k.strip()] = v.strip()
+    return out
+
+
+def snapshot(slopes: list, pro_dir: str) -> dict:
+    """State files' text and .pro sizes, to roll a failed piece back."""
+    snos = {}
+    for path, *_r in slopes:
+        with open(path, encoding="utf-8") as f:
+            snos[path] = f.read()
+    pros = {p: os.path.getsize(p) for p in glob.glob(os.path.join(pro_dir, "*.pro"))}
+    return {"sno": snos, "pro": pros}
+
+
+def restore(snap: dict, pro_dir: str) -> None:
+    for path, text in snap["sno"].items():
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    for p in glob.glob(os.path.join(pro_dir, "*.pro")):
+        if p not in snap["pro"]:
+            os.remove(p)
+        else:
+            with open(p, "r+b") as f:
+                f.truncate(snap["pro"][p])
+
+
+def bare_reset(slopes: list, station, limit_cm: float) -> list:
+    """Reset every slope holding 0 < depth < limit_cm to bare ground; return [(slope id, depth cm)]."""
+    done = []
+    for path, sid, angle, azi in slopes:
+        h = sno_header(path)
+        hs = 100.0 * float(h.get("HS_Last", 0) or 0)
+        if int(float(h.get("nSnowLayerData", 0) or 0)) > 0 and hs < limit_cm:
+            _write_sno_file(path, station, sid, angle, azi, h["ProfileDate"])
+            done.append((sid, round(hs, 2)))
+    return done
+
+
+def run_piece(ini: str, ini_dir: str, log: str, end: datetime, begin: datetime | None) -> str | None:
+    """Run SNOWPACK to `end` from the saved state (or from `begin`); None if fine, else the error."""
+    cmd = [SNOWPACK, "-e", end.isoformat(timespec="minutes"), "-c", ini]
+    if begin is not None:
+        cmd += ["-b", begin.isoformat(timespec="minutes")]
+    with open(log, "w", encoding="utf-8") as lf:
+        rc = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=ini_dir,
+                            timeout=7200).returncode
+    with open(log, encoding="utf-8", errors="replace") as lf:
+        errors = [ln.strip() for ln in lf if ln.startswith("[E]")]
+    if rc == 0 and not errors:
+        return None
+    return f"exit {rc}: {errors[0][:100] if errors else ''}"
+
+
+def run_chunked(base: str, ini: str, ini_dir: str, pro_dir: str, slopes: list, station, smet, start: datetime,
+                end: datetime) -> tuple[str, dict]:
+    """Test 8 runner: 7-day pieces with a 1 cm bare reset before each; a failed piece is rolled back and rerun
+    day by day; a failed day gets a 5 cm reset, then no drift, then the run fails."""
+    for old in glob.glob(os.path.join(pro_dir, "*.pro")):
+        os.remove(old)
+    log = {"bare": [], "bare5": [], "calm_days": [], "failed": None}
+    calm: set = set()
+    smet(calm)
+    plog = os.path.join(base, "snowpack.log")
+    t = start
+    while t < end:
+        t_end = min(t + timedelta(days=PIECE_DAYS), end)
+        first = t == start
+        snap = snapshot(slopes, pro_dir)
+        resets = bare_reset(slopes, station, BARE_CM)
+        if run_piece(ini, ini_dir, plog, t_end, start if first else None) is None:
+            log["bare"] += [(t.isoformat(), s, h) for s, h in resets]
+            t = t_end
+            continue
+        restore(snap, pro_dir)
+        d = t
+        while d < t_end:
+            d_end = min(d + timedelta(days=1), t_end)
+            b = start if d == start else None
+            snap_d = snapshot(slopes, pro_dir)
+            resets = bare_reset(slopes, station, BARE_CM)
+            if run_piece(ini, ini_dir, plog, d_end, b) is None:
+                log["bare"] += [(d.isoformat(), s, h) for s, h in resets]
+                d = d_end
+                continue
+            restore(snap_d, pro_dir)
+            resets = bare_reset(slopes, station, BARE_RETRY_CM)
+            err = run_piece(ini, ini_dir, plog, d_end, b)
+            if err is not None:
+                restore(snap_d, pro_dir)
+                resets = bare_reset(slopes, station, BARE_RETRY_CM)
+                hours = {d + timedelta(hours=h) for h in range(int((d_end - d).total_seconds() // 3600) + 1)}
+                calm |= hours
+                smet(calm)
+                err = run_piece(ini, ini_dir, plog, d_end, b)
+                if err is not None:
+                    log["failed"] = (d.isoformat(), err)
+                    return f"FAILED at {d:%Y-%m-%d} ({err})", log
+                log["calm_days"].append(d.date().isoformat())
+            log["bare5"] += [(d.isoformat(), s, h) for s, h in resets]
+            d = d_end
+        t = t_end
+    removed = [h for *_x, h in log["bare"] + log["bare5"]]
+    status = (f"ok; bare resets {len(log['bare'])}, 5 cm resets {len(log['bare5'])}, "
+              f"days without drift {len(log['calm_days'])}; removed {sum(removed):.1f} cm in all, "
+              f"largest {max(removed, default=0):.1f} cm")
+    return status, log
+
+
 def job(test: str, mountain: str, season: int, variant: str, model: str, z: int, rot: int) -> str:
     configure(test)  # workers are fresh processes on Windows
     _p, lat, lon = MOUNTAINS[mountain]
@@ -169,10 +292,25 @@ def job(test: str, mountain: str, season: int, variant: str, model: str, z: int,
     cfg["SnowpackAdvanced"]["SNOW_EROSION"] = "TRUE"
     cfg["SnowpackAdvanced"]["SNOW_REDISTRIBUTION"] = "TRUE"
     cfg["Output"]["TS_WRITE"] = "FALSE"
+    if CHUNKED:  # state written at the end of each piece, into the folder the next piece reads
+        cfg["Output"]["SNOW_WRITE"] = "TRUE"
+        cfg["Output"]["SNOWPATH"] = folder
     with open(ini, "w", encoding="utf-8") as f:
         cfg.write(f)
     begin = (d0 + timedelta(days=1)).isoformat() + "T00:00"
     data = fetch(mountain, season, model, z)
+    if CHUNKED:
+        slopes = [(os.path.join(folder, f"{sid}.sno"), sid, 0.0, 0.0)] + [
+            (os.path.join(folder, f"{sid}{k}.sno"), f"{sid}{k}", ANGLE, AZI[a]) for k, a in enumerate(ROTATIONS[rot], 1)]
+        smet = lambda calm: drift_smet(os.path.join(smet_dir, f"{sid}.smet"), sid, z, data, ws, wd, rot, lat, lon,
+                                       frozenset(calm))
+        status, log = run_chunked(base, ini, ini_dir, os.path.join(out_dir, "slopes", sid), slopes, station, smet,
+                                  datetime.fromisoformat(begin), datetime.fromisoformat(f"{end_day}T23:00"))
+        with open(os.path.join(base, "resets.json"), "w", encoding="utf-8") as f:
+            json.dump(log, f, indent=1)
+        with open(os.path.join(base, "done"), "w", encoding="utf-8") as f:
+            f.write(f"{RUN_VERSION} {status}\n")
+        return f"{mountain}-{season} {variant} {sid}: {status}"
     calm: set = set()
     crashes = []
     for attempt in range(MAX_RETRIES + 1):
@@ -421,12 +559,95 @@ def report(out_path: str) -> int:
     return 0
 
 
+def hs_at_9(pro: str) -> dict:
+    """Snow depth (cm) per day at 09:00, read from a .pro file (code 0501 = element heights)."""
+    out, t = {}, None
+    with open(pro, encoding="utf-8", errors="replace") as f:
+        for ln in f:
+            if ln.startswith("0500,") and ln[5:6].isdigit():
+                t = ln[5:].strip()
+            elif ln.startswith("0501,") and t is not None and t[11:19] == "09:00:00":
+                v = ln.split(",")[1:]
+                n = int(float(v[0])) if v else 0
+                out[t[:10]] = float(v[-1]) if n > 0 else 0.0
+                t = None
+    return out
+
+
+def accept(out_path: str) -> int:
+    """Test 8 acceptance check (criteria in docs/model-testing.md, 'Test 8 method')."""
+    configure("8")
+    new_root, old_root = DRIFT_DIR, os.path.join(ROOT, "runs", TESTS["7b"][0])
+    runs = glob.glob(os.path.join(new_root, "*-*", "*", "*", "done"))
+    ok, calm_days, run_days, resets, removed, big = 0, 0, 0, 0, [], []
+    agree = n_cmp = 0
+    worst = []
+    for done in runs:
+        base = os.path.dirname(done)
+        rel = os.path.relpath(base, new_root)
+        with open(done, encoding="utf-8") as f:
+            status = f.read()
+        ok += status.startswith("v4 ok")
+        with open(os.path.join(base, "resets.json"), encoding="utf-8") as f:
+            log = json.load(f)
+        calm_days += len(log["calm_days"])
+        season = int(rel.split(os.sep)[0].split("-")[1])
+        run_days += (date(season + 1, 4, 30) - date(season, 10, 2)).days + 1
+        for _t, s, h in log["bare"] + log["bare5"]:
+            resets += 1
+            removed.append(h)
+            if h > BARE_RETRY_CM:
+                big.append((rel, s, h))
+        old_done = os.path.join(old_root, rel, "done")
+        if not os.path.exists(old_done):
+            continue
+        with open(old_done, encoding="utf-8") as f:
+            old_status = f.read()
+        if not old_status.startswith("v3 ok"):
+            continue
+        sid = os.path.basename(base)
+        for pro in glob.glob(os.path.join(base, "output", "slopes", sid, "*.pro")):
+            old_pro = os.path.join(old_root, rel, "output", "slopes", sid, os.path.basename(pro))
+            if not os.path.exists(old_pro):
+                continue
+            a, b = hs_at_9(pro), hs_at_9(old_pro)
+            diffs = [abs(a[d] - b[d]) for d in a.keys() & b.keys()]
+            n_cmp += len(diffs)
+            agree += sum(x <= 0.5 for x in diffs)
+            if diffs:
+                worst.append((max(diffs), f"{rel}{os.sep}{os.path.basename(pro)}"))
+    n = len(runs)
+    worst.sort(reverse=True)
+    pc = lambda a, b: 100 * a / b if b else float("nan")
+    c1, c2, c3 = ok >= 0.95 * 144, pc(calm_days, run_days) <= 1.0, pc(agree, n_cmp) >= 99.0
+    L = ["# Test 8: chunked drift runs with bare resets — acceptance check", "",
+         f"Runs: {n}. Criteria from docs/model-testing.md, 'Test 8 method'.", "",
+         "| Criterion | Result | Pass |", "|---|---|---|",
+         f"| 1. ≥ 95 % of runs complete the season | {ok} of {n} ({pc(ok, n):.0f} %) | {'yes' if c1 else 'no'} |",
+         f"| 2. days without drift ≤ 1 % of run-days | {calm_days} of {run_days} ({pc(calm_days, run_days):.2f} %) "
+         f"| {'yes' if c2 else 'no'} |",
+         f"| 3. 09:00 depth within 0.5 cm of test 7b on ≥ 99 % of slope-days (runs that finished in 7b) "
+         f"| {pc(agree, n_cmp):.2f} % of {n_cmp} | {'yes' if c3 else 'no'} |",
+         f"| 4. resets (descriptive) | {resets} resets, {sum(removed):.1f} cm removed in all, largest "
+         f"{max(removed, default=0):.1f} cm, over 5 cm: {len(big)} | – |", "",
+         "Largest depth differences against test 7b (cm): " + "; ".join(f"{p} {d:.1f}" for d, p in worst[:8]), "",
+         "Failed runs: " + "; ".join(os.path.relpath(os.path.dirname(d), new_root) for d in runs
+                                     if not open(d, encoding="utf-8").read().startswith("v4 ok")), ""]
+    if big:
+        L.append("Resets over 5 cm: " + "; ".join(f"{r} {s} {h} cm" for r, s, h in big))
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(L) + "\n")
+    print("\n".join(L))
+    return 0
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--signals", action="store_true")
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--accept", action="store_true", help="test 8 acceptance check")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--mountain", choices=sorted(MOUNTAINS))
     ap.add_argument("--season", type=int, choices=SEASONS)
@@ -443,6 +664,8 @@ def main() -> int:
                 compute_signals(m, s)
     if a.report:
         report(a.out)
+    if a.accept:
+        accept(os.path.join(ROOT, "runs", TESTS["8"][0], "accept.md"))
     return 0
 
 

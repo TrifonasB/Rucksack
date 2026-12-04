@@ -71,6 +71,7 @@ Ground rules for every test:
 | 6 | 2026-12-01 – 12-03 | Do the other ASG mechanisms fire on their bulletin days, and how often on other days? | 3 variants (ECMWF, ICON-EU, Tirol); 6 mountains × 8 aspects × 2 elevations; 3 full seasons; signals M1–M7, M14, A-22, and M5r (ASG's "over 50 cm in 12 h", added 2026-12-02 before any signals were computed) ([script header](../trial/asg_mechanisms.py)); 19 bulletin days | **Useful:** M5, M5r, M6, M14 fire rarely overall and strongly on their days. **Too common to warn alone:** M1, M3, M7, A-22 (a third of all slope-days). **Dead:** M4 (≈ 0 % everywhere). Parnassos 6 Apr 2026 matches the bulletin (details below) | First hit/base-rate numbers per mechanism; M4 needs a new signal; M1/M3/A-22 need combining conditions. Run note: SNOWPACK 3.7.0 numerical errors on 6 setups; reruns slope by slope keep the profiles up to the error |
 | 7 | 2026-12-03 | Wind slab (M4): is the 10 m wind the reason it never fires? | M4 rule unchanged, four wind sources: 10 m wind, 10 m gusts, ICON-EU free-air wind at slope height, ICON-EU 700 hPa; method and pass criteria fixed beforehand ([method](#test-7-method-wind-slab-fixed-2026-12-03-before-any-results), [script](../trial/wind_slab.py)); 15 bulletin days | **No source passes** (needs ≥ 50 % on bulletin days; best 25–29 %). But the **hypothesis holds**: 10 m wind after snow is 4 m/s at the median, free-air wind 12 m/s. With free-air wind (W2), M4 fires on **11 %** of slope-days and **36 % vs 16 %** on named vs other aspects. The remaining failure is the **"≥ 5 mm of new snow in 72 h" condition**: 6 of 15 bulletin days have almost none | W2 replaces 10 m wind as the M4 candidate (A-18, A-27). Next: snow available for transport instead of new snow only, and real drift in SNOWPACK (test 7b). The fixed criterion 1 was too strict on "all aspects" bulletins (details below) |
 | 7b | 2026-12-03 | Wind slab: does simulated snow drift (SNOWPACK virtual slopes) mark ASG's wind-slab periods, including old drifts? | ECMWF and ICON-EU; 6 mountains × 3 seasons × 2 elevations × 8 aspects; drift driven by ICON-EU free-air wind; surplus of young snow against test 6; scored over each bulletin's valid period ([method](#test-7b-method-simulated-snow-drift-fixed-2026-12-03-before-the-full-run), [script](../trial/drift_run.py)) | **No signal passes.** Drift is **precise but insensitive**: fires on 1–2 % of slope-days, 21 vs 6 % on named vs other aspects, 2.5× chance, but hits only 23 % of bulletin periods. Catches old drifts plus warming in Jan 2026. W2 scored the same way: **64 % (chance 34 %)**, just short of twice chance. 31 of 144 runs broke when slopes went bare; 109 kept in full, 25 cut short, 10 dropped | Stock SNOWPACK 3.7.0 can drift (A-11). Bare windward ridges are realistic; the break is the flaw (A-28). Live runs must let slopes go bare and build up again. W2 is the stronger candidate, drift a possible aspect check; both need new labels (details below) |
+| 8 | 2026-12-04 | Can drift runs survive slopes going bare, by running in 7-day pieces with a bare reset under 1 cm? | Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs); chunked runner v4 with 1 cm / 5 cm resets and drift-free days as the last fallback ([method](#test-8-method-slopes-that-go-bare-and-build-up-again-fixed-2026-12-04-before-the-run), [script](../trial/drift_run.py)) | **Fails criterion 3.** Runs survive: **139 of 144** complete (7b: 113), 6 drift-free days of 30,432, 81 resets removing 84 cm in all, largest 4.3 cm. But the depth agrees with 7b within 0.5 cm on only **55 %** of slope-days (needs 99 %). Runs with no reset at all agree no better (53 %), and differences start at piece boundaries, on the flat field too: **a SNOWPACK 3.7.0 restart from its saved state doesn't continue the season exactly** | The resets are harmless in size (A-29), but piecing itself changes the snowpack (A-30, failing). The runner isn't live-ready and 7c is not rerun with it. Next: find what the restart loses, before any new runner (details below) |
 
 ### Test 6 in detail (2026-12-03)
 
@@ -228,6 +229,53 @@ Raw output: `runs/asg-drift/report.md`. 403 bulletin points (slope or mountain-e
 - **The 0 °C switch removed a large share of the drift.** Of the hours with W2 ≥ 7.7 m/s and snowfall in the 72 h before, it switched off 21 % (ECMWF) and 31 % (ICON-EU) at 2,300 m, and 39 % and 55 % at 2,000 m. Inside bulletin periods: 15–63 %.
 - **The model wind at slope height is too weak for the high mountains.** The user's field experience is Beaufort 10 (≥ 24.5 m/s) many times a season. W2 reaches it on 0.3 days a season at 2,300 m (median 5.7 m/s, highest 31 m/s, mostly 20–24 m/s). Only the 700 hPa wind (13.7 days a season) and ICON-EU's 10 m gusts (19 days) get there. W2 is an hourly mean of free air from a ~7 km model, with no ridge speed-up, so it likely underestimates ridge-crest wind. Drift grows steeply with wind speed, so this also cuts the simulated drift. There's no station data yet to settle it (A-27).
 
+### Test 8 method: slopes that go bare and build up again (fixed 2026-12-04, before the run)
+
+**Why.** Live runs must let a slope melt out or be blown bare, then build up again from later snowfall (user, 2026-12-03). Test 7b's drift runs broke instead: 31 of 144.
+
+**Evidence before the method** ([`trial/crash_diag.py`](../trial/crash_diag.py), [`trial/restart_probe.py`](../trial/restart_probe.py)):
+- At the last profile before each of the 31 breaks, the thinnest slope held under 1 cm in 24 runs and under 5 cm in 29. Usually it was a single sliver of snow 0–3 mm thick, mostly on the S or SW slope in spring or on the windward slope.
+- SNOWPACK 3.7.0 itself handles a slope that melts out *completely*: in the probe, slopes went to zero layers and the run carried on.
+- A run can be split into pieces: with `SNOW_WRITE` and the same folder for input and output state, the next run starts from the saved state. The `.pro` files are appended, not overwritten. 3.7.0 has no `-r` flag. A slope can be reset to bare ground by writing an empty state file with the same date.
+
+**Runner** (`drift_run.py`, run version v4, chunked):
+1. Run in **7-day pieces**. Before each piece, save the state and the `.pro` file sizes. Any slope with 0 < depth < **1 cm** is reset to bare ground (the "bare reset"), and the reset is logged with its depth.
+2. If a piece breaks, restore the saved state and cut the `.pro` files back. Rerun the piece **day by day**, with the 1 cm bare reset at the start of each day.
+3. If a day still breaks, restore that day and reset every slope under **5 cm**, then rerun it. If it breaks again, rerun that day **with drift switched off**. If it breaks even then, the run is marked FAILED at that day.
+4. The `done` file lists every bare reset (date, slope, depth), every 5 cm reset and every day without drift.
+
+**Acceptance check** (on test 7b's setup: 0 °C switch, slope-height wind, ECMWF and ICON-EU, 144 runs). The runner passes if all four hold:
+1. **≥ 95 %** of runs (137 of 144) complete the season.
+2. Days run without drift **≤ 1 %** of run-days.
+3. **Piecing doesn't change the physics:** on the 113 runs that finished in test 7b, the 09:00 snow depth per slope agrees within **0.5 cm on ≥ 99 %** of slope-days.
+4. Snow removed by resets is reported per run: number of resets, total depth removed, and the largest. It's descriptive, but any single reset over 5 cm is a fault to explain.
+
+If it passes, the same runner reruns test 7c, and becomes the live setup. Test 7b's signals are rescored on the full seasons and reported next to the original, not instead of it.
+
+### Test 8 in detail (2026-12-04)
+
+Raw output: `runs/asg-drift-8/accept.md`, `run.log`, a `resets.json` per run. Smoke run first (Olympus 2025, 8 runs, all complete), then all 144.
+
+| Criterion | Result | Pass |
+|---|---|---|
+| 1. ≥ 95 % of runs complete the season | 139 of 144 (97 %); test 7b: 113 | yes |
+| 2. Days without drift ≤ 1 % of run-days | 6 of 30,432 (0.02 %) | yes |
+| 3. 09:00 depth within 0.5 cm of test 7b on ≥ 99 % of slope-days | 55 % of 118,770 | **no** |
+| 4. Resets (descriptive) | 81 resets, 84.3 cm removed in all, largest 4.3 cm; none over 5 cm | – |
+
+**Failed runs (5):** four silent crashes (access violation) that drift-free days didn't cure, Olympus 2023 ICON-EU OLY2000R and OLY2300R, Chelmos 2023 and 2024 ECMWF CHE2300R; one numerical error (`Sum theta > 1`), Olympus 2024 ECMWF OLY2300R. Four of five are intercardinal (R) runs.
+
+**Diagnostics after the result** (descriptive; [script](../trial/test8_diag.py), `runs/asg-drift-8/diag.md`):
+- **The resets aren't the cause.** On the runs that are clean in both tests (no reset and no drift-free day in test 8; no drift-off hours in 7b), agreement is 53 %, no better than the rest (56 %). Not one of those 265 slopes stays within 0.5 cm all season.
+- **The restart is.** The first difference falls on the first day of a 7-day piece on 99 of 265 slopes (about 38 expected at random) and within two days on 185. It shows on the flat field too, which has no drift: Smolikas 2023 ECMWF, 2,300 m, 15.5 against 19.1 cm on 11 Nov 2023. The largest differences reach 45 cm.
+- So the method's evidence ("the next run starts from the saved state") showed that a restart *runs*, not that it gives the *same snowpack*. That was never checked before the full run.
+
+**What it means.** The bare reset does its job: runs finish, and the snow it removes is small (A-29). But a SNOWPACK 3.7.0 run cut into pieces is a different model run from the continuous one, so the chunked runner can't be the live setup or the basis for rerunning 7c. Test 8 is closed as a fail. Changing the piece length or criterion 3 now would be tuning to this result.
+
+**Next (each needs its method fixed first):**
+1. Find what the restart loses: one slope, continuous against a single restart, comparing the saved `.sno` with the continuous run's layers at the same hour (precision of the written values, or state not written at all).
+2. If it can't be made exact: restart only where a run actually breaks, from the last saved state before the break, so most of a season stays continuous. Judge it by the same criteria.
+
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
 **Why.** The diagnostics above suggest two reasons test 7b's drift fires so little. The user chose both changes (2026-12-03). **This is a post-hoc test on the same 15 bulletins** that motivated it: a pass is provisional and must be confirmed on new labels (comparison regions, D-24, or the 2026-27 season).
@@ -275,7 +323,7 @@ Kept for the spread but weaker: the ICON-EU variants with −0.5 °C and the clo
 - **Ridge wind** (A-03): 10 m model wind is smoothed. Test 7: it's about a third of the free-air wind on snow days. ICON-EU 850/700 hPa wind is now used (A-27). ECMWF has no upper-air wind in Open-Meteo's archive.
 - **AVAPRO's surface-only window** (A-15): it misses buried persistent layers. The whole-profile search (A-22) covers this.
 - **SNOWPACK 3.7.0 crash** (access violation) in some ICON −0.5 °C runs. Reported per station.
-- **Drift runs break when a slope goes bare** (test 7b, A-28): 31 of 144 failed. **Needed before going live:** the operational run must handle a slope that goes bare and builds up again from later-season snowfall (user, 2026-12-03). Options: clear a slope below about 1 cm to bare ground and restart it from zero, or restart the run from the last good state with that slope reset.
+- **Drift runs break when a slope goes bare** (test 7b, A-28): 31 of 144 failed. **Needed before going live:** the operational run must handle a slope that goes bare and builds up again from later-season snowfall (user, 2026-12-03). Options: clear a slope below about 1 cm to bare ground and restart it from zero, or restart the run from the last good state with that slope reset. **Test 8 (2026-12-04):** 7-day pieces with a 1 cm bare reset finish 139 of 144 runs, but a restart from saved state doesn't reproduce the continuous run (55 % of slope-days within 0.5 cm), so this runner isn't usable yet (A-30).
 - **Benchmarks are thin:** one accident, plus one team's bulletins. Comparison regions (D-24) are the real test.
 
 ## 8. Road to the final OK
