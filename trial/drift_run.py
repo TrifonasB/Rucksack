@@ -41,13 +41,14 @@ from openavy.config_writer import _write_sno_file, slope_sno_dir, write_ini
 from openavy.smet_reader import Station
 from snowpacktools.snowpro import snowpro
 
-from asg_mechanisms import (ALL, BULLETINS, ELEVATIONS, LWC_PCT, MOUNTAINS, RUN_DIR, SEASONS, VARIANTS, fetch,
-                            lwc_top, span)
+from asg_mechanisms import (ALL, BULLETINS, ELEVATIONS, LWC_PCT, MOUNTAINS, RAIN_T, RUN_DIR, SEASONS, VARIANTS,
+                            fetch, lwc_top, span)
 from m1_crust import layers
 from vardousia_trial import ROOT, patch_ini, write_smet
-from wind_slab import AZI, SOURCES, UPPER, fetch_extra, fires, free_air, window, winds
+from wind_slab import AZI, SOURCES, UPPER, fetch_extra, fires, free_air, series, window, winds
 
 DRIFT_DIR = os.path.join(ROOT, "runs", "asg-drift")
+WIND = "W2"
 SNOWPACK = r"C:\Program Files\Snowpack\bin\snowpack.exe"
 RUN_VARIANTS = [v for v in VARIANTS if not v[4]]  # ECMWF and ICON-EU, no Tirol
 ANGLE = 30.0
@@ -58,6 +59,17 @@ RUN_VERSION = "v3"  # v1: drift at any temperature; v2: no retries after a crash
 MAX_RETRIES, CALM_BEFORE_H, CALM_AFTER_H = 5, 6, 3  # repeat crash at the same hour: 96, 384, 1536 h before
 SIGS = ("WSf", "WSo", "WSow", "W2")
 MAX_OFF_H = 400  # a run with more drift-off hours is dropped (broken-run rule, fixed before any signal)
+# Test 7c (method fixed 2026-12-03 before the run): switch at the rain line, and two drift winds
+TESTS = {"7b": ("asg-drift", 273.15, "W2"),
+         "7c-W2": ("asg-drift-7c-W2", 273.15 + RAIN_T, "W2"),
+         "7c-W3": ("asg-drift-7c-W3", 273.15 + RAIN_T, "W3")}
+
+
+def configure(test: str) -> None:
+    """Point the module at one test's output folder, temperature switch and drift wind."""
+    global DRIFT_DIR, DRY_TA_K, WIND
+    folder, DRY_TA_K, WIND = TESTS[test]
+    DRIFT_DIR = os.path.join(ROOT, "runs", folder)
 # Valid periods (first, last day) of the wind-slab bulletins: post date (or stated start) to stated end,
 # else 3 days. From docs/sources/avalanche-safety-greece.md, section 1.
 VALID = {
@@ -122,7 +134,8 @@ def drift_smet(path: str, sid: str, z: int, data: dict, ws: dict, wd: dict, rot:
     return missing
 
 
-def job(mountain: str, season: int, variant: str, model: str, z: int, rot: int) -> str:
+def job(test: str, mountain: str, season: int, variant: str, model: str, z: int, rot: int) -> str:
+    configure(test)  # workers are fresh processes on Windows
     _p, lat, lon = MOUNTAINS[mountain]
     sid = sid_of(mountain, z, rot)
     base = case_dir(mountain, season, variant, sid)
@@ -136,7 +149,11 @@ def job(mountain: str, season: int, variant: str, model: str, z: int, rot: int) 
     for d in (smet_dir, sno_dir, ini_dir, out_dir):
         os.makedirs(d, exist_ok=True)
     start, end_day = span(season)
-    ws, wd = free_air(fetch_extra(mountain, season, "icon_eu", UPPER, "upper"), float(z))
+    up = fetch_extra(mountain, season, "icon_eu", UPPER, "upper")
+    if WIND == "W3":
+        ws, wd = series(up, "wind_speed_700hPa"), series(up, "wind_direction_700hPa")
+    else:
+        ws, wd = free_air(up, float(z))
     station = Station(sid, lat, lon, float(z), 0.0, ANGLE, False)
     ini = write_ini(station, smet_dir, sno_dir, out_dir, ini_dir, wind_drift=True)
     folder = slope_sno_dir(sno_dir, sid)
@@ -188,11 +205,11 @@ def job(mountain: str, season: int, variant: str, model: str, z: int, rot: int) 
     return f"{mountain}-{season} {variant} {sid}: {status}"
 
 
-def run_all(workers: int, mountain: str | None, season: int | None) -> int:
-    jobs = [(m, s, name, model, z, rot)
+def run_all(test: str, workers: int, mountain: str | None, season: int | None) -> int:
+    jobs = [(test, m, s, name, model, z, rot)
             for m, s, (name, model, *_r), z, rot in itertools.product(MOUNTAINS, SEASONS, RUN_VARIANTS, ELEVATIONS, ROTATIONS)
             if (mountain is None or m == mountain) and (season is None or s == season)]
-    for m, s in {(j[0], j[1]) for j in jobs}:  # fetch upper-air data once, before the workers start
+    for m, s in {(j[1], j[2]) for j in jobs}:  # fetch upper-air data once, before the workers start
         fetch_extra(m, s, "icon_eu", UPPER, "upper")
     with ProcessPoolExecutor(max_workers=workers) as ex:
         futs = [ex.submit(job, *j) for j in jobs]
@@ -320,7 +337,10 @@ def window_hits(sig, season, mountains, aspects, first: date, last: date, k: str
 def report(out_path: str) -> int:
     sig = load()
     pct = lambda a, b: 100 * a / b if b else float("nan")
-    lines = ["# Test 7b: simulated snow drift", "", "Method: docs/model-testing.md, \"Test 7b method\".", ""]
+    test = next(k for k, v in TESTS.items() if os.path.join(ROOT, "runs", v[0]) == DRIFT_DIR)
+    lines = [f"# Test {test}: simulated snow drift", "",
+             f"Method: docs/model-testing.md, \"Test {test[:2]} method\". Drift wind {WIND}, "
+             f"no drift at or above {DRY_TA_K - 273.15:+.1f} °C.", ""]
     lines += ["## Runs kept (broken-run rule)", "", "| Mountain | Model | Full | Cut short (scored until) | Dropped |",
               "|---|---|---|---|---|"]
     for m in MOUNTAINS:
@@ -410,10 +430,13 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--mountain", choices=sorted(MOUNTAINS))
     ap.add_argument("--season", type=int, choices=SEASONS)
-    ap.add_argument("--out", default=os.path.join(DRIFT_DIR, "report.md"))
+    ap.add_argument("--test", choices=sorted(TESTS), default="7b")
+    ap.add_argument("--out")
     a = ap.parse_args()
+    configure(a.test)
+    a.out = a.out or os.path.join(DRIFT_DIR, "report.md")
     if a.run:
-        run_all(a.workers, a.mountain, a.season)
+        run_all(a.test, a.workers, a.mountain, a.season)
     if a.signals:
         for m, s in itertools.product(MOUNTAINS, SEASONS):
             if (a.mountain is None or m == a.mountain) and (a.season is None or s == a.season):

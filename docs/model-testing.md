@@ -93,6 +93,22 @@ Raw output: `runs/asg/report.md`; one mountain over a few days: `trial/asg_mecha
 
 **Limits:** 19 bulletin days only; bulletins say when a mechanism applies, not when it doesn't, so the fire rate stands in for false alarms; ICON-EU starts in 2022-23. Next step is labelled days with and without each problem from the comparison regions (D-24).
 
+### Weak-layer lifetimes (2026-12-04, descriptive, no pass criteria)
+
+Asked by the user: does time heal weak layers, or do they stay all season? [Script](../trial/weak_layer_life.py), raw output `runs/asg-weak/report.md`. Test 6's ECMWF and ICON-EU runs, 1 Dec – 30 Apr, each persistent-grain layer tracked by its formation day.
+
+- **The instability heals fast, the grains stay.**
+  - A layer counts as unstable (A22, punstable ≥ 0.77) for a median 5 days. 90 % stop within a month, none lasts to the end of the season.
+  - Median punstable falls from 0.79 to 0.53 after one week and to 0.35 after four.
+  - The facet and depth-hoar grains themselves are still there 12+ weeks later.
+- **A22's 22 % fire rate is many short-lived layers,** about 10 new ones per slope-season, mostly in their first week after burial. So A22 largely flags freshly buried weak layers, overlapping with the new-snow problem.
+- **Grains and depth.** A22 layer-days are 49 % depth hoar, 43 % facets, 4 % surface hoar and 4 % rounding facets, under a median gradient of 5 K/m. The shallowest A22 layer is at a median of 44 cm; only 6 % are deeper than 100 cm. Dropping FCxr or adding a depth limit changes almost nothing.
+- **"Active" conditions** (within 100 cm and buried ≤ 7 days, ≥ 10 cm new snow in 3 days, or wet or rain; placeholders): the fire rate falls from 22.5 % to 14.8 %, and the A22 bulletin days are mostly kept. New snow does most of the work.
+- **Old grains woken up** (facets, depth hoar or surface hoar within 100 cm, buried > 14 days, any punstable, plus the same load or warming): present on 43 % of slope-days, woken on 20 %. On the persistent-layer bulletin days the old grains are there on the named aspects: 75 % on 6 Mar 24, 75 % on 27 Dec 24, 72 % on 23 Jan 26 and 75 % on 18 Mar 26. On 18 Mar 26, A22 shows 0 %.
+- **Spring:** punstable-based A22 never fires on the spring bulletins (28 Mar 24, 18 Apr 24, 18 Mar 26), though ASG names persistent layers there. The model's facets are present but scored stable, and wetting of old facets isn't modelled as instability.
+
+**Decision (user, 2026-12-04):** keep option A, punstable as in A22, for now. The question stays open for the final rule set (D-39): is punstable's fast healing realistic for Greek thin snowpacks, or should a persistent problem be judged from old grains plus a trigger (option B)? It will be settled with **snowpit reports from the app** (stability tests on old facet layers weeks after burial). Either way the fire rate stays at 15–20 %. Whether that's too high needs quiet days from the comparison regions (D-24).
+
 ### Test 7 method: wind slab (fixed 2026-12-03, before any results)
 
 **Question.** Does M4 (wind slab) come alive with a wind that represents the ridges, and does it then fire on ASG's wind-slab days and rarely otherwise?
@@ -207,6 +223,22 @@ Raw output: `runs/asg-drift/report.md`. 403 bulletin points (slope or mountain-e
   4. Late-season days lost to broken runs.
 
   Changing any of these now would be tuning on the same bulletins.
+
+**Diagnostics after the result** (descriptive, prompted by the user; [script](../trial/wind_diag.py), `runs/asg-drift/wind_diag.md`):
+- **The 0 °C switch removed a large share of the drift.** Of the hours with W2 ≥ 7.7 m/s and snowfall in the 72 h before, it switched off 21 % (ECMWF) and 31 % (ICON-EU) at 2,300 m, and 39 % and 55 % at 2,000 m. Inside bulletin periods: 15–63 %.
+- **The model wind at slope height is too weak for the high mountains.** The user's field experience is Beaufort 10 (≥ 24.5 m/s) many times a season. W2 reaches it on 0.3 days a season at 2,300 m (median 5.7 m/s, highest 31 m/s, mostly 20–24 m/s). Only the 700 hPa wind (13.7 days a season) and ICON-EU's 10 m gusts (19 days) get there. W2 is an hourly mean of free air from a ~7 km model, with no ridge speed-up, so it likely underestimates ridge-crest wind. Drift grows steeply with wind speed, so this also cuts the simulated drift. There's no station data yet to settle it (A-27).
+
+### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
+
+**Why.** The diagnostics above suggest two reasons test 7b's drift fires so little. The user chose both changes (2026-12-03). **This is a post-hoc test on the same 15 bulletins** that motivated it: a pass is provisional and must be confirmed on new labels (comparison regions, D-24, or the 2026-27 season).
+
+**Changes from test 7b, nothing else:**
+- **Temperature switch:** drift is off only when the air is at or above the rain line, +1.2 °C (was 0 °C). Anything the model treats as snow can drift.
+- **Drift wind, two runs side by side** as a low and high estimate of ridge wind:
+  - **7c-W2:** ICON-EU free-air wind at the slope's elevation (as in 7b);
+  - **7c-W3:** ICON-EU 700 hPa wind, about 3,000 m.
+
+Same setup, crash retries, broken-run rule, signals (WSf, WSo, WSow, W2 for comparison), scoring and pass criteria as test 7b. Each wind run is judged on its own. If both pass, the lower wind is preferred (fewer assumptions). Outputs: `runs/asg-drift-7c-W2/`, `runs/asg-drift-7c-W3/`.
 
 **Next (each needs its method fixed first):**
 - Score W2 as the wind-slab trigger, with the drift signal as confirmation of the aspect, on new labels: the comparison regions (D-24) or the 2026-27 season.
