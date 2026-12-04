@@ -71,6 +71,7 @@ Ground rules for every test:
 | 6 | 2026-12-01 – 12-03 | Do the other ASG mechanisms fire on their bulletin days, and how often on other days? | 3 variants (ECMWF, ICON-EU, Tirol); 6 mountains × 8 aspects × 2 elevations; 3 full seasons; signals M1–M7, M14, A-22, and M5r (ASG's "over 50 cm in 12 h", added 2026-12-02 before any signals were computed) ([script header](../trial/asg_mechanisms.py)); 19 bulletin days | **Useful:** M5, M5r, M6, M14 fire rarely overall and strongly on their days. **Too common to warn alone:** M1, M3, M7, A-22 (a third of all slope-days). **Dead:** M4 (≈ 0 % everywhere). Parnassos 6 Apr 2026 matches the bulletin (details below) | First hit/base-rate numbers per mechanism; M4 needs a new signal; M1/M3/A-22 need combining conditions. Run note: SNOWPACK 3.7.0 numerical errors on 6 setups; reruns slope by slope keep the profiles up to the error |
 | 7 | 2026-12-03 | Wind slab (M4): is the 10 m wind the reason it never fires? | M4 rule unchanged, four wind sources: 10 m wind, 10 m gusts, ICON-EU free-air wind at slope height, ICON-EU 700 hPa; method and pass criteria fixed beforehand ([method](#test-7-method-wind-slab-fixed-2026-12-03-before-any-results), [script](../trial/wind_slab.py)); 15 bulletin days | **No source passes** (needs ≥ 50 % on bulletin days; best 25–29 %). But the **hypothesis holds**: 10 m wind after snow is 4 m/s at the median, free-air wind 12 m/s. With free-air wind (W2), M4 fires on **11 %** of slope-days and **36 % vs 16 %** on named vs other aspects. The remaining failure is the **"≥ 5 mm of new snow in 72 h" condition**: 6 of 15 bulletin days have almost none | W2 replaces 10 m wind as the M4 candidate (A-18, A-27). Next: snow available for transport instead of new snow only, and real drift in SNOWPACK (test 7b). The fixed criterion 1 was too strict on "all aspects" bulletins (details below) |
 | 7b | 2026-12-03 | Wind slab: does simulated snow drift (SNOWPACK virtual slopes) mark ASG's wind-slab periods, including old drifts? | ECMWF and ICON-EU; 6 mountains × 3 seasons × 2 elevations × 8 aspects; drift driven by ICON-EU free-air wind; surplus of young snow against test 6; scored over each bulletin's valid period ([method](#test-7b-method-simulated-snow-drift-fixed-2026-12-03-before-the-full-run), [script](../trial/drift_run.py)) | **No signal passes.** Drift is **precise but insensitive**: fires on 1–2 % of slope-days, 21 vs 6 % on named vs other aspects, 2.5× chance, but hits only 23 % of bulletin periods. Catches old drifts plus warming in Jan 2026. W2 scored the same way: **64 % (chance 34 %)**, just short of twice chance. 31 of 144 runs broke when slopes went bare; 109 kept in full, 25 cut short, 10 dropped | Stock SNOWPACK 3.7.0 can drift (A-11). Bare windward ridges are realistic; the break is the flaw (A-28). Live runs must let slopes go bare and build up again. W2 is the stronger candidate, drift a possible aspect check; both need new labels (details below) |
+| 7c | 2026-12-03 – 12-04 | Wind slab: does drift fire more on bulletin periods with a warmer switch (+1.2 °C) and stronger wind (W2 or 700 hPa)? | Test 7b's setup, two drift winds side by side, continuous runner; **post-hoc on the same 15 bulletins** ([method](#test-7c-method-drift-with-a-warmer-switch-and-stronger-wind-fixed-2026-12-03-before-the-run)) | **No signal passes.** Warmer switch alone: WSf 27 % (chance 11 %). 700 hPa wind: WSf **42 % (chance 22 %)**, fire rate 5 %; the signal grows everywhere, staying about 2× chance. W3 catches the storm-forecast bulletins and the Jan 2026 old-drift + warming period (WSow 67 %, chance 14 %). W2 rule unchanged at 62–63 % | Stronger wind trades precision for reach; no more tuning on these labels. Candidate: W2 trigger + drift as aspect check, on new labels (details below) |
 | 8 | 2026-12-04 | Can drift runs survive slopes going bare, by running in 7-day pieces with a bare reset under 1 cm? | Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs); chunked runner v4 with 1 cm / 5 cm resets and drift-free days as the last fallback ([method](#test-8-method-slopes-that-go-bare-and-build-up-again-fixed-2026-12-04-before-the-run), [script](../trial/drift_run.py)) | **Fails criterion 3.** Runs survive: **139 of 144** complete (7b: 113), 6 drift-free days of 30,432, 81 resets removing 84 cm in all, largest 4.3 cm. But the depth agrees with 7b within 0.5 cm on only **55 %** of slope-days (needs 99 %). Runs with no reset at all agree no better (53 %), and differences start at piece boundaries, on the flat field too: **a SNOWPACK 3.7.0 restart from its saved state doesn't continue the season exactly** | The resets are harmless in size (A-29), but piecing itself changes the snowpack (A-30, failing). The runner isn't live-ready and 7c is not rerun with it. Next: find what the restart loses, before any new runner (details below) |
 | 8b | 2026-12-04 | Is SNOWPACK repeatable, and what does a restart lose? | Smolikas 2023, ECMWF, 2,300 m, flat + 4 slopes, 2 Oct – 1 Dec; continuous twice, with and without saved state, and one restart on 6 Nov; drift on and off ([method](#test-8b-method-single-slope-restart-check-fixed-2026-12-04-before-the-run), [script](../trial/restart_check.py)) | **Repeatable:** identical runs give identical output, and saving state changes nothing. **Restart not exact:** identical for 4.8 days, then at the first snowfall the restarted run's first layer has ~0.8 kg/m² less mass (2.62 vs 3.34 cm), with drift on and off; up to 4 cm by 1 Dec | Earlier tests (all continuous runs) are unaffected. The restart drops precipitation SNOWPACK holds in memory (A-30). Next: restart only where a run breaks |
 
@@ -338,6 +339,37 @@ Same setup, crash retries, broken-run rule, signals (WSf, WSo, WSow, W2 for comp
 - Score W2 as the wind-slab trigger, with the drift signal as confirmation of the aspect, on new labels: the comparison regions (D-24) or the 2026-27 season.
 - For live use: handle slopes going bare and building up again (section 7).
 
+### Test 7c in detail (2026-12-04)
+
+Raw output: `runs/asg-drift-7c-W2/report.md`, `runs/asg-drift-7c-W3/report.md`. Old (continuous, v3) runner, so test 8's restart flaw doesn't apply (test 8b). **Post-hoc on the same 15 bulletins as test 7b.**
+
+**Runs kept** (broken-run rule as in 7b). 7c-W2: 118 in full, 17 cut short, 9 dropped (22 failed). 7c-W3: 115 in full, 24 cut short, 5 dropped (27 failed; Parnassos ECMWF has 7 of 12 cut short).
+
+| Signal | 7b (0 °C, W2) | 7c-W2 (+1.2 °C, W2) | 7c-W3 (+1.2 °C, 700 hPa) |
+|---|---|---|---|
+| WSf: bulletin periods (chance) | 23 % (9 %) | 27 % (11 %) | **42 % (22 %)** |
+| WSf: daily fire rate | 1.6 % | 2.0 % | 5.2 % |
+| WSf: named vs other | 21 vs 6 % | 24 vs 6 % | 31 vs 12 % |
+| WSo: bulletin periods (chance) | 13 % (5 %) | 16 % (6 %) | 34 % (16 %) |
+| WSo: daily fire rate | 1.0 % | 1.4 % | 4.3 % |
+| WSo: named vs other | 13 vs 2 % | 17 vs 3 % | 33 vs 8 % |
+| W2 rule: bulletin periods (chance) | 64 % (34 %) | 62 % (34 %) | 63 % (35 %) |
+| **Pass** | none | **none** | **none** |
+
+Every drift signal fails criterion 1 (≥ 50 % and ≥ 2× chance). Criteria 2 and 3 pass throughout.
+
+**Reading.**
+- **The warmer switch alone (W2) changes little:** drift hits rise from 23 to 27 %, and chance rises with them.
+- **The stronger wind (W3) doubles the drift, but everywhere.** WSf hits rise to 42 %, but the chance rate rises from 11 to 22 % and the fire rate from 2 to 5 %. The signal fires more, not more selectively: about 2× chance in every setup. The aspect contrast gets weaker in ratio (W2: 4×, W3: 2.6×).
+- **What W3 gains, by kind of bulletin** ([sources](sources/avalanche-safety-greece.md)):
+  - *Storm forecasts:* 29 Nov 2024 (WSf 79 %, chance 32 %), 8 Dec 2024 (79 %, 28 %), 14 Jan 2025 (96 %, 28 %).
+  - *Old drifts plus warming,* 13–17 Jan 2026: WSow 67 % (chance 14 %), the clearest match of ASG's reactivation story so far.
+  - *Fresh drifts on named aspects:* 4–6 Jan 2026 E, 90 % against 18 % elsewhere.
+- **Still missed in every setup:** 15–20 Feb 2024 (N/NE, 44 points, nothing fires, W2 included), 18–20 Mar 2026 (W/SW), 19–22 Mar 2025 and 20–22 Apr 2026.
+- **W2, the weather rule, stays the strongest single trigger** (62–64 %), still just under 2× chance.
+
+**What it means.** Stronger drift wind isn't a fix: it trades precision for reach at a constant ratio. Any further change to the switch or the wind would be tuning on the same 15 bulletins. The candidate stays as test 7b left it: **W2 as the trigger, drift (WSo with W3, 33 vs 8 % on aspect) as the aspect check**, to be scored on new labels. Ridge wind remains open until station data (A-27).
+
 ## 6. Current settings and thresholds
 
 **Variant shortlist,** after tests 1–5:
@@ -365,7 +397,7 @@ Kept for the spread but weaker: the ICON-EU variants with −0.5 °C and the clo
 ## 7. Known weak points
 
 - **Slab density too low** (A-10): the model gives 85–117 kg/m³ for snow the report calls heavy and moist.
-- **Wind transport between slopes** (A-11, A-28): stock SNOWPACK 3.7.0 can drift snow from windward to lee virtual slopes (test 7b), but the drifted snow is too light, there's one lee slope per wind direction, and runs break when a slope goes bare. Wind slab is still judged mainly from the weather (W2).
+- **Wind transport between slopes** (A-11, A-28): stock SNOWPACK 3.7.0 can drift snow from windward to lee virtual slopes (test 7b), but the drifted snow is too light, there's one lee slope per wind direction, and runs break when a slope goes bare. Wind slab is still judged mainly from the weather (W2). Test 7c: a warmer switch and stronger wind make the drift fire more, but not more selectively.
 - **Ridge wind** (A-03): 10 m model wind is smoothed. Test 7: it's about a third of the free-air wind on snow days. ICON-EU 850/700 hPa wind is now used (A-27). ECMWF has no upper-air wind in Open-Meteo's archive.
 - **AVAPRO's surface-only window** (A-15): it misses buried persistent layers. The whole-profile search (A-22) covers this.
 - **SNOWPACK 3.7.0 crash** (access violation) in some ICON −0.5 °C runs. Reported per station.
