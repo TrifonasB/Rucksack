@@ -419,7 +419,7 @@ Fired slope-days after a restart (flagged): W2 run WSf 15 %, WSo 13 %, W2 rule 1
 - **Restarts don't drive the signal.** 13–15 % of the drift signal's fired slope-days come after a restart, close to the 14.5 % share of slope-days after a restart in test 8c (0 °C switch, so only a rough comparison; this run's own share wasn't computed), so restarted days don't appear to fire more than others.
 - **The candidate stands as test 7c left it:** W2 as the trigger, drift (WSo with the 700 hPa wind, 33 vs 8 % on aspect) as the aspect check, scored on the 2026-27 season with the v5 runner.
 
-**Still open from test 8c's method:** rescoring test 7b on full seasons. Given this result, it isn't expected to change anything either.
+**Test 7b rescore skipped (user, 2026-12-05).** Test 8c's method also called for rescoring test 7b on full seasons. Since the 7c rerun changed nothing, it isn't run; test 7b's result stands as first scored.
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
