@@ -75,6 +75,7 @@ Ground rules for every test:
 | 8 | 2026-12-04 | Can drift runs survive slopes going bare, by running in 7-day pieces with a bare reset under 1 cm? | Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs); chunked runner v4 with 1 cm / 5 cm resets and drift-free days as the last fallback ([method](#test-8-method-slopes-that-go-bare-and-build-up-again-fixed-2026-12-04-before-the-run), [script](../trial/drift_run.py)) | **Fails criterion 3.** Runs survive: **139 of 144** complete (7b: 113), 6 drift-free days of 30,432, 81 resets removing 84 cm in all, largest 4.3 cm. But the depth agrees with 7b within 0.5 cm on only **55 %** of slope-days (needs 99 %). Runs with no reset at all agree no better (53 %), and differences start at piece boundaries, on the flat field too: **a SNOWPACK 3.7.0 restart from its saved state doesn't continue the season exactly** | The resets are harmless in size (A-29), but piecing itself changes the snowpack (A-30, failing). The runner isn't live-ready and 7c is not rerun with it. Next: find what the restart loses, before any new runner (details below) |
 | 8b | 2026-12-04 | Is SNOWPACK repeatable, and what does a restart lose? | Smolikas 2023, ECMWF, 2,300 m, flat + 4 slopes, 2 Oct – 1 Dec; continuous twice, with and without saved state, and one restart on 6 Nov; drift on and off ([method](#test-8b-method-single-slope-restart-check-fixed-2026-12-04-before-the-run), [script](../trial/restart_check.py)) | **Repeatable:** identical runs give identical output, and saving state changes nothing. **Restart not exact:** identical for 4.8 days, then at the first snowfall the restarted run's first layer has ~0.8 kg/m² less mass (2.62 vs 3.34 cm), with drift on and off; up to 4 cm by 1 Dec | Earlier tests (all continuous runs) are unaffected. The restart drops precipitation SNOWPACK holds in memory (A-30). Next: restart only where a run breaks |
 | 8c | 2026-12-04 – 12-05 | Can drift runs survive slopes going bare by restarting only where a run breaks? | Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs); runner v5: one run per season, restarted from the break day with a 1 cm reset, a 5 cm reset, or a drift-free day ([method](#test-8c-method-restart-only-where-a-run-breaks-fixed-2026-12-04-before-the-run), [script](../trial/drift_run.py)) | **Passes all three criteria.** **139 of 144** runs complete (needs 137); 25 drift-free days of 30,432 (0.08 %); the 82 runs that were clean in 7b need no restart and match 7b **exactly** on all 86,605 slope-days. 84 runs never restart, the rest at most 3 times; 14.5 % of slope-days come after a restart; 74 resets remove 144.5 cm in all, largest 4.8 cm. The 5 failures are all ICON-EU spring silent crashes | v5 is the drift runner for live runs. Restarts stay rare, so A-30's cost is limited to days after a restart, which get flagged. Runner fixes during the run: SNOWPACK can hang after an error, and Windows standby counted toward the time limit (details below) |
+| 7c-v5 | 2026-12-05 | Does test 7c's result change when broken runs cover the full season (v5 runner)? | Test 7c unchanged (+1.2 °C switch, W2 and 700 hPa drift wind, 144 runs each), v5 runner; **post-hoc on the same 15 bulletins** ([method](#test-7c-v5-method-test-7c-rerun-with-the-v5-runner-fixed-2026-12-05-before-the-run)) | **Same result: no signal passes.** Runs in full: W2 139 (7c: 118), W3 136 (7c: 115); none dropped. WSf: W2 **27 % (chance 11 %)**, W3 **42 % (chance 21 %)**, as in 7c to the point. W2 rule 61–62 % (chance 34 %). 13–19 % of fired slope-days come after a restart | 7c's verdict didn't rest on the broken runs: the cut-short and drift-off runs didn't bias it. The candidate stands (W2 trigger, drift as aspect check), to be scored on 2026-27 with v5 |
 
 ### Test 6 in detail (2026-12-03)
 
@@ -374,6 +375,51 @@ Raw output: `runs/asg-drift-8c/accept.md`; run logs `run.log`, `run2.log`, `run3
 3. **Windows Modern Standby counted toward the 2 h limit:** three runs that started just before the PC went into standby (10:18–12:41) were killed on waking. The runner now asks Windows to stay awake while it runs (`SetThreadExecutionState`; ends with the process). Those three were rerun and completed.
 
 **Next (fixed in the method):** rerun 7c with v5, and rescore 7b on full seasons next to the original.
+
+### Test 7c-v5 method: test 7c rerun with the v5 runner (fixed 2026-12-05, before the run)
+
+**Why.** Test 8c's method: once v5 passes, it reruns 7c. The user asked for the run (2026-12-05). In 7c, broken runs were cut short at the break, dropped, or kept going by switching drift off for hours around a crash (v3). With v5 almost every run covers the full season, with drift on except on whole drift-free days.
+
+**Same as test 7c, nothing else changed:** setup (ECMWF and ICON-EU, 6 mountains × 3 seasons × 2 elevations × 2 slope sets), the +1.2 °C switch, two drift winds side by side (`--test 7c-W2-v5`, `--test 7c-W3-v5`; outputs `runs/asg-drift-7c-W2-v5/`, `runs/asg-drift-7c-W3-v5/`), signals (WSf, WSo, WSow, W2), scoring over each bulletin's valid period, and pass criteria (≥ 50 % of bulletin periods and ≥ 2× chance; daily fire rate ≤ 20 %; named aspects above other aspects). The broken-run rule applies unchanged: a run that still fails counts only before the day it broke. **Still post-hoc on the same 15 bulletins:** a pass stays provisional until the 2026-27 season.
+
+**Added, descriptive only:** every slope-day from a run's first restart on is flagged `restarted`, and the report gives the share of each signal's fired slope-days that are flagged. Scoring doesn't use the flag.
+
+**Reported:** each wind's result next to the original 7c, and the runs kept (full, cut short, dropped) for both.
+
+### Test 7c-v5 in detail (2026-12-05)
+
+Raw output: `runs/asg-drift-7c-W2-v5/report.md`, `runs/asg-drift-7c-W3-v5/report.md`; run logs `run.log` in each. The run went through without a stop: no hangs, no runner errors.
+
+**Runs kept.**
+
+| | 7c-W2 (v3) | 7c-W2-v5 | 7c-W3 (v3) | 7c-W3-v5 |
+|---|---|---|---|---|
+| In full | 118 | **139** | 115 | **136** |
+| Cut short | 17 | 5 | 24 | 8 |
+| Dropped | 9 | 0 | 5 | 0 |
+
+Failures left with v5: W2 4 silent crashes and 1 numerical error (Smolikas 2024 ECMWF SMO2000R, 2 Apr 2025), all mid-February to early April; W3 8 silent crashes, two of them early in the season (Olympus 2023 ECMWF OLY2300, 19 Nov 2023; Tymfi 2024 ECMWF TYM2300, 23 Nov 2024).
+
+**Pass criteria** (≥ 50 % and ≥ 2× chance; fire rate ≤ 20 %; named above other):
+
+| Signal | 7c-W2 | 7c-W2-v5 | 7c-W3 | 7c-W3-v5 |
+|---|---|---|---|---|
+| WSf: bulletin periods (chance) | 27 % (11 %) | 27 % (11 %) | 42 % (22 %) | 42 % (21 %) |
+| WSf: fire rate | 2.0 % | 2.0 % | 5.2 % | 5.2 % |
+| WSf: named vs other | 24 vs 6 % | 24 vs 6 % | 31 vs 12 % | 32 vs 12 % |
+| WSo: bulletin periods (chance) | 16 % (6 %) | 17 % (6 %) | 34 % (16 %) | 34 % (16 %) |
+| WSo: named vs other | 17 vs 3 % | 17 vs 3 % | 33 vs 8 % | 33 vs 8 % |
+| W2 rule (chance) | 62 % (34 %) | 61 % (34 %) | 63 % (35 %) | 62 % (34 %) |
+| **Pass** | none | **none** | none | **none** |
+
+Fired slope-days after a restart (flagged): W2 run WSf 15 %, WSo 13 %, W2 rule 19 %; W3 run WSf 14 %, WSo 13 %, W2 rule 19 %.
+
+**Reading.**
+- **Nothing changes.** About 20 more runs per wind now cover the full season, and the scores move by at most a point. Test 7c's verdict didn't depend on how broken runs were handled.
+- **Restarts don't drive the signal.** 13–15 % of the drift signal's fired slope-days come after a restart, close to the 14.5 % share of slope-days after a restart in test 8c (0 °C switch, so only a rough comparison; this run's own share wasn't computed), so restarted days don't appear to fire more than others.
+- **The candidate stands as test 7c left it:** W2 as the trigger, drift (WSo with the 700 hPa wind, 33 vs 8 % on aspect) as the aspect check, scored on the 2026-27 season with the v5 runner.
+
+**Still open from test 8c's method:** rescoring test 7b on full seasons. Given this result, it isn't expected to change anything either.
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 

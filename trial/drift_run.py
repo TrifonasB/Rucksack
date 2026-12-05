@@ -69,7 +69,9 @@ TESTS = {"7b": ("asg-drift", 273.15, "W2", "whole"),
          "7c-W2": ("asg-drift-7c-W2", 273.15 + RAIN_T, "W2", "whole"),
          "7c-W3": ("asg-drift-7c-W3", 273.15 + RAIN_T, "W3", "whole"),
          "8": ("asg-drift-8", 273.15, "W2", "chunk"),
-         "8c": ("asg-drift-8c", 273.15, "W2", "break")}
+         "8c": ("asg-drift-8c", 273.15, "W2", "break"),
+         "7c-W2-v5": ("asg-drift-7c-W2-v5", 273.15 + RAIN_T, "W2", "break"),
+         "7c-W3-v5": ("asg-drift-7c-W3-v5", 273.15 + RAIN_T, "W3", "break")}
 RUNNER = "whole"
 PIECE_DAYS, BARE_CM, BARE_RETRY_CM = 7, 1.0, 5.0
 MAX_BREAKS = 20
@@ -501,6 +503,12 @@ def compute_signals(mountain: str, season: int) -> None:
                 cutoff = min(times).date() if times else date.min
             coverage[sid] = {"status": "cut" if failed else "full", "drift_off_h": off_h,
                              "until": cutoff.isoformat() if cutoff else None}
+            restart = None  # v5 runs: days from the first restart on carry the restart's cost (A-30), flagged
+            rpath = os.path.join(cdir, "resets.json")
+            if os.path.exists(rpath):
+                with open(rpath, encoding="utf-8") as f:
+                    breaks = json.load(f).get("breaks") or []
+                restart = min((date.fromisoformat(b[1]) for b in breaks), default=None)
             w = winds(mountain, season, model, z)
             for k, aspect in enumerate(ROTATIONS[rot], start=1):
                 slope = f"{MOUNTAINS[mountain][0]}{z}{aspect}"
@@ -526,7 +534,8 @@ def compute_signals(mountain: str, season: int) -> None:
                     w2 = fires(window(w["ta"], w["p"], *w["W2"], when, SOURCES["W2"]), AZI[aspect])
                     per_day[d.isoformat()] = {"snow": snow, "s3": round(s3, 1), "s14": round(s14, 1),
                                               "WSf": snow and s3 >= F3_CM, "WSo": snow and s14 >= F14_CM,
-                                              "WSow": snow and s14 >= F14_CM and wet, "W2": snow and w2}
+                                              "WSow": snow and s14 >= F14_CM and wet, "W2": snow and w2,
+                                              "restarted": restart is not None and d >= restart}
                 result[slope] = per_day
                 del drift, base
         tmp = target + ".tmp"
@@ -641,14 +650,17 @@ def report(out_path: str) -> int:
     lines += ["", "## Pass criteria", "",
               "| Signal | 1. Bulletin periods (chance) | 2. Daily fire rate | 3. Named vs other | Pass |",
               "|---|---|---|---|---|"]
+    after = []  # v5: share of fired slope-days that come after a restart (descriptive)
     for k in SIGS:
-        n_days = fired = 0
+        n_days = fired = fired_after = 0
         for (_case, _v), per_slope in sig.items():
             for per_day in per_slope.values():
                 for day, s in per_day.items():
                     if s.get("snow") and date.fromisoformat(day).month not in (10, 11):
                         n_days += 1
                         fired += bool(s.get(k))
+                        fired_after += bool(s.get(k)) and bool(s.get("restarted"))
+        after.append(f"{k} {pct(fired_after, fired):.0f} %")
         P = pooled[k]
         hit, chance, rate = pct(P[0], P[1]), pct(P[2], P[1]), pct(fired, n_days)
         named, other = pct(P[3], P[4]), pct(P[5], P[6])
@@ -656,6 +668,8 @@ def report(out_path: str) -> int:
         tag = " (reported only)" if k == "WSow" else (" (test 7 rule)" if k == "W2" else "")
         lines.append(f"| {k}{tag} | {hit:.0f} % ({P[0]}/{P[1]}) (chance {chance:.0f} %) | {rate:.1f} % of {n_days} "
                      f"| {named:.0f} % vs {other:.0f} % | {'yes' if ok else 'no'} |")
+    if RUNNER == "break":
+        lines += ["", "Fired slope-days that come after a restart (flagged, A-30): " + ", ".join(after)]
     tmp = out_path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
