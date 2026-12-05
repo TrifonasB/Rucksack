@@ -74,6 +74,7 @@ Ground rules for every test:
 | 7c | 2026-12-03 – 12-04 | Wind slab: does drift fire more on bulletin periods with a warmer switch (+1.2 °C) and stronger wind (W2 or 700 hPa)? | Test 7b's setup, two drift winds side by side, continuous runner; **post-hoc on the same 15 bulletins** ([method](#test-7c-method-drift-with-a-warmer-switch-and-stronger-wind-fixed-2026-12-03-before-the-run)) | **No signal passes.** Warmer switch alone: WSf 27 % (chance 11 %). 700 hPa wind: WSf **42 % (chance 22 %)**, fire rate 5 %; the signal grows everywhere, staying about 2× chance. W3 catches the storm-forecast bulletins and the Jan 2026 old-drift + warming period (WSow 67 %, chance 14 %). W2 rule unchanged at 62–63 % | Stronger wind trades precision for reach; no more tuning on these labels. Candidate: W2 trigger + drift as aspect check, on new labels (details below) |
 | 8 | 2026-12-04 | Can drift runs survive slopes going bare, by running in 7-day pieces with a bare reset under 1 cm? | Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs); chunked runner v4 with 1 cm / 5 cm resets and drift-free days as the last fallback ([method](#test-8-method-slopes-that-go-bare-and-build-up-again-fixed-2026-12-04-before-the-run), [script](../trial/drift_run.py)) | **Fails criterion 3.** Runs survive: **139 of 144** complete (7b: 113), 6 drift-free days of 30,432, 81 resets removing 84 cm in all, largest 4.3 cm. But the depth agrees with 7b within 0.5 cm on only **55 %** of slope-days (needs 99 %). Runs with no reset at all agree no better (53 %), and differences start at piece boundaries, on the flat field too: **a SNOWPACK 3.7.0 restart from its saved state doesn't continue the season exactly** | The resets are harmless in size (A-29), but piecing itself changes the snowpack (A-30, failing). The runner isn't live-ready and 7c is not rerun with it. Next: find what the restart loses, before any new runner (details below) |
 | 8b | 2026-12-04 | Is SNOWPACK repeatable, and what does a restart lose? | Smolikas 2023, ECMWF, 2,300 m, flat + 4 slopes, 2 Oct – 1 Dec; continuous twice, with and without saved state, and one restart on 6 Nov; drift on and off ([method](#test-8b-method-single-slope-restart-check-fixed-2026-12-04-before-the-run), [script](../trial/restart_check.py)) | **Repeatable:** identical runs give identical output, and saving state changes nothing. **Restart not exact:** identical for 4.8 days, then at the first snowfall the restarted run's first layer has ~0.8 kg/m² less mass (2.62 vs 3.34 cm), with drift on and off; up to 4 cm by 1 Dec | Earlier tests (all continuous runs) are unaffected. The restart drops precipitation SNOWPACK holds in memory (A-30). Next: restart only where a run breaks |
+| 8c | 2026-12-04 – 12-05 | Can drift runs survive slopes going bare by restarting only where a run breaks? | Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs); runner v5: one run per season, restarted from the break day with a 1 cm reset, a 5 cm reset, or a drift-free day ([method](#test-8c-method-restart-only-where-a-run-breaks-fixed-2026-12-04-before-the-run), [script](../trial/drift_run.py)) | **Passes all three criteria.** **139 of 144** runs complete (needs 137); 25 drift-free days of 30,432 (0.08 %); the 82 runs that were clean in 7b need no restart and match 7b **exactly** on all 86,605 slope-days. 84 runs never restart, the rest at most 3 times; 14.5 % of slope-days come after a restart; 74 resets remove 144.5 cm in all, largest 4.8 cm. The 5 failures are all ICON-EU spring silent crashes | v5 is the drift runner for live runs. Restarts stay rare, so A-30's cost is limited to days after a restart, which get flagged. Runner fixes during the run: SNOWPACK can hang after an error, and Windows standby counted toward the time limit (details below) |
 
 ### Test 6 in detail (2026-12-03)
 
@@ -323,6 +324,57 @@ Raw output: `runs/restart-check/report.md`. All 8 runs completed.
 
 **Next (each needs its method fixed first).** Restart only where a run actually breaks (test 8, Next 2), so most runs never restart and the rest restart once or twice. Judge it by test 8's criteria, with the expectation that criterion 3 reflects only the runs that broke.
 
+### Test 8c method: restart only where a run breaks (fixed 2026-12-04, before the run)
+
+**Why.** Test 8b: a restart from saved state drops precipitation SNOWPACK holds in memory, so every restart costs some accuracy. Test 8 restarted about 30 times a season. Restarting only where a run actually breaks keeps most runs continuous. The user agreed to this approach (2026-12-04).
+
+**Runner** (`drift_run.py`, run version v5, `--test 8c`, output `runs/asg-drift-8c/`). Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs), with `SNOW_WRITE` on (harmless, test 8b).
+1. Run the season **in one go** from its start, as in test 7b.
+2. If it breaks, the break hour is the last profile written. The **restart day** D is that hour's date at 00:00. Restore the state at the start of the current segment, and rerun the segment to D. The rerun gives the same profiles as before (SNOWPACK is repeatable, test 8b), and its state at D is written.
+3. From D, try in order, each as one run from D to the season's end:
+   1. reset every slope under **1 cm** to bare ground (skipped if no slope is under 1 cm);
+   2. reset every slope under **5 cm** (skipped if it resets nothing more);
+   3. the 5 cm reset, plus **no drift on day D**.
+
+   A try that gets past day D is kept. If it breaks later, that's a new break, and step 2 repeats from D as the segment start. If all three break on day D, the run is marked FAILED at D. At most 20 breaks per run.
+4. The `done` file lists every break, restart day, reset (slope, depth) and drift-free day; `resets.json` holds the same.
+
+**Acceptance check** (`--test 8c --accept`, writes `runs/asg-drift-8c/accept.md`):
+1. **≥ 95 %** of runs (137 of 144) complete the season.
+2. Days without drift **≤ 1 %** of run-days.
+3. **The runner changes nothing when nothing breaks:** every run that finished in test 7b without any drift-off hour (82 runs) and needs no restart here has 09:00 depths **identical** to test 7b on every slope-day. Also reported: how many of those 82 needed a restart (expected: none).
+4. Descriptive: restarts per run (median, largest), the share of slope-days after a restart, and resets per run as in test 8. Any single reset over 5 cm is a fault to explain.
+
+Test 8's criterion 3 isn't repeated. It compared against test 7b runs that had drift switched off for up to 6,148 h around crashes, where no exact match is expected. The cost of each restart is known from test 8b: a few cm of depth after it.
+
+**If it passes:** v5 becomes the drift runner for live runs and reruns 7c. Test 7b is rescored on full seasons and reported next to the original. Days after a restart are flagged in the signals.
+
+### Test 8c in detail (2026-12-05)
+
+Raw output: `runs/asg-drift-8c/accept.md`; run logs `run.log`, `run2.log`, `run3.log` (the run was stopped and resumed twice, see below); per run `done` and `resets.json`.
+
+| Criterion | Result | Pass |
+|---|---|---|
+| 1. ≥ 95 % of runs complete the season | 139 of 144 (97 %) | yes |
+| 2. Days without drift ≤ 1 % of run-days | 25 of 30,432 (0.08 %) | yes |
+| 3. Identical to test 7b where nothing breaks | 82 runs clean in 7b, none restarted here; 86,605 of 86,605 slope-days identical | yes |
+| 4. Restarts and resets (descriptive) | median 0 restarts per run, largest 3, 84 runs with none; 14.5 % of slope-days after a restart; 74 resets, 144.5 cm removed, largest 4.8 cm, none over 5 cm | – |
+
+**Failed runs** (all ICON-EU, all silent crashes, exit 3221225477, on a day none of the three tries gets past): Olympus 2023 OLY2300 and OLY2300R (2 Apr 2024), Olympus 2025 OLY2000 (29 Mar 2026), Parnassos 2023 PAR2300R (14 Feb 2024), Parnassos 2025 PAR2000R (27 Mar 2026). Rerun after the fixes below, each failed again on the same day: SNOWPACK is repeatable here too.
+
+**Reading.**
+- **The runner is exact where it doesn't need to act.** Criterion 3 shows the v5 runner (with `SNOW_WRITE` on) gives the same snowpack as the continuous v3 runner on every clean run.
+- **Restarts are rare.** 84 of 144 runs never restart; test 8 restarted about 30 times a season. The restart's known cost (test 8b: ~0.8 kg/m² at the next snowfall, a few cm of depth after it) is limited to the 14.5 % of slope-days after a restart, and those days are flagged.
+- **Resets stay small,** as in test 8: the largest is 4.8 cm, so the 5 cm limit is never hit.
+- **Remaining failures are spring crashes** in ICON-EU runs, as in test 7b. A live run that crashes like this would fall back to running without drift for the rest of the season (to be fixed when the live runner is built).
+
+**Runner fixes made during the run** (none changes a run's result; criterion 3 and the identical reruns confirm it):
+1. **A rerun of a failed run left old state files in place** (`.haz` beside the fresh `.sno`), and SNOWPACK refused to start ("Inconsistent ProfileDate"). A rerun now removes them first. Only the one smoke-run failure was affected.
+2. **SNOWPACK 3.7.0 can print an `[E]` error and then hang instead of exiting** (CPU time flat). The runner waited the full 2 h limit, then raised an error and wrote no result; the main loop hid these errors until the end. Now the runner kills SNOWPACK 30 s after an `[E]` line and treats it as a break, a time-out is a break instead of an exception, and a job error is printed and the run goes on.
+3. **Windows Modern Standby counted toward the 2 h limit:** three runs that started just before the PC went into standby (10:18–12:41) were killed on waking. The runner now asks Windows to stay awake while it runs (`SetThreadExecutionState`; ends with the process). Those three were rerun and completed.
+
+**Next (fixed in the method):** rerun 7c with v5, and rescore 7b on full seasons next to the original.
+
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
 **Why.** The diagnostics above suggest two reasons test 7b's drift fires so little. The user chose both changes (2026-12-03). **This is a post-hoc test on the same 15 bulletins** that motivated it: a pass is provisional and must be confirmed on new labels (comparison regions, D-24, or the 2026-27 season).
@@ -370,6 +422,8 @@ Every drift signal fails criterion 1 (≥ 50 % and ≥ 2× chance). Criteria 2 a
 
 **What it means.** Stronger drift wind isn't a fix: it trades precision for reach at a constant ratio. Any further change to the switch or the wind would be tuning on the same 15 bulletins. The candidate stays as test 7b left it: **W2 as the trigger, drift (WSo with W3, 33 vs 8 % on aspect) as the aspect check**, to be scored on new labels. Ridge wind remains open until station data (A-27).
 
+**Decision (user, 2026-12-04):** the W2 trigger with drift as the aspect check is scored on the **2026-27 season**, with better data: the NOA station archive once access arrives, and the live runs. Not on the comparison regions first. Its method is fixed before the season's bulletins are looked at.
+
 ## 6. Current settings and thresholds
 
 **Variant shortlist,** after tests 1–5:
@@ -401,7 +455,8 @@ Kept for the spread but weaker: the ICON-EU variants with −0.5 °C and the clo
 - **Ridge wind** (A-03): 10 m model wind is smoothed. Test 7: it's about a third of the free-air wind on snow days. ICON-EU 850/700 hPa wind is now used (A-27). ECMWF has no upper-air wind in Open-Meteo's archive.
 - **AVAPRO's surface-only window** (A-15): it misses buried persistent layers. The whole-profile search (A-22) covers this.
 - **SNOWPACK 3.7.0 crash** (access violation) in some ICON −0.5 °C runs. Reported per station.
-- **Drift runs break when a slope goes bare** (test 7b, A-28): 31 of 144 failed. **Needed before going live:** the operational run must handle a slope that goes bare and builds up again from later-season snowfall (user, 2026-12-03). Options: clear a slope below about 1 cm to bare ground and restart it from zero, or restart the run from the last good state with that slope reset. **Test 8 (2026-12-04):** 7-day pieces with a 1 cm bare reset finish 139 of 144 runs, but a restart from saved state doesn't reproduce the continuous run (55 % of slope-days within 0.5 cm), so this runner isn't usable yet (A-30).
+- **Drift runs break when a slope goes bare** (test 7b, A-28): 31 of 144 failed. **Needed before going live:** the operational run must handle a slope that goes bare and builds up again from later-season snowfall (user, 2026-12-03). Options: clear a slope below about 1 cm to bare ground and restart it from zero, or restart the run from the last good state with that slope reset. **Test 8 (2026-12-04):** 7-day pieces with a 1 cm bare reset finish 139 of 144 runs, but a restart from saved state doesn't reproduce the continuous run (55 % of slope-days within 0.5 cm), so this runner isn't usable yet (A-30). **Test 8c (2026-12-05):** one run per season, restarted only where it breaks, passes: 139 of 144 complete, clean runs match the continuous runner exactly, and restarts touch 14.5 % of slope-days (flagged). This is the live drift runner. Still open: the 5 spring silent crashes in ICON-EU runs.
+- **SNOWPACK 3.7.0 can hang after an error** instead of exiting (test 8c). Any runner must watch for `[E]` lines and kill a hung process, and must not count standby time as run time.
 - **Benchmarks are thin:** one accident, plus one team's bulletins. Comparison regions (D-24) are the real test.
 
 ## 8. Road to the final OK

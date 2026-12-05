@@ -22,6 +22,7 @@ Scored over each bulletin's valid period.
 Usage:  .venv/Scripts/python trial/drift_run.py --run [--workers 6]
         .venv/Scripts/python trial/drift_run.py --signals
         .venv/Scripts/python trial/drift_run.py --report
+        .venv/Scripts/python trial/drift_run.py --test 8c --run --workers 8   (then --test 8c --accept)
 """
 
 import argparse
@@ -33,6 +34,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import date, datetime, timedelta
 
@@ -61,20 +63,24 @@ SIGS = ("WSf", "WSo", "WSow", "W2")
 MAX_OFF_H = 400  # a run with more drift-off hours is dropped (broken-run rule, fixed before any signal)
 # Test 7c (method fixed 2026-12-03 before the run): switch at the rain line, and two drift winds
 # Test 8 (method fixed 2026-12-04 before the run): chunked runs with bare resets (run version v4)
-TESTS = {"7b": ("asg-drift", 273.15, "W2", False),
-         "7c-W2": ("asg-drift-7c-W2", 273.15 + RAIN_T, "W2", False),
-         "7c-W3": ("asg-drift-7c-W3", 273.15 + RAIN_T, "W3", False),
-         "8": ("asg-drift-8", 273.15, "W2", True)}
-CHUNKED = False
+# Test 8c (method fixed 2026-12-04 before the run): one run, restarted only where it breaks (run version v5)
+# Runner: "whole" = one run with crash retries (v3), "chunk" = 7-day pieces (v4), "break" = restart on break (v5)
+TESTS = {"7b": ("asg-drift", 273.15, "W2", "whole"),
+         "7c-W2": ("asg-drift-7c-W2", 273.15 + RAIN_T, "W2", "whole"),
+         "7c-W3": ("asg-drift-7c-W3", 273.15 + RAIN_T, "W3", "whole"),
+         "8": ("asg-drift-8", 273.15, "W2", "chunk"),
+         "8c": ("asg-drift-8c", 273.15, "W2", "break")}
+RUNNER = "whole"
 PIECE_DAYS, BARE_CM, BARE_RETRY_CM = 7, 1.0, 5.0
+MAX_BREAKS = 20
 
 
 def configure(test: str) -> None:
     """Point the module at one test's output folder, temperature switch, drift wind and runner."""
-    global DRIFT_DIR, DRY_TA_K, WIND, CHUNKED, RUN_VERSION
-    folder, DRY_TA_K, WIND, CHUNKED = TESTS[test]
+    global DRIFT_DIR, DRY_TA_K, WIND, RUNNER, RUN_VERSION
+    folder, DRY_TA_K, WIND, RUNNER = TESTS[test]
     DRIFT_DIR = os.path.join(ROOT, "runs", folder)
-    RUN_VERSION = "v4" if CHUNKED else "v3"
+    RUN_VERSION = {"whole": "v3", "chunk": "v4", "break": "v5"}[RUNNER]
 # Valid periods (first, last day) of the wind-slab bulletins: post date (or stated start) to stated end,
 # else 3 days. From docs/sources/avalanche-safety-greece.md, section 1.
 VALID = {
@@ -187,14 +193,37 @@ def bare_reset(slopes: list, station, limit_cm: float) -> list:
     return done
 
 
+HANG_GRACE_S, PIECE_LIMIT_S = 30, 7200
+
+
+def run_watched(cmd: list, log: str, cwd: str) -> int:
+    """Run SNOWPACK with its output in `log`; return its exit code. SNOWPACK can print an [E] error and then hang
+    instead of exiting (seen 2026-12-05): kill it HANG_GRACE_S after the first [E] line, or at PIECE_LIMIT_S,
+    and return -1 (the [E] lines stay in the log, so the caller sees the error)."""
+    with open(log, "w", encoding="utf-8") as lf:
+        p = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=cwd)
+        t0, err_at = time.monotonic(), None
+        while p.poll() is None:
+            time.sleep(2)
+            now = time.monotonic()
+            if err_at is None:
+                with open(log, encoding="utf-8", errors="replace") as rf:
+                    if any(ln.startswith("[E]") for ln in rf):
+                        err_at = now
+            if (err_at is not None and now - err_at > HANG_GRACE_S) or now - t0 > PIECE_LIMIT_S:
+                p.kill()
+                p.wait()
+                lf.write(f"\n[E] killed by the runner: {'hung after an error' if err_at else 'time limit'}\n")
+                return -1
+    return p.returncode
+
+
 def run_piece(ini: str, ini_dir: str, log: str, end: datetime, begin: datetime | None) -> str | None:
     """Run SNOWPACK to `end` from the saved state (or from `begin`); None if fine, else the error."""
     cmd = [SNOWPACK, "-e", end.isoformat(timespec="minutes"), "-c", ini]
     if begin is not None:
         cmd += ["-b", begin.isoformat(timespec="minutes")]
-    with open(log, "w", encoding="utf-8") as lf:
-        rc = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=ini_dir,
-                            timeout=7200).returncode
+    rc = run_watched(cmd, log, ini_dir)
     with open(log, encoding="utf-8", errors="replace") as lf:
         errors = [ln.strip() for ln in lf if ln.startswith("[E]")]
     if rc == 0 and not errors:
@@ -257,6 +286,69 @@ def run_chunked(base: str, ini: str, ini_dir: str, pro_dir: str, slopes: list, s
     return status, log
 
 
+def broke_at(pro_dir: str, fallback: datetime) -> datetime:
+    """The last profile hour written by every slope (where the run stopped)."""
+    times = [t for t in (last_time(p) for p in glob.glob(os.path.join(pro_dir, "*.pro"))) if t]
+    return min(times) if times else fallback
+
+
+def run_on_break(base: str, ini: str, ini_dir: str, pro_dir: str, slopes: list, station, smet, start: datetime,
+                 end: datetime) -> tuple[str, dict]:
+    """Test 8c runner: one run; where it breaks, rerun the segment to the break day D (state written there),
+    then from D try a 1 cm reset, a 5 cm reset, and a 5 cm reset with no drift on D, each to the season's end."""
+    for old in glob.glob(os.path.join(pro_dir, "*.pro")):
+        os.remove(old)
+    log = {"breaks": [], "bare": [], "bare5": [], "calm_days": [], "failed": None}
+    calm: set = set()
+    smet(calm)
+    plog = os.path.join(base, "snowpack.log")
+    seg, seg_t = snapshot(slopes, pro_dir), start  # state at the start of the current segment
+    begin_of = lambda t: start if t == start else None  # only the season's start is given with -b
+    err = run_piece(ini, ini_dir, plog, end, start)
+    while err is not None:
+        if len(log["breaks"]) >= MAX_BREAKS:
+            log["failed"] = (seg_t.isoformat(), f"more than {MAX_BREAKS} breaks")
+            return f"FAILED at {seg_t:%Y-%m-%d} (more than {MAX_BREAKS} breaks)", log
+        t_break = broke_at(pro_dir, seg_t)
+        d = max(datetime(t_break.year, t_break.month, t_break.day), seg_t)
+        restore(seg, pro_dir)
+        if d > seg_t:  # rerun the segment to D, so its state at D is written (SNOWPACK is repeatable, test 8b)
+            rerun = run_piece(ini, ini_dir, plog, d, begin_of(seg_t))
+            if rerun is not None:
+                log["failed"] = (d.isoformat(), f"rerun to the restart day broke: {rerun}")
+                return f"FAILED at {d:%Y-%m-%d} (rerun to the restart day broke: {rerun})", log
+        snap_d = snapshot(slopes, pro_dir)
+        tried, kept = [], None
+        for level in (1, 2, 3):
+            restore(snap_d, pro_dir)
+            resets = bare_reset(slopes, station, BARE_CM if level == 1 else BARE_RETRY_CM)
+            if level < 3 and (not resets or resets in tried):
+                continue  # nothing new to reset: the run would break the same way
+            tried.append(resets)
+            if level == 3:
+                calm |= {d + timedelta(hours=h) for h in range(24)}
+                smet(calm)
+            seg_try = snapshot(slopes, pro_dir)
+            err = run_piece(ini, ini_dir, plog, end, begin_of(d))
+            if err is None or broke_at(pro_dir, d) >= d + timedelta(days=1):
+                kept = (level, resets, seg_try)
+                break
+        if kept is None:
+            log["failed"] = (d.isoformat(), err)
+            return f"FAILED at {d:%Y-%m-%d} ({err})", log
+        level, resets, seg = kept
+        seg_t = d
+        log["breaks"].append((t_break.isoformat(timespec="hours"), d.date().isoformat(), level))
+        log["bare" if level == 1 else "bare5"] += [(d.isoformat(), s, h) for s, h in resets]
+        if level == 3:
+            log["calm_days"].append(d.date().isoformat())
+    removed = [h for *_x, h in log["bare"] + log["bare5"]]
+    status = (f"ok; breaks {len(log['breaks'])}, bare resets {len(log['bare'])}, 5 cm resets {len(log['bare5'])}, "
+              f"days without drift {len(log['calm_days'])}; removed {sum(removed):.1f} cm in all, "
+              f"largest {max(removed, default=0):.1f} cm")
+    return status, log
+
+
 def job(test: str, mountain: str, season: int, variant: str, model: str, z: int, rot: int) -> str:
     configure(test)  # workers are fresh processes on Windows
     _p, lat, lon = MOUNTAINS[mountain]
@@ -282,6 +374,10 @@ def job(test: str, mountain: str, season: int, variant: str, model: str, z: int,
     folder = slope_sno_dir(sno_dir, sid)
     os.makedirs(folder, exist_ok=True)
     d0 = date.fromisoformat(start)
+    # a rerun starts clean: state and profiles left by an earlier attempt would clash with the fresh .sno
+    # (SNOWPACK stops with "Inconsistent ProfileDate" when an old .haz is left beside it; fixed 2026-12-04)
+    for old in glob.glob(os.path.join(folder, "*.haz")) + glob.glob(os.path.join(out_dir, "slopes", sid, "*.pro")):
+        os.remove(old)
     _write_sno_file(os.path.join(folder, f"{sid}.sno"), station, sid, 0.0, 0.0, d0)
     for k, aspect in enumerate(ROTATIONS[rot], start=1):
         _write_sno_file(os.path.join(folder, f"{sid}{k}.sno"), station, f"{sid}{k}", ANGLE, AZI[aspect], d0)
@@ -292,20 +388,21 @@ def job(test: str, mountain: str, season: int, variant: str, model: str, z: int,
     cfg["SnowpackAdvanced"]["SNOW_EROSION"] = "TRUE"
     cfg["SnowpackAdvanced"]["SNOW_REDISTRIBUTION"] = "TRUE"
     cfg["Output"]["TS_WRITE"] = "FALSE"
-    if CHUNKED:  # state written at the end of each piece, into the folder the next piece reads
+    if RUNNER != "whole":  # state written at the end of each piece, into the folder the next piece reads
         cfg["Output"]["SNOW_WRITE"] = "TRUE"
         cfg["Output"]["SNOWPATH"] = folder
     with open(ini, "w", encoding="utf-8") as f:
         cfg.write(f)
     begin = (d0 + timedelta(days=1)).isoformat() + "T00:00"
     data = fetch(mountain, season, model, z)
-    if CHUNKED:
+    if RUNNER != "whole":
         slopes = [(os.path.join(folder, f"{sid}.sno"), sid, 0.0, 0.0)] + [
             (os.path.join(folder, f"{sid}{k}.sno"), f"{sid}{k}", ANGLE, AZI[a]) for k, a in enumerate(ROTATIONS[rot], 1)]
         smet = lambda calm: drift_smet(os.path.join(smet_dir, f"{sid}.smet"), sid, z, data, ws, wd, rot, lat, lon,
                                        frozenset(calm))
-        status, log = run_chunked(base, ini, ini_dir, os.path.join(out_dir, "slopes", sid), slopes, station, smet,
-                                  datetime.fromisoformat(begin), datetime.fromisoformat(f"{end_day}T23:00"))
+        runner = run_chunked if RUNNER == "chunk" else run_on_break
+        status, log = runner(base, ini, ini_dir, os.path.join(out_dir, "slopes", sid), slopes, station, smet,
+                             datetime.fromisoformat(begin), datetime.fromisoformat(f"{end_day}T23:00"))
         with open(os.path.join(base, "resets.json"), "w", encoding="utf-8") as f:
             json.dump(log, f, indent=1)
         with open(os.path.join(base, "done"), "w", encoding="utf-8") as f:
@@ -349,10 +446,18 @@ def run_all(test: str, workers: int, mountain: str | None, season: int | None) -
             if (mountain is None or m == mountain) and (season is None or s == season)]
     for m, s in {(j[1], j[2]) for j in jobs}:  # fetch upper-air data once, before the workers start
         fetch_extra(m, s, "icon_eu", UPPER, "upper")
+    if sys.platform == "win32":  # no idle standby while running: standby counts toward the piece time limit
+        import ctypes  # (seen 2026-12-05); the request ends when this process exits
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
     with ProcessPoolExecutor(max_workers=workers) as ex:
-        futs = [ex.submit(job, *j) for j in jobs]
+        futs = {ex.submit(job, *j): j for j in jobs}
         for k, fu in enumerate(as_completed(futs), start=1):
-            print(f"[{k}/{len(jobs)}] {fu.result()}", flush=True)
+            try:
+                line = fu.result()
+            except Exception as e:  # report and go on: a job that raised has no done file, so a rerun repeats it
+                _t, m, s, name, _model, z, rot = futs[fu]
+                line = f"{m}-{s} {name} {sid_of(m, z, rot)}: RUNNER ERROR {type(e).__name__}: {e}"
+            print(f"[{k}/{len(jobs)}] {line}", flush=True)
     return 0
 
 
@@ -641,6 +746,81 @@ def accept(out_path: str) -> int:
     return 0
 
 
+def accept_8c(out_path: str) -> int:
+    """Test 8c acceptance check (criteria in docs/model-testing.md, 'Test 8c method')."""
+    configure("8c")
+    new_root, old_root = DRIFT_DIR, os.path.join(ROOT, "runs", TESTS["7b"][0])
+    runs = sorted(glob.glob(os.path.join(new_root, "*-*", "*", "*", "done")))
+    ok, calm_days, run_days, after_days, removed, big, restarts, failed = 0, 0, 0, 0, [], [], [], []
+    pure = pure_restarted = n_cmp = n_same = 0
+    mismatch = []
+    for done in runs:
+        base = os.path.dirname(done)
+        rel = os.path.relpath(base, new_root)
+        with open(done, encoding="utf-8") as f:
+            status = f.read().strip()
+        ok += status.startswith("v5 ok")
+        if not status.startswith("v5 ok"):
+            failed.append(f"{rel} ({status[3:]})")
+        with open(os.path.join(base, "resets.json"), encoding="utf-8") as f:
+            log = json.load(f)
+        calm_days += len(log["calm_days"])
+        season = int(rel.split(os.sep)[0].split("-")[1])
+        last = date(season + 1, 4, 30)
+        run_days += (last - date(season, 10, 2)).days + 1
+        restarts.append(len(log["breaks"]))
+        if log["breaks"]:
+            after_days += (last - date.fromisoformat(log["breaks"][0][1])).days + 1
+        for _t, s, h in log["bare"] + log["bare5"]:
+            removed.append(h)
+            if h > BARE_RETRY_CM:
+                big.append((rel, s, h))
+        old_done = os.path.join(old_root, rel, "done")
+        if not os.path.exists(old_done):
+            continue
+        with open(old_done, encoding="utf-8") as f:
+            if f.read().strip() != "v3 ok":
+                continue
+        pure += 1
+        if log["breaks"]:
+            pure_restarted += 1
+            continue
+        sid = os.path.basename(base)
+        for pro in glob.glob(os.path.join(base, "output", "slopes", sid, "*.pro")):
+            old_pro = os.path.join(old_root, rel, "output", "slopes", sid, os.path.basename(pro))
+            a, b = hs_at_9(pro), hs_at_9(old_pro) if os.path.exists(old_pro) else {}
+            same = sum(a.get(d) == b.get(d) for d in a.keys() | b.keys())
+            n_cmp += len(a.keys() | b.keys())
+            n_same += same
+            if same < len(a.keys() | b.keys()):
+                mismatch.append(f"{rel}{os.sep}{os.path.basename(pro)}")
+    n = len(runs)
+    pc = lambda a, b: 100 * a / b if b else float("nan")
+    rs = sorted(restarts)
+    c1, c2, c3 = ok >= 0.95 * 144, pc(calm_days, run_days) <= 1.0, n_cmp > 0 and n_same == n_cmp
+    L = ["# Test 8c: restart only where a run breaks — acceptance check", "",
+         f"Runs: {n}. Criteria from docs/model-testing.md, 'Test 8c method'.", "",
+         "| Criterion | Result | Pass |", "|---|---|---|",
+         f"| 1. ≥ 95 % of runs complete the season | {ok} of {n} ({pc(ok, n):.0f} %) | {'yes' if c1 else 'no'} |",
+         f"| 2. days without drift ≤ 1 % of run-days | {calm_days} of {run_days} ({pc(calm_days, run_days):.2f} %) "
+         f"| {'yes' if c2 else 'no'} |",
+         f"| 3. identical to test 7b where nothing breaks ({pure} runs clean in 7b; {pure_restarted} of them "
+         f"restarted here, expected 0) | {n_same} of {n_cmp} slope-days identical | {'yes' if c3 else 'no'} |",
+         f"| 4. restarts and resets (descriptive) | restarts per run: median {rs[len(rs) // 2] if rs else 0}, "
+         f"largest {max(rs, default=0)}, runs with none {rs.count(0)}; slope-days after a restart "
+         f"{pc(after_days, run_days):.1f} %; {len(removed)} resets, {sum(removed):.1f} cm removed, largest "
+         f"{max(removed, default=0):.1f} cm, over 5 cm: {len(big)} | – |", "",
+         "Failed runs: " + ("; ".join(failed) or "none"), ""]
+    if mismatch:
+        L.append("Not identical to test 7b: " + "; ".join(mismatch[:20]))
+    if big:
+        L.append("Resets over 5 cm: " + "; ".join(f"{r} {s} {h} cm" for r, s, h in big))
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(L) + "\n")
+    print("\n".join(L))
+    return 0
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -664,7 +844,9 @@ def main() -> int:
                 compute_signals(m, s)
     if a.report:
         report(a.out)
-    if a.accept:
+    if a.accept and a.test == "8c":
+        accept_8c(os.path.join(ROOT, "runs", TESTS["8c"][0], "accept.md"))
+    elif a.accept:
         accept(os.path.join(ROOT, "runs", TESTS["8"][0], "accept.md"))
     return 0
 
