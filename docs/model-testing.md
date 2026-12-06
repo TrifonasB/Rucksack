@@ -421,6 +421,55 @@ Fired slope-days after a restart (flagged): W2 run WSf 15 %, WSo 13 %, W2 rule 1
 
 **Test 7b rescore skipped (user, 2026-12-05).** Test 8c's method also called for rescoring test 7b on full seasons. Since the 7c rerun changed nothing, it isn't run; test 7b's result stands as first scored.
 
+### European phase method (fixed 2026-12-06, before any European bulletin is read)
+
+**Why.** Test 6 left four signals that fire too often or on the wrong aspects (M1, M3, A-22, M7). The Greek labels can't settle them: 19 bulletin days, and no days that say a problem is absent. The comparison regions (D-24) publish every day. To keep their test honest, the fixes, the data split and the scoring are fixed here, before any European bulletin is downloaded or read. The user chose the fixes and the scoring emphasis (2026-12-06). The values below are open to change until the first bulletin is read, and frozen after that.
+
+**1. Data split.**
+- **Development:** seasons 2023-24 and 2024-25. Used to pick among candidate fixes and nothing else.
+- **Test:** season 2025-26, scored **once** with the versions picked on development. A failure there is recorded as such; any new version waits for new data (2026-27).
+- Every region is in both parts; results are also reported per region (A-17).
+
+**2. Signal versions** (user's choices, 2026-12-06). Definitions build on test 6's ([script header](../trial/asg_mechanisms.py)). "Wet" means liquid water ≥ 1 % by volume, test 6's threshold; "day" means 09:00–15:00.
+
+- **M1, new snow on a fresh crust: candidate d only** (all three conditions together), fires when:
+  - **fresh crust:** test 6's M1 finds a crust under new snow, and that crust held liquid water at some hour in the 5 days before the first snow on top of it (a melt-freeze or rain crust, not an old one);
+  - **load:** at least 10 cm of snow lies on the crust;
+  - **cold and early:** the snow above the crust is dry, and the first snow on the crust fell no more than 3 days before.
+- **M3, wet snow: all three candidates, compared on development;** the one with the best score under section 3 goes to the test season (on a tie, the simplest: a before c before b):
+  - **a, first wetting:** test 6's M3 fires today (top 50 cm wet during the day) and did not fire on any of the 3 days before;
+  - **b, water at a weak layer:** during the day, a persistent-grain layer, or the layer just above a crust, is wet, deeper than 10 cm below the surface;
+  - **c, wetting with warming:** test 6's M3 fires today, and today's highest 2 m temperature is at least 3 °C above the mean of the 3 days before.
+- **A-22, persistent weak layer: unchanged.** European services often keep a persistent-layer problem for weeks, so its high fire rate may be right; Europe measures it.
+- **M7, weak layer under a thick crust: candidate a,** test 6's M7 (a crust ≥ 3 cm with persistent grains within 3 cm below) **plus** the crust or the layer just above it wet during the day.
+- **Unchanged and scored straight on the test season:** M2 (one Greek day only), M5, M5r, M6, M14. M4 (wind slab) waits for its own method on 2026-27 data (test 7c decision); its weather-only rule (W2) is reported but not judged here.
+
+**3. Scoring: picking out danger comes first** (user, 2026-12-06).
+- **Mapping to EAWS problems, overlap allowed.** A signal can stand for several problems, and several signals for one: a weak layer can come from different mechanisms. A signal counts as a hit on a day when the bulletin names **any** of its problems:
+
+  | Signal | EAWS problems it counts for |
+  |---|---|
+  | M1 | new snow, wind slab, persistent weak layer |
+  | M2 | new snow |
+  | M3 (a, b or c) | wet snow, gliding snow |
+  | M5, M5r | new snow |
+  | M6, A-22 | persistent weak layer |
+  | M7 | persistent weak layer, wet snow |
+  | M14 | wet snow, gliding snow |
+
+- **Hit rate (the main measure):** on region-days whose bulletin names one of the signal's problems, the share where the signal fires on at least one model point inside the bulletin's aspects and elevations.
+- **Guard against "always on":** the signal's fire rate on region-days with **none** of its problems. A signal that fires everywhere would hit everything, so it must fire clearly more on problem days.
+- **Danger, all signals together (the headline):** the share of region-days at danger level 3 or higher where at least one signal fires, against the same share on level-1 days.
+
+**Pass criteria** (per signal, on the test season):
+1. Hit rate **≥ 50 %**.
+2. Hit rate **≥ 2×** its fire rate on days without its problems.
+3. Named aspects above other aspects, where the bulletin names aspects (as in the Greek tests).
+
+**Headline criterion** (all signals together): at least one signal fires on **≥ 80 %** of level-3+ region-days, and at most half as often on level-1 days.
+
+**Still to fix, before any bulletin is read** (in the harness method, D-25/D-26): the regions and model points per region, the bulletin archive and its reader, how bulletin elevation bands map to model points, and how a multi-day validity is counted.
+
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
 **Why.** The diagnostics above suggest two reasons test 7b's drift fires so little. The user chose both changes (2026-12-03). **This is a post-hoc test on the same 15 bulletins** that motivated it: a pass is provisional and must be confirmed on new labels (comparison regions, D-24, or the 2026-27 season).
