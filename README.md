@@ -6,6 +6,8 @@ An app for mountaineers, Greece first, built on three pillars on one map:
 - **Planning and trips** — conditions for your place and date, gear lists and pack weight, logistics, avalanche terrain on your route, check-in and SOS.
 - **Conditions** — a snow-safety hazard screen for the major Greek ranges, built from weather models, a physical snowpack model and openly reasoned rules.
 
+**Live site:** https://trifonasb.github.io/Rucksack/
+
 > **Experimental, weather-model based. Not an avalanche bulletin. No field observations yet. You are responsible for your own decisions in the mountains.**
 
 **Status (1 Dec 2026):**
