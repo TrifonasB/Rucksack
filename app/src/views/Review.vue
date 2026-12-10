@@ -9,6 +9,8 @@ import { lang, t } from '../lib/i18n.js'
 import Icon from '../components/Icon.vue'
 import MediaGallery from '../components/MediaGallery.vue'
 import ObservationDetail from '../components/ObservationDetail.vue'
+import ReportCheck from '../components/ReportCheck.vue'
+import { checkReport } from '../lib/checks.js'
 
 const STATUSES = [
   { key: 'submitted', icon: 'inbox' },
@@ -154,6 +156,9 @@ function weatherText(w) {
           <Icon name="alert" size="16" />
           <span><strong>{{ t('flags') }}:</strong> {{ flags(o).map(t).join(' · ') }}</span>
         </div>
+
+        <!-- Consistency and completeness, as the observer saw it before sending (O-39) -->
+        <ReportCheck :check="checkReport(o)" compact />
 
         <!-- What was observed -->
         <ul class="rv-facts">

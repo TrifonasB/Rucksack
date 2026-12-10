@@ -11,6 +11,8 @@ import PitForm from '../components/PitForm.vue'
 import FormSection from '../components/FormSection.vue'
 import AssessmentForm from '../components/AssessmentForm.vue'
 import Icon from '../components/Icon.vue'
+import ReportCheck from '../components/ReportCheck.vue'
+import { checkReport, draftAsRow } from '../lib/checks.js'
 import { upgradeDraft } from '../lib/report.js'
 import { deleteDraft, loadDraft, newDraft, saveDraft } from '../lib/drafts.js'
 import { submitDraft } from '../lib/submit.js'
@@ -29,6 +31,8 @@ const autoState = ref('idle')
 let autoTimer = null
 
 const sent = computed(() => draft.value?.status === 'submitted')
+// Checked as the observer types, on the phone (O-39)
+const check = computed(() => checkReport(draftAsRow(draft.value)))
 const observedLocal = computed({
   get: () => {
     const d = new Date(draft.value.observedAt)
@@ -189,6 +193,8 @@ async function remove() {
         </FormSection>
       </template>
     </fieldset>
+
+    <ReportCheck v-if="!sent" :check="check" />
 
     <p v-if="message" :class="['r-banner', message.kind]">{{ message.text }}</p>
     <div v-if="uploading" class="r-progress">

@@ -170,6 +170,28 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
       - **Multi-fracture tests**: a test column can record several fractures. They are stored as one CAAML test each, sharing `set`, and shown as "1. ECT: ECTN2@31, ECTN9@24".
       - A three-column header, and the fracture heights marked on the height axis.
     - The full sheet appears once a pit has grain sizes, densities or a temperature profile. A quick pit gets the brief profile.
+- **O-39 Report check in code, no AI yet (2026-12-10).**
+  - The AI review of reports waits until there are more users (cost, consent, privacy).
+  - `lib/checks.js` checks every report with plain rules. The same check runs:
+    - above Send in the form, on the phone, offline too;
+    - on each card in the review queue.
+  - **Consistency warnings**, which never block sending. Examples:
+    - layers adding up to more than HS;
+    - a fracture or temperature below the pit;
+    - ECTP / ECTN without taps, or taps outside 1–30;
+    - a snow temperature above 0 °C;
+    - a wet layer colder than 0 °C;
+    - average grain size larger than the largest;
+    - precipitation under a clear sky;
+    - rain on snow below −3 °C;
+    - ski penetration deeper than foot.
+  - **Notes**, softer than warnings:
+    - an unusual density for the grain type (our own wide bounds, not from a source);
+    - a fracture without a depth;
+    - an avalanche without size or type.
+  - **Completeness**: 0–100 points for the parts a report carries, with separate weights for pits and for conditions reports. "Saw none" counts as an answer.
+  - **Levels**: Brief < 40 ≤ Good < 75 ≤ Full (pro). A report with warnings is held one level down until they are fixed.
+  - These levels are the basis for points and badges later. That work is still open: points only for reports a reviewer accepts, and whether there is a leaderboard.
   - **Empty map:** when the last 7 days have no reports, the map widens to 30 days, then the season, and says so. A period the observer picks is never widened.
   - CAAML v6 has no schema for field observations, so observations use our own JSON.
 - **O-30 — Warn before any free tier runs out (agreed 2026-12-02).** No service may start charging unnoticed.
