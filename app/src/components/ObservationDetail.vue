@@ -7,8 +7,11 @@ import LocationMap from './LocationMap.vue'
 import MediaGallery from './MediaGallery.vue'
 import Icon from './Icon.vue'
 import { supabase } from '../lib/supabase.js'
+import PitProfile from './PitProfile.vue'
 import { aspectName } from '../lib/terrain.js'
 import { lang, t } from '../lib/i18n.js'
+import { avalancheText, downloadFile, exportObservation } from '../lib/report.js'
+import { toCaamlXml } from '../lib/caaml.js'
 
 const props = defineProps({ id: String, obs: Object, showMap: Boolean })
 const o = ref(props.obs || null)
@@ -31,7 +34,22 @@ const mapDraft = computed(() => o.value && ({
 const layers = computed(() => o.value?.pit?.snowProfileResults?.stratProfile?.layers || [])
 const tests = computed(() => o.value?.pit?.snowProfileResults?.stbTests || [])
 const temps = computed(() => o.value?.pit?.snowProfileResults?.tempProfile?.obs || [])
-const signs = computed(() => (o.value?.signs || []).filter((s) => s !== 'none'))
+const signs = computed(() => o.value?.signs || []) // ['none'] = looked and saw none (O-33)
+const opinion = computed(() => {
+  const a = o.value?.assessment
+  if (!a) return ''
+  return [a.danger && `${t('dangerLevel')} ${a.danger}`, a.stability && t(`stab_${a.stability}`),
+    a.problems?.length && a.problems.map((p) => t(`prob_${p}`)).join(', ')].filter(Boolean).join(' · ')
+})
+
+// Downloads (O-38): the report in the Rucksack export format; a pit also as CAAML v6 XML
+const fileBase = computed(() => `rucksack-${o.value.observed_at.slice(0, 10)}-${o.value.id.slice(0, 8)}`)
+function downloadJson() {
+  downloadFile(`${fileBase.value}.json`, JSON.stringify(exportObservation(o.value), null, 2), 'application/json')
+}
+function downloadCaaml() {
+  downloadFile(`${fileBase.value}.caaml`, toCaamlXml(o.value), 'application/xml')
+}
 
 function when(iso) {
   return new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
@@ -41,10 +59,6 @@ function weatherText(w) {
   if (!w) return ''
   return [[w.sky, w.precip, w.precipIntensity, w.wind].filter(Boolean).map(t).join(', '),
     w.windDir, w.airTemp != null ? `${w.airTemp} °C` : null].filter(Boolean).join(' · ')
-}
-function avText(a) {
-  return [`${a.count ?? 1}×`, a.size ? `${t('size')} ${a.size}` : null, a.type ? t(a.type) : null,
-    a.trigger ? t(a.trigger) : null, a.aspect, a.elevation ? `${a.elevation} m` : null].filter(Boolean).join(' · ')
 }
 </script>
 
@@ -86,13 +100,16 @@ function avText(a) {
       <li v-if="o.penetration && (o.penetration.foot_cm != null || o.penetration.ski_cm != null)"><Icon name="boot" size="14" />
         <span>{{ t('penetration') }}</span>
         {{ [o.penetration.foot_cm != null && `${t('foot')} ${o.penetration.foot_cm}`, o.penetration.ski_cm != null && `${t('ski')} ${o.penetration.ski_cm}`].filter(Boolean).join(' · ') }}</li>
+      <li v-if="o.no_avalanches"><Icon name="avalanche" size="14" /><span>{{ t('avalanchesSeen') }}</span>{{ t('none') }}</li>
       <li v-for="(a, i) in o.avalanches || []" :key="'a' + i"><Icon name="avalanche" size="14" />
-        <span>{{ i === 0 ? t('avalanchesSeen') : '' }}</span>{{ avText(a) }}</li>
+        <span>{{ i === 0 ? t('avalanchesSeen') : '' }}</span>{{ avalancheText(a, t) }}</li>
+      <li v-if="opinion"><Icon name="review" size="14" /><span>{{ t('expertOpinion') }}</span>{{ opinion }}</li>
     </ul>
 
     <template v-if="o.pit">
       <h2 class="obs-h"><Icon name="pit" size="16" />{{ t('layers') }}
         <small v-if="o.total_depth_cm" class="muted">· {{ t('hs') }} {{ o.total_depth_cm }} cm</small></h2>
+      <PitProfile v-if="layers.length" :layers="layers" :tests="tests" :hs="o.total_depth_cm" />
       <table class="pit-table">
         <tbody>
           <tr v-for="(l, i) in layers" :key="i">
@@ -115,6 +132,10 @@ function avText(a) {
 
     <p v-if="o.notes" class="rv-notes">{{ o.notes }}</p>
     <MediaGallery v-if="o.media_count" :observation-id="o.id" :expected="o.media_count" />
-    <p class="fine">{{ t('unverified') }}</p>
+    <div class="r-dl">
+      <button type="button" class="btn-sm" @click="downloadJson"><Icon name="download" size="16" />{{ t('downloadJson') }}</button>
+      <button v-if="o.pit" type="button" class="btn-sm" @click="downloadCaaml"><Icon name="download" size="16" />{{ t('downloadCaaml') }}</button>
+    </div>
+    <p class="fine">{{ t('unverified') }} · CC BY 4.0</p>
   </div>
 </template>

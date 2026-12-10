@@ -4,6 +4,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { isReviewer, supabase } from '../lib/supabase.js'
 import { aspectName } from '../lib/terrain.js'
+import { avalancheText } from '../lib/report.js'
 import { lang, t } from '../lib/i18n.js'
 import Icon from '../components/Icon.vue'
 import MediaGallery from '../components/MediaGallery.vue'
@@ -40,6 +41,7 @@ function flags(o) {
   const far = (k, lim) => o.overridden?.includes(k) && a[k] != null && o[k] != null && Math.abs(o[k] - a[k]) > lim
   if (far('elevation_m', 300) || far('slope_deg', 20)) f.push('f_override')
   if (!o.signs?.length && o.new_snow_cm == null && !o.surface?.length && o.wind_transport == null
+      && !o.avalanches?.length && !o.no_avalanches && !o.pit && !o.assessment
       && !o.notes && !o.media_count) f.push('f_empty')
   return f
 }
@@ -156,7 +158,12 @@ function weatherText(w) {
         <!-- What was observed -->
         <ul class="rv-facts">
           <li v-if="o.signs?.length"><Icon name="alert" size="14" /><span>{{ t('signs') }}</span>{{ o.signs.map(t).join(', ') }}</li>
-          <li v-if="o.avalanches?.length"><Icon name="avalanche" size="14" /><span>{{ t('avalanchesSeen') }}</span>{{ o.avalanches.length }}</li>
+          <li v-if="o.no_avalanches"><Icon name="avalanche" size="14" /><span>{{ t('avalanchesSeen') }}</span>{{ t('none') }}</li>
+          <li v-for="(a, i) in o.avalanches || []" :key="'a' + i"><Icon name="avalanche" size="14" />
+            <span>{{ i === 0 ? t('avalanchesSeen') : '' }}</span>{{ avalancheText(a, t) }}</li>
+          <li v-if="o.assessment"><Icon name="review" size="14" /><span>{{ t('expertOpinion') }}</span>
+            {{ [o.assessment.danger && `${t('dangerLevel')} ${o.assessment.danger}`, o.assessment.stability && t(`stab_${o.assessment.stability}`),
+                ...(o.assessment.problems || []).map((p) => t(`prob_${p}`))].filter(Boolean).join(' · ') }}</li>
           <li v-if="o.new_snow_cm != null"><Icon name="snow" size="14" /><span>{{ t('newSnow') }}</span>{{ o.new_snow_cm }}</li>
           <li v-if="o.surface?.length"><Icon name="layers" size="14" /><span>{{ t('surface') }}</span>{{ o.surface.map(t).join(', ') }}</li>
           <li v-if="o.wind_transport != null"><Icon name="wind" size="14" /><span>{{ t('windTransport') }}</span>{{ o.wind_transport ? t('yes') : t('no') }}</li>

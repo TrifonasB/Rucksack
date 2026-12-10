@@ -58,7 +58,7 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect })
     return layer
   })
   return {
-    caamlVersion: '6.0.5',
+    caamlVersion: '6.0.3', // the published XSD; XML export in caaml.js
     profileType: 'SnowProfile',
     timeRef: { recordTime: observedAt },
     locRef: { lat, lon, elevation, slopeAngle: slope, aspect },

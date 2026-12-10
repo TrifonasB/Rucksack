@@ -9,12 +9,14 @@ import MediaBar from '../components/MediaBar.vue'
 import ConditionsForm from '../components/ConditionsForm.vue'
 import PitForm from '../components/PitForm.vue'
 import FormSection from '../components/FormSection.vue'
+import AssessmentForm from '../components/AssessmentForm.vue'
 import Icon from '../components/Icon.vue'
+import { upgradeDraft } from '../lib/report.js'
 import { deleteDraft, loadDraft, newDraft, saveDraft } from '../lib/drafts.js'
 import { submitDraft } from '../lib/submit.js'
 import { pendingMedia, uploadMedia } from '../lib/media.js'
 import { terrainAt } from '../lib/terrain.js'
-import { needsConsent, session } from '../lib/supabase.js'
+import { needsConsent, profile, session } from '../lib/supabase.js'
 import { lang, t } from '../lib/i18n.js'
 
 const props = defineProps({ id: String })
@@ -49,6 +51,7 @@ onMounted(async () => {
   // Drafts saved by an earlier version lack the newer fields.
   draft.value = { ...newDraft(), ...d, pit: { ...newDraft().pit, ...(d.pit || {}) } }
   if (!draft.value.report || draft.value.report === 'quick') draft.value.report = 'conditions'
+  upgradeDraft(draft.value) // older drafts: today's choices and avalanche shape (local copy only)
   if (draft.value.location && !Object.keys(draft.value.auto).length && !sent.value) fillAuto()
 })
 
@@ -147,6 +150,9 @@ async function remove() {
       <!-- Quick report: the essentials -->
       <ConditionsForm v-if="draft.report === 'conditions'" :draft="draft" part="quick" />
       <PitForm v-else :draft="draft" part="quick" />
+
+      <!-- Expert opinion: verified observers only (O-34) -->
+      <AssessmentForm v-if="profile?.verified_observer" :draft="draft" />
 
       <FormSection icon="note" :title="t('notes')" :summary="draft.notes ? draft.notes.slice(0, 30) : ''" :open="!!draft.notes">
         <textarea class="r-input r-text" v-model="draft.notes" :placeholder="t('notesHint')"></textarea>

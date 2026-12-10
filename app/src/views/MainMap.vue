@@ -12,6 +12,7 @@ import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
+import { downloadFile, exportObservation } from '../lib/report.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
 import { avatarError, avatarUrl, displayName, initials } from '../lib/user.js'
 import Icon from '../components/Icon.vue'
@@ -345,6 +346,19 @@ async function load() {
   updatePins()
 }
 
+// All reports loaded for the chosen period, in the export format (O-38); CC BY 4.0
+function downloadShown() {
+  const data = {
+    format: 'rucksack-observations/1',
+    licence: 'CC BY 4.0, attribute each report to its observer and Rucksack',
+    downloaded_at: new Date().toISOString(),
+    period: { from: since().toISOString(), to: new Date().toISOString() },
+    observations: observations.value.map(exportObservation),
+  }
+  downloadFile(`rucksack-observations-${new Date().toISOString().slice(0, 10)}.json`,
+    JSON.stringify(data, null, 2), 'application/json')
+}
+
 function locateMe() {
   if (!('geolocation' in navigator)) return
   navigator.geolocation.getCurrentPosition((p) => {
@@ -411,6 +425,8 @@ async function newReport() {
             :aria-checked="period === p" @click="period = p">{{ t(p) }}</button>
         </div>
       </div>
+      <button v-if="show.reports && observations.length" type="button" class="btn-sm wide-sm r-gap" @click="downloadShown">
+        <Icon name="download" size="16" />{{ t('downloadShown') }} ({{ observations.length }})</button>
       <p v-if="show.labels && show.reports" class="hint">{{ t('showBoth') }}</p>
 
       <div class="filter-head">

@@ -15,11 +15,13 @@ export function newDraft() {
     report: 'conditions', // 'conditions' | 'pit' (O-21)
     detailed: false, // quick or detailed form (O-22)
     weather: {}, // { sky, precip, precipIntensity, wind, windDir, airTemp }
-    avalanches: [], // [{ count, size, type, trigger, aspect, elevation }]
+    avalanches: [], // [{ count, size, type, moisture, trigger, remote, aspects, elevation, when, people }] (lib/report.js)
+    noAvalanches: null, // true = looked and saw none (O-33)
+    assessment: {}, // expert opinion { danger, problems, stability }, verified observers only (O-34)
     penetration: {}, // { foot_cm, ski_cm }
     pit: { hs: null, layers: [], tests: [], temps: [] },
     media: [], // [{ id, kind: 'photo'|'video'|'audio', mime, bytes, name }]
-    signs: [],
+    signs: [], // 'none' alone = looked and saw none (O-33)
     newSnowCm: null,
     surface: [],
     windTransport: null,

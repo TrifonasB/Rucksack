@@ -1,6 +1,6 @@
 // Send a draft to the database. Media stay on the phone until the upload step exists (O-12).
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
-import { supabase } from './supabase.js'
+import { profile, supabase } from './supabase.js'
 import { saveDraft } from './drafts.js'
 import { lang } from './i18n.js'
 import { toCaaml } from './pit.js'
@@ -12,6 +12,16 @@ function finalValue(d, key) {
 function compact(obj) {
   const out = Object.fromEntries(Object.entries(obj || {}).filter(([, v]) => v !== null && v !== '' && v !== undefined))
   return Object.keys(out).length ? out : null
+}
+
+function cleanAvalanche(a) {
+  const out = compact({ ...a, aspects: a.aspects?.length ? a.aspects : null, people: compact(a.people) }) || {}
+  out.count = a.count ?? 1
+  return out
+}
+
+function cleanAssessment(a) {
+  return compact({ danger: a?.danger, stability: a?.stability, problems: a?.problems?.length ? a.problems : null })
 }
 
 export async function submitDraft(d) {
@@ -33,12 +43,16 @@ export async function submitDraft(d) {
     overridden: Object.keys(d.override).filter((k) => d.override[k] != null),
     kind: d.report,
     detail_level: d.detailed ? 'detailed' : 'quick',
-    signs: d.signs.filter((s) => s !== 'none'), // "none" was dropped 2026-12-02: nothing ticked = nothing seen
+    // Nothing ticked = not reported; 'none' alone = looked and saw none (O-33)
+    signs: d.signs.includes('none') ? ['none'] : d.signs,
     new_snow_cm: d.newSnowCm,
     surface: d.surface,
     wind_transport: d.windTransport,
     weather: compact(d.weather),
-    avalanches: d.avalanches.length ? d.avalanches : null,
+    avalanches: d.avalanches.length ? d.avalanches.map(cleanAvalanche) : null,
+    no_avalanches: d.noAvalanches === true && !d.avalanches.length ? true : null,
+    // Expert opinion: only sent by verified observers; the database refuses it from others (O-34)
+    assessment: profile.value?.verified_observer ? cleanAssessment(d.assessment) : null,
     penetration: compact(d.penetration),
     danger_layer_visible: false, // no danger layer exists yet (O-16 amended, O-19)
     notes: d.notes || null,

@@ -22,7 +22,7 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
 - **O-04 — Data storage:** Supabase (hosted PostgreSQL + PostGIS, login, row-level security, file storage). ⚠ Free-tier limits and terms to verify before building, especially for video.
 - **O-05 — Accounts:** quick sign-in with existing accounts (Google and others, see O-14 under discussion) or an emailed link; no passwords stored (P-07). Public nickname, private email. Login needed to submit, not to read.
 - **O-06 — Open data:** observations public on a map and downloadable under CC BY 4.0. Exact location public by default; observers can blur it to about 1 km; observers can delete their reports.
-  - **No download button in the app (2026-12-01):** it doesn't help mountaineers using the app. The data stay CC BY 4.0; researchers and partners get them on request (later possibly a periodic dataset in the repo).
+  - ~~**No download button in the app (2026-12-01)**~~ — replaced by O-38 (2026-12-10): reports and pits can be downloaded. Earlier reasoning: it doesn't help mountaineers using the app. The data stay CC BY 4.0; researchers and partners get them on request (later possibly a periodic dataset in the repo).
 - **O-07 — Forms follow the standards, but only what people actually record.**
   - In practice Greek mountaineers mostly do **hand hardness** and the **ECT**; few identify grain types.
   - So the pit form centres on layers with **thickness and hand hardness**, simple layer marks anyone recognises (**crust, ice, sugary/facets, wet**), and **stability tests (ECT first, CT optional)** in standard notation, e.g. `ECTP 11 @40cm↓`.
@@ -76,7 +76,7 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
   - **Conditions / weather** is the default report; **Snow pit & tests** is an option on the same screen.
   - Photo, video and voice in both.
 - **O-22 — Quick and detailed forms (agreed 2026-12-01).** Each report opens as a one-screen quick form; a "Detailed" switch keeps what was entered. The detailed pit form (grain type and size, temperatures, density, CT / Rutschblock / PST; CAAML v6) is built together with the quick one, because the first users are IFMGA guides.
-  - **Only essential buttons (author, 2026-12-02).** No "None", "No" or "Unknown" choices: nothing ticked means nothing seen (signs, blowing snow, precipitation) or not known (avalanche trigger). Blowing snow moved under the signs as one chip. Consequence for the data: a report can't tell "looked and saw nothing" from "didn't look"; the model comparison (O-16) treats an unticked sign as not seen.
+  - **Only essential buttons (author, 2026-12-02).** No "None", "No" or "Unknown" choices: nothing ticked means nothing seen (signs, blowing snow, precipitation) or not known (avalanche trigger). Blowing snow moved under the signs as one chip. Consequence for the data: a report can't tell "looked and saw nothing" from "didn't look"; the model comparison (O-16) treats an unticked sign as not seen. *Amended by O-33 (2026-12-10): one "Saw none" chip for signs and one for avalanches.*
 - **O-23 — Test instructions later (agreed 2026-12-01).** ⓘ slots next to every test field now; the texts (safe pit site, digging, hand hardness, ECT, CT) are written for the wider release and reviewed by one of the guides.
 - **O-24 — Map overlays (agreed 2026-12-01).** Each can be switched on and combined:
   - **slope angle** (< 27°, 27–30° amber per T-05, 30–35, 35–40, 40–45, > 45°), **aspect** (8 colours), **elevation bands**: from the Copernicus 30 m model (A-21 applies). **Built 2026-12-01 differently from planned:** computed in the browser, tile by tile, from Mapterhorn's public Terrarium tiles (Copernicus GLO-30 for Greece; public web-app use and caching allowed, no rate limit "currently"), so nothing is downloaded or hosted. Scale note for the wider release (D-38): self-host the Greek extract (PMTiles) in case Mapterhorn adds limits;
@@ -103,6 +103,39 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
     - Names are map labels in dark pills; overlapping ones are hidden, higher ranges first.
     - Only a tap on a name opens the range, so taps elsewhere still move the map.
 - **O-32 — Rules of thumb page (agreed 2026-12-02, D-40).** A page in the app (menu → "Rules of thumb") with practitioners' field rules in plain words, each with its basis: "backed by research" (and what the model uses instead) or "field experience". Sources credited; texts paraphrased, not copied. Not a substitute for training or a bulletin, and the page says so.
+- **O-33 — "Saw none" (agreed 2026-12-10, amends O-22).** Benchmark: [sources/report-form-benchmark.md](sources/report-form-benchmark.md). regObs, CAIC, avalanche.report and EAWS all keep "looked and saw none" apart from "not reported".
+  - The form now has one "Saw none" chip for the signs and one for avalanches. Each is exclusive with the choices it denies. Nothing ticked still means "not reported".
+  - Stored as `signs = ['none']` (the same value the pre-2026-12-02 form used, so old rows keep their meaning) and `no_avalanches = true`.
+  - Picking "Saw none" for the signs also sets blowing snow to "no" and avalanches to "none". Picking a sign or an avalanche clears it.
+- **O-34 — Two user levels (agreed 2026-12-10, extends O-08 and O-16).**
+  - **Observers** report what they see; the forms record no judgements.
+  - **Experts** (verified observers: IFMGA guides, instructors, rescue teams, snow scientists; set by a reviewer) also see an **Expert opinion** section: EAWS danger level 1–5, avalanche problems (the 5 EAWS problems plus cornices and "no distinct problem") and snowpack stability (good / fair / poor / very poor).
+  - Stored in `assessment`. The insert policy refuses an assessment from anyone who isn't a verified observer. It is published labelled as the expert's own opinion, not a bulletin.
+- **O-35 — People involved is a note on the avalanche, not main data (agreed 2026-12-10).** Each avalanche entry can open "People involved": counts caught / buried / injured / killed. It sits under "In an accident, call 112 first".
+- **O-36 — Several aspects per avalanche entry; EAWS sizes 1–5 plus "unknown" (agreed 2026-12-10).** No half sizes. The size picker has the EAWS size table behind "What each size means".
+- **O-37 — Smaller form changes from the benchmark (agreed 2026-12-10).**
+  - **Signs:** glide cracks and rain on snow / rapid warming added.
+  - **Surface:** surface hoar, near-surface facets and graupel added; sastrugi folded into wind-affected (old rows keep it, the export maps it). "Other" asks for a note.
+  - **Avalanches:**
+    - type is slab / loose / glide / cornice;
+    - **moisture** dry / wet is its own field ("wet" was a type);
+    - trigger is natural / person / vehicle / explosives, plus **remote**;
+    - **when it released** is today / yesterday / earlier.
+  - **Weather:**
+    - sky is clear / partly cloudy / overcast / fog;
+    - wind classes carry km/h bounds (0, 1–25, 26–40, 41–60, > 60, as in the North American C/L/M/S/X classes; ⚠ confirm against OGRS / SWAG);
+    - new snow is "last 24 h";
+    - precipitation intensity stays in the details.
+  - **Location precision:** the public view gives `location_uncertainty_m` (710 m when rounded, else the GPS accuracy).
+  - Drafts and records from older versions are upgraded when read (`app/src/lib/report.js`).
+  - Database: `supabase/migrations/20261210000007_report_form_v2.sql`.
+- **O-38 — Pit view and downloads (agreed 2026-12-10, replaces the "no download button" part of O-06).**
+  - **Pit view:** a published pit opens with a hand-hardness profile (depth from the surface, bar width by hardness, tests at their fracture depth), with the layer table below it.
+  - **Downloads:**
+    - every report can be downloaded as JSON in the export format `rucksack-observation/1` (`exportObservation()` in `app/src/lib/report.js`; codes from EAWS / CAAML where one exists; null = not reported);
+    - a pit can also be downloaded as CAAML v6.0.3 XML (`app/src/lib/caaml.js`, built from the XSD; ⚠ not yet run through a validator);
+    - the map's settings pane downloads all reports of the chosen period as one JSON file.
+  - CAAML v6 has no schema for field observations, so observations use our own JSON.
 - **O-30 — Warn before any free tier runs out (agreed 2026-12-02).** No service may start charging unnoticed.
   - Services that can bill get their own billing alert, set by the author in their dashboard. Today that is only Cloudflare R2, once it is switched on.
   - A weekly GitHub Actions job (`usage-watch`) checks Supabase's database, file storage and monthly users against the free plan. It fails at 70%, which emails the author.
