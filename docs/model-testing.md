@@ -504,7 +504,17 @@ Fired slope-days after a restart (flagged): W2 run WSf 15 %, WSo 13 %, W2 rule 1
 - Each accident is also reported with the bulletin's danger level and problems that day, so the two labels can be compared.
 - Sources (national services, EAWS's fatality records, regional accident databases) are listed in the archive check below; 2025-26 accident records are read only for the gold test.
 
-**Still to fix, before any bulletin is read** (in the harness method, D-25/D-26): the regions and model points per region, the bulletin archive and its reader, how bulletin elevation bands map to model points, and how a multi-day validity is counted.
+**4. Harness** (fixed 2026-12-10, before any bulletin is read; `trial/eu_regions.py`, `trial/eu_round.py`).
+- **Regions:** the EAWS micro-regions of the Greece-like providers: FR Pyrenees (FR-64 … FR-74) and Corsica (FR-40, FR-41); all of SI, RO, AD, ES (AEMET), ES-CT and ES-CT-L; Italian micro-regions in the Apennine administrative regions (ISO 3166-2:IT 45 Emilia-Romagna, 52 Toscana, 55 Umbria, 57 Marche, 62 Lazio, 65 Abruzzo, 67 Molise, 72 Campania, 77 Basilicata, 78 Calabria; Liguria left out, its west being Alpine). Geometry from the EAWS region files (`gitlab.com/eaws/eaws-regions`), as valid in each season.
+- **One model point per micro-region:** at the highest terrain inside it, found by sampling the region on a ~2 km grid with Open-Meteo's elevation API (Copernicus 90 m). Regions whose highest sample is below 2,000 m are left out (no comparable terrain). Slopes as in Greece: 8 aspects at **2,000 m**, and at **2,300 m** where the highest sample reaches 2,300 m; 30° (38° for Tirol).
+- **Models:** the round's available setups only: ECMWF (`ecmwf_ifs`, longwave from shortwave, +1.2 °C) and Tirol in 2021-22 and 2022-23; ICON-EU joins from 2023-24 (first full season). Season run 1 Oct – 30 Apr.
+- **Bulletin day:** a bulletin labels day D when 09:00 UTC on D falls inside its validity (`validTime`); with several, the latest published one is used. The archive is read per day for every provider in the round; a region-day with no bulletin has no label and isn't scored. Days 1 Dec – 30 Apr.
+- **Elevation bands:** a problem or danger rating applies to a model point at elevation z when lower bound ≤ z < upper bound; a missing bound is open; "treeline" counts as **2,000 m** (A-32). Aspects: as listed; none listed means all aspects.
+- **Danger level of a region-day:** the highest rating (morning or afternoon) whose band contains at least one of the region's model points; the highest rating overall if none does.
+- **Problems:** EAWS problem types `new_snow`, `wind_slab`, `persistent_weak_layers`, `wet_snow`, `gliding_snow`; others (cornices, no distinct problem, favourable situation) are ignored. Bulletins without problems still count for the danger headline.
+- **Fires on a region-day:** a signal fires on at least one of the region's slope-points inside the problem's aspects and bands (for hits), or on any slope-point (fire rate, danger headline).
+- **Accidents:** EAWS fatality pages (all seasons), ICGC (Catalonia and Aran), ANENA (France). Each accident is placed in a micro-region by its place name, by hand, before its season is scored; an accident that can't be placed is listed and left out.
+- **Development data may be read in full** (2021-22 in round 1); the round's test season is downloaded only after the versions are frozen and committed.
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
