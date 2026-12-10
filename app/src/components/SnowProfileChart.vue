@@ -59,8 +59,13 @@ const rows = computed(() => {
   return out.map((r, i) => {
     const g = base(grainOf(r.l))
     const hi = hardIndex(r.l.hardness)
+    const g2 = base(r.l.grainFormSecondary)
+    const gs = r.l.grainSize || {}
     return {
-      ...r, key: i, g,
+      ...r, key: i, g, g2,
+      sym: (g ? GRAIN[g].s : '') + (g2 ? GRAIN[g2].s : ''),
+      code: r.l.grainFormPrimary ? [r.l.grainFormPrimary, r.l.grainFormSecondary].filter(Boolean).join('/') : (g ? `(${g})` : ''),
+      size: gs.avg != null ? (gs.avgMax != null && gs.avgMax !== gs.avg ? `${gs.avg}–${gs.avgMax}` : `${gs.avg}`) : '',
       fill: g ? GRAIN[g].c : '#d9d9d9',
       x: hi == null ? HX1 : HX1 - ((hi + 1) / HARD.length) * HW,
       hTop: Math.round(hs.value - (r.l.depthTop ?? 0)),
@@ -101,7 +106,7 @@ const marks = computed(() => {
 })
 const unplaced = computed(() => props.tests.filter((x) => x.depthTop == null).map((x) => x.notation))
 
-const legend = computed(() => [...new Set(rows.value.map((r) => r.g).filter(Boolean))])
+const legend = computed(() => [...new Set(rows.value.flatMap((r) => [r.g, r.g2]).filter(Boolean))])
 </script>
 
 <template>
@@ -159,8 +164,8 @@ const legend = computed(() => [...new Set(rows.value.map((r) => r.g).filter(Bool
           <line :x1="AX" :x2="TX1" :y1="r.rBot" :y2="r.rBot" class="sp-row" />
           <g :transform="`translate(0, ${(r.rTop + r.rBot) / 2 + 4})`">
             <text :x="505" text-anchor="middle">{{ r.l.wetness ?? '' }}</text>
-            <text :x="551" text-anchor="middle"><tspan class="sp-sym">{{ r.g ? GRAIN[r.g].s : '' }}</tspan> {{ r.l.grainFormPrimary ?? (r.g ? `(${r.g})` : '') }}</text>
-            <text :x="611" text-anchor="middle">{{ r.l.grainSize?.avg ?? '' }}</text>
+            <text :x="551" text-anchor="middle" :textLength="r.code.length > 5 ? 58 : null" lengthAdjust="spacingAndGlyphs"><tspan class="sp-sym">{{ r.sym }}</tspan> {{ r.code }}</text>
+            <text :x="611" text-anchor="middle">{{ r.size }}</text>
             <text :x="660" text-anchor="middle" class="sp-bold">{{ r.l.hardness ?? '' }}</text>
             <text :x="705" text-anchor="middle">{{ r.l.density ?? '' }}</text>
           </g>

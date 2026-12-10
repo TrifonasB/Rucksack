@@ -62,7 +62,9 @@ export function toCaamlXml(o) {
     cm('depthTop', l.depthTop ?? 0)
     + cm('thickness', l.thickness)
     + (has(l.grainFormPrimary) ? el('grainFormPrimary', esc(l.grainFormPrimary)) : '')
-    + (has(l.grainSize?.avg) ? el('grainSize', el('avg', esc(l.grainSize.avg)), ' uom="mm"') : '')
+    + (has(l.grainFormSecondary) ? el('grainFormSecondary', esc(l.grainFormSecondary)) : '')
+    + (has(l.grainSize?.avg) ? el('grainSize', el('Components', el('avg', esc(l.grainSize.avg))
+      + (has(l.grainSize.avgMax) ? el('avgMax', esc(l.grainSize.avgMax)) : '')), ' uom="mm"') : '')
     + (has(l.hardness) ? el('hardness', esc(l.hardness), ' uom=""') : '')
     + (has(l.wetness) ? el('wetness', esc(l.wetness), ' uom=""') : ''))).join('')) : ''
 
@@ -92,7 +94,7 @@ export function toCaamlXml(o) {
       + (o.nickname ? `<caaml:contactPerson gml:id="P_${id}">${el('name', esc(o.nickname))}</caaml:contactPerson>` : '')
       + '</caaml:Operation>')
     + `<caaml:locRef gml:id="LOC_${id}">`
-      + el('name', `Rucksack ${esc(id.slice(0, 8))}`)
+      + el('name', esc(o.pit?.locRef?.name || `Rucksack ${id.slice(0, 8)}`))
       + el('obsPointSubType', 'snow profile location')
       + (o.elevation_m != null ? el('validElevation', el('ElevationPosition', el('position', Math.round(o.elevation_m)), ' uom="m"')) : '')
       + (aspect && aspect !== '–' ? el('validAspect', el('AspectPosition', el('position', esc(aspect)))) : '')

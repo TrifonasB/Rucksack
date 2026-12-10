@@ -6,10 +6,11 @@
 import { computed } from 'vue'
 import { t } from '../lib/i18n.js'
 import {
-  CT_CODES, ECT_CODES, FRACTURE, GRAINS, HARDNESS, MARKS, NO_TAPS, PST_END, RB_CODES, WETNESS,
+  CT_CODES, ECT_CODES, FRACTURE, GRAINS, HARDNESS, HARDNESS_STEPS, MARKS, NO_TAPS, PST_END, RB_CODES, WETNESS,
   newLayer, newTest, testLabel,
 } from '../lib/pit.js'
 import FormSection from './FormSection.vue'
+import WeatherSection from './WeatherSection.vue'
 import Icon from './Icon.vue'
 
 const props = defineProps({ draft: Object, part: { type: String, default: 'quick' } })
@@ -41,6 +42,11 @@ const sum = computed(() => ({
   <template v-if="part === 'quick'">
     <p class="r-note"><Icon name="alert" size="16" />{{ t('safety') }}</p>
 
+    <FormSection icon="pin" :title="t('siteName')" :summary="pit.siteName || ''" :open="!!pit.siteName">
+      <input class="r-input" type="text" maxlength="80" :placeholder="t('siteNameHint')" :value="pit.siteName ?? ''"
+        @change="pit.siteName = $event.target.value.trim() || null" />
+    </FormSection>
+
     <FormSection icon="ruler" :title="t('hs')" :summary="sum.hs">
       <input class="r-input" type="number" inputmode="numeric" min="0" :value="pit.hs ?? ''" @change="num(pit, 'hs', $event)" />
     </FormSection>
@@ -56,9 +62,9 @@ const sum = computed(() => ({
         </div>
         <label class="r-field"><span>{{ t('thickness') }}</span>
           <input class="r-input" type="number" inputmode="numeric" min="0" :value="l.thickness ?? ''" @change="num(l, 'thickness', $event)" /></label>
-        <p class="r-label">{{ t('hardness') }}</p>
+        <p class="r-label">{{ t('hardness') }}<span v-if="draft.detailed" class="r-right fine">{{ t('hardSteps') }}</span></p>
         <div class="opts opts-6">
-          <button v-for="h in HARDNESS" :key="h" type="button" :class="['opt', { on: l.hardness === h }]"
+          <button v-for="h in (draft.detailed ? HARDNESS_STEPS : HARDNESS)" :key="h" type="button" :class="['opt', { on: l.hardness === h }]"
             @click="pick(l, 'hardness', h)">{{ h }}</button>
         </div>
         <div class="opts r-gap">
@@ -71,14 +77,23 @@ const sum = computed(() => ({
             <button v-for="g in GRAINS" :key="g" type="button" :class="['opt', { on: l.grain === g }]"
               @click="pick(l, 'grain', g)">{{ g }}</button>
           </div>
+          <template v-if="l.grain">
+            <p class="r-label">{{ t('grainSecondary') }}</p>
+            <div class="opts opts-5">
+              <button v-for="g in GRAINS.filter((x) => x !== l.grain)" :key="g" type="button" :class="['opt', { on: l.grain2 === g }]"
+                @click="pick(l, 'grain2', g)">{{ g }}</button>
+            </div>
+          </template>
           <p class="r-label">{{ t('wetness') }}</p>
           <div class="opts opts-5">
             <button v-for="w in WETNESS" :key="w" type="button" :class="['opt', { on: l.wetness === w }]"
               @click="pick(l, 'wetness', w)">{{ w }}</button>
           </div>
-          <div class="r-row">
-            <label class="r-field"><span>{{ t('grainSize') }}</span>
-              <input class="r-input" type="number" inputmode="decimal" step="0.25" :value="l.grainSize ?? ''" @change="num(l, 'grainSize', $event)" /></label>
+          <div class="r-row r-row-3">
+            <label class="r-field"><span>{{ t('grainSizeAvg') }}</span>
+              <input class="r-input" type="number" inputmode="decimal" min="0" step="0.25" :value="l.grainSize ?? ''" @change="num(l, 'grainSize', $event)" /></label>
+            <label class="r-field"><span>{{ t('grainSizeMax') }}</span>
+              <input class="r-input" type="number" inputmode="decimal" min="0" step="0.25" :value="l.grainSizeMax ?? ''" @change="num(l, 'grainSizeMax', $event)" /></label>
             <label class="r-field"><span>{{ t('density') }}</span>
               <input class="r-input" type="number" inputmode="numeric" :value="l.density ?? ''" @change="num(l, 'density', $event)" /></label>
           </div>
@@ -127,6 +142,8 @@ const sum = computed(() => ({
   </template>
 
   <template v-else>
+    <WeatherSection :draft="draft" />
+
     <FormSection icon="thermo" :title="t('temps')" :summary="sum.temps" :open="false">
       <div v-for="(x, i) in pit.temps" :key="i" class="r-row">
         <label class="r-field"><span>{{ t('depthCm') }}</span>

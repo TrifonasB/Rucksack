@@ -58,6 +58,7 @@ async function downloadPng() {
 
 const title = computed(() => (o.value?.kind === 'pit' ? t('pitTests') : t('conditions')))
 const r = computed(() => o.value?.pit?.snowProfileResults || {})
+const siteName = computed(() => o.value?.pit?.locRef?.name || '')
 const layers = computed(() => r.value.stratProfile?.layers || [])
 const tests = computed(() => r.value.stbTests || [])
 const temps = computed(() => r.value.tempProfile?.obs || [])
@@ -132,6 +133,7 @@ function back() { if (window.history.length > 1) router.back(); else router.push
       <!-- Site and conditions at a glance, as snow-profile sheets have them (avalanche.report, SnowPilot) -->
       <section class="meta-grid">
         <div><span>{{ rangeName || t('where') }}</span>
+          <b v-if="siteName">{{ siteName }}</b>
           <b>{{ Number(o.lat).toFixed(o.blur_location ? 2 : 5) }}, {{ Number(o.lon).toFixed(o.blur_location ? 2 : 5) }}</b>
           <small v-if="precision">{{ precision }}</small>
           <a class="no-print-link" :href="mapLink" target="_blank" rel="noopener">OpenStreetMap</a></div>
@@ -162,7 +164,7 @@ function back() { if (window.history.length > 1) router.back(); else router.push
       </section>
 
       <section v-if="o.pit" class="paper-pit">
-        <h2>{{ t('snowProfile') }}<span v-if="rangeName" class="muted"> · {{ rangeName }}</span></h2>
+        <h2>{{ t('snowProfile') }}<span v-if="siteName || rangeName" class="muted"> · {{ [siteName, rangeName].filter(Boolean).join(', ') }}</span></h2>
         <div ref="chartBox">
           <SnowProfileChart v-if="layers.length" :layers="layers" :tests="tests" :temps="temps" :hs="o.total_depth_cm" />
         </div>

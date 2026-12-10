@@ -77,7 +77,7 @@ const ticks = computed(() => {
 
 <style scoped>
 .pit-profile { margin: 8px 0 12px; }
-.pit-profile svg { width: 100%; height: auto; display: block; font-size: 11px; }
+.pit-profile svg { width: 100%; max-width: 420px; height: auto; display: block; font-size: 11px; }
 .pp-axis line { stroke: var(--line); stroke-width: 1; }
 .pp-axis text { fill: var(--muted); }
 .pp-hit { fill: transparent; }

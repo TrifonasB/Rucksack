@@ -6,10 +6,11 @@
 import { computed, ref } from 'vue'
 import { t } from '../lib/i18n.js'
 import {
-  AV_MOISTURE, AV_SIZES, AV_TYPES, AV_WHEN, DIRS, INTENSITY, PEOPLE, PRECIP, SIGNS, SKY, SURFACES, TRIGGERS, WIND,
+  AV_MOISTURE, AV_SIZES, AV_TYPES, AV_WHEN, DIRS, PEOPLE, SIGNS, SURFACES, TRIGGERS,
   newAvalanche, sawNoSigns, setNoAvalanches, setNoSigns, toggleBlowing, toggleSign,
 } from '../lib/report.js'
 import FormSection from './FormSection.vue'
+import WeatherSection from './WeatherSection.vue'
 import Icon from './Icon.vue'
 
 const props = defineProps({ draft: Object, part: { type: String, default: 'quick' } })
@@ -49,8 +50,6 @@ const sum = computed(() => ({
   signs: sawNoSigns(d) ? t('none') : [...d.signs.map((x) => t(x)), ...(d.windTransport ? [t('blowingSnow')] : [])].join(', '),
   snow: d.newSnowCm == null ? '' : `${d.newSnowCm} cm`,
   surface: list(d.surface),
-  weather: [d.weather.sky, d.weather.precip, d.weather.wind].filter(Boolean).map((x) => t(x)).join(' · ')
-    + (d.weather.airTemp != null ? ` · ${d.weather.airTemp} °C` : ''),
   pen: [d.penetration.foot_cm, d.penetration.ski_cm].some((x) => x != null)
     ? [d.penetration.foot_cm != null && `${t('foot')} ${d.penetration.foot_cm}`, d.penetration.ski_cm != null && `${t('ski')} ${d.penetration.ski_cm}`].filter(Boolean).join(' · ') : '',
   av: d.noAvalanches ? t('none') : d.avalanches.length ? String(d.avalanches.reduce((s, a) => s + (a.count || 1), 0)) : '',
@@ -90,35 +89,7 @@ const sum = computed(() => ({
   </template>
 
   <template v-else>
-    <FormSection icon="cloud" :title="t('weather')" :summary="sum.weather" :open="false">
-      <p class="r-label">{{ t('sky') }}</p>
-      <div class="opts">
-        <button v-for="s in SKY" :key="s" type="button" :class="['opt', { on: d.weather.sky === s }]"
-          @click="pick(d.weather, 'sky', s)">{{ t(s) }}</button>
-      </div>
-      <p class="r-label">{{ t('precip') }}</p>
-      <div class="opts">
-        <button v-for="s in PRECIP" :key="s" type="button" :class="['opt', { on: d.weather.precip === s }]"
-          @click="pick(d.weather, 'precip', s)">{{ t(s) }}</button>
-      </div>
-      <div v-if="d.weather.precip" class="opts opts-3 r-gap">
-        <button v-for="s in INTENSITY" :key="s" type="button" :class="['opt', { on: d.weather.precipIntensity === s }]"
-          @click="pick(d.weather, 'precipIntensity', s)">{{ t(s) }}</button>
-      </div>
-      <p class="r-label">{{ t('windSpeed') }}</p>
-      <div class="opts">
-        <button v-for="s in WIND" :key="s" type="button" :class="['opt', { on: d.weather.wind === s }]"
-          @click="pick(d.weather, 'wind', s)">{{ t(s) }}</button>
-      </div>
-      <p class="r-label">{{ t('windDir') }}</p>
-      <div class="opts opts-8">
-        <button v-for="s in DIRS" :key="s" type="button" :class="['opt', { on: d.weather.windDir === s }]"
-          @click="pick(d.weather, 'windDir', s)">{{ s }}</button>
-      </div>
-      <label class="r-field"><span>{{ t('airTemp') }}</span>
-        <input class="r-input" type="number" inputmode="decimal" step="0.5" :value="d.weather.airTemp ?? ''"
-          @change="num(d.weather, 'airTemp', $event)" /></label>
-    </FormSection>
+    <WeatherSection :draft="d" />
 
     <FormSection icon="boot" :title="t('penetration')" :summary="sum.pen" :open="false">
       <div class="r-row">

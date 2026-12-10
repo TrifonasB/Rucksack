@@ -115,7 +115,7 @@ function weatherText(w) {
           <tr v-for="(l, i) in layers" :key="i">
             <td>{{ l.depthTop }}–{{ l.depthTop + l.thickness }} cm</td>
             <td><strong>{{ l.hardness ?? '' }}</strong></td>
-            <td>{{ l.grainFormPrimary ?? '' }}{{ l.grainSize ? ` ${l.grainSize.avg} mm` : '' }}</td>
+            <td>{{ [l.grainFormPrimary, l.grainFormSecondary].filter(Boolean).join('/') }}{{ l.grainSize ? ` ${l.grainSize.avg}${l.grainSize.avgMax != null && l.grainSize.avgMax !== l.grainSize.avg ? `–${l.grainSize.avgMax}` : ''} mm` : '' }}</td>
             <td>{{ (l.rucksackMarks || []).map((m) => t(`m_${m}`)).join(', ') }}</td>
           </tr>
         </tbody>

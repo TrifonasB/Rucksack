@@ -4,8 +4,10 @@
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
 
 export const HARDNESS = ['F', '4F', '1F', 'P', 'K', 'I'] // hand hardness (FIERZ-2009)
+// The detailed form adds the in-between steps CAAML v6 allows (hardness "4F-1F" etc.)
+export const HARDNESS_STEPS = ['F', 'F-4F', '4F', '4F-1F', '1F', '1F-P', 'P', 'P-K', 'K', 'K-I', 'I']
 export const MARKS = ['crust', 'ice', 'facets', 'wet'] // simple marks anyone recognises (O-07)
-export const GRAINS = ['PP', 'DF', 'RG', 'FC', 'DH', 'SH', 'MF', 'IF', 'MFcr'] // main classes
+export const GRAINS = ['PP', 'PPgp', 'DF', 'RG', 'FC', 'DH', 'SH', 'MF', 'MFcr', 'IF'] // main classes + graupel, crust
 export const WETNESS = ['D', 'M', 'W', 'V', 'S']
 
 // Test result codes (standard notation; Simenhois & Birkeland 2009, CAAML v6,
@@ -23,7 +25,10 @@ export const PST_END = ['End', 'SF', 'Arr']
 export const FRACTURE = ['SC', 'SP', 'RP', 'PC', 'BRK'] // fracture character
 
 export function newLayer() {
-  return { thickness: null, hardness: null, marks: [], grain: null, grainSize: null, wetness: null, density: null }
+  return {
+    thickness: null, hardness: null, marks: [], grain: null, grain2: null, grainSize: null, grainSizeMax: null,
+    wetness: null, density: null,
+  }
 }
 
 export function newTest(type) {
@@ -49,7 +54,9 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect })
       thickness: l.thickness,
       hardness: l.hardness,
       grainFormPrimary: l.grain || markGrain(l),
-      grainSize: l.grainSize != null ? { avg: l.grainSize } : undefined,
+      grainFormSecondary: (l.grain && l.grain2 && l.grain2 !== l.grain && l.grain2) || undefined,
+      grainSize: l.grainSize != null || l.grainSizeMax != null
+        ? { avg: l.grainSize ?? l.grainSizeMax, avgMax: l.grainSizeMax ?? undefined } : undefined,
       wetness: l.wetness || (l.marks.includes('wet') ? 'W' : undefined),
       density: l.density ?? undefined,
       rucksackMarks: l.marks.length ? l.marks : undefined, // our simple marks, kept alongside
@@ -61,7 +68,7 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect })
     caamlVersion: '6.0.3', // the published XSD; XML export in caaml.js
     profileType: 'SnowProfile',
     timeRef: { recordTime: observedAt },
-    locRef: { lat, lon, elevation, slopeAngle: slope, aspect },
+    locRef: { name: pit.siteName?.trim() || undefined, lat, lon, elevation, slopeAngle: slope, aspect },
     snowProfileResults: {
       measurementComponents: { uomLength: 'cm', uomTemp: 'degC', uomDensity: 'kgm-3' },
       profileDepth: pit.hs ?? depth,

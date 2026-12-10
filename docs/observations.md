@@ -144,6 +144,14 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
       - a layer table (θ, F, E, R, ρ) with connectors for thin layers;
       - tests at their fracture height.
     - The chart can be saved as a PNG image.
+    - So a pit can carry everything such a sheet shows, the pit form also takes (2026-12-10):
+      - an optional place name (CAAML `locRef/name`);
+      - weather, as the conditions report has it ("More details");
+      - in the detailed form:
+        - hand hardness in half steps (`4F-1F` etc., as CAAML allows);
+        - a secondary grain type;
+        - average and largest grain size (CAAML `grainSize/Components/avg`, `avgMax`).
+    - The CAAML export now wraps grain size in `Components`, as the 6.0.3 XSD requires; earlier files left it out.
   - **Empty map:** when the last 7 days have no reports, the map widens to 30 days, then the season, and says so. A period the observer picks is never widened.
   - CAAML v6 has no schema for field observations, so observations use our own JSON.
 - **O-30 — Warn before any free tier runs out (agreed 2026-12-02).** No service may start charging unnoticed.
