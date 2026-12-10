@@ -10,11 +10,12 @@ An app for mountaineers, Greece first, built on three pillars on one map:
 
 > **Experimental, weather-model based. Not an avalanche bulletin. No field observations yet. You are responsible for your own decisions in the mountains.**
 
-**Status (1 Dec 2026):**
+**Status (10 Dec 2026):**
 - **Done:** the design, and bibliography tiers 1–2.
+- **Live:** the observations app ([site](https://trifonasb.github.io/Rucksack/)), for filing field reports and snow profiles on the map.
 - **Snow model:** SNOWPACK is it. It passed a first trial on the fatal Vardousia avalanche of 25 Dec 2025, provisionally.
 - **In testing:** the modelling chain runs as test scripts. It is being checked against Greek bulletin days, and candidate rules are collected for an expert sign-off ([how we test](docs/model-testing.md)).
-- **Not built yet:** the app, the scheduled pipeline and the site.
+- **Not built yet:** the rest of the app (gear, planning and the conditions screen), and the scheduled modelling pipeline.
 
 Every modelling choice is still an assumption under test ([assumptions register](docs/assumptions.md)).
 
