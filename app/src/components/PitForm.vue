@@ -6,8 +6,8 @@
 import { computed } from 'vue'
 import { t } from '../lib/i18n.js'
 import {
-  CT_CODES, ECT_CODES, FRACTURE, GRAINS, HARDNESS, HARDNESS_STEPS, MARKS, NO_TAPS, PST_END, RB_CODES, WETNESS,
-  newLayer, newTest, testLabel,
+  CT_CODES, ECT_CODES, FRACTURE, GRAINS, HARDNESS, HARDNESS_STEPS, MARKS, NO_FAILURE, NO_TAPS, PST_END, RB_CODES, WETNESS,
+  canAddFracture, newFracture, newLayer, newTest, testLabel, testResults,
 } from '../lib/pit.js'
 import FormSection from './FormSection.vue'
 import WeatherSection from './WeatherSection.vue'
@@ -33,7 +33,7 @@ function toggleMark(l, m) {
 const sum = computed(() => ({
   hs: pit.hs != null ? `${pit.hs} cm` : '',
   layers: pit.layers.length ? `${pit.layers.length} · Σ ${layerSum.value} cm` : '',
-  tests: pit.tests.map(testLabel).filter((x) => x && !x.startsWith('?')).join(' · '),
+  tests: pit.tests.flatMap(testResults).map(testLabel).filter((x) => x && !x.startsWith('?')).join(' · '),
   temps: pit.temps.length ? String(pit.temps.length) : '',
 }))
 </script>
@@ -107,7 +107,7 @@ const sum = computed(() => ({
         <div v-if="TEST_TYPES.length > 1 || pit.tests.length > 1" class="r-sub-head">
           <div v-if="TEST_TYPES.length > 1" class="opts opts-4 r-grow">
             <button v-for="ty in TEST_TYPES" :key="ty" type="button" :class="['opt', { on: x.type === ty }]"
-              @click="x.type = ty; x.code = null">{{ ty }}</button>
+              @click="x.type = ty; x.code = null; x.more = []">{{ ty }}</button>
           </div>
           <span v-else class="r-grow">{{ x.type }}</span>
           <button v-if="pit.tests.length > 1" type="button" class="icon-btn" :aria-label="t('remove')"
@@ -136,6 +136,33 @@ const sum = computed(() => ({
           </div>
         </template>
         <p class="test-label">{{ testLabel(x) }}</p>
+
+        <!-- Further fractures in the same column (ECTN2@31, ECTN9@24, …) -->
+        <template v-if="canAddFracture(x)">
+          <div v-for="(f, j) in x.more || []" :key="'f' + j" class="r-frac">
+            <div class="r-sub-head">
+              <span>{{ t('fractureN') }} {{ j + 2 }}</span>
+              <button type="button" class="icon-btn" :aria-label="t('remove')" @click="x.more.splice(j, 1)"><Icon name="trash" size="16" /></button>
+            </div>
+            <div class="opts opts-4">
+              <button v-for="c in CODES[x.type].filter((c) => !NO_FAILURE.includes(c))" :key="c" type="button"
+                :class="['opt', { on: f.code === c }]" @click="pick(f, 'code', c)">{{ c }}</button>
+            </div>
+            <div class="r-row">
+              <label v-if="x.type !== 'RB' && !NO_TAPS.includes(f.code)" class="r-field"><span>{{ t('taps') }}</span>
+                <input class="r-input" type="number" inputmode="numeric" min="0" max="35" :value="f.taps ?? ''" @change="num(f, 'taps', $event)" /></label>
+              <label class="r-field"><span>{{ t('depthCm') }}</span>
+                <input class="r-input" type="number" inputmode="numeric" min="0" :value="f.depth ?? ''" @change="num(f, 'depth', $event)" /></label>
+            </div>
+            <div v-if="draft.detailed && (x.type === 'CT' || x.type === 'ECT')" class="opts opts-5">
+              <button v-for="fc in FRACTURE" :key="fc" type="button" :class="['opt', { on: f.fracture === fc }]"
+                @click="pick(f, 'fracture', fc)">{{ fc }}</button>
+            </div>
+            <p class="test-label">{{ testLabel({ ...f, type: x.type }) }}</p>
+          </div>
+          <button type="button" class="r-add r-add-sm" @click="(x.more ||= []).push(newFracture(x))">
+            <Icon name="plus" size="16" />{{ t('addFracture') }}</button>
+        </template>
       </div>
       <button type="button" class="r-add" @click="pit.tests.push(newTest(draft.detailed ? 'CT' : 'ECT'))"><Icon name="plus" size="16" />{{ t('addTest') }}</button>
     </FormSection>

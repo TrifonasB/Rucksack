@@ -448,6 +448,8 @@ a.acct-row { text-decoration: none; }
 .r-field span { display: block; font-size: var(--fs-xs); color: var(--muted); }
 .r-field .r-input { margin-top: 4px; }
 .r-sub { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 10px; margin-top: 8px; }
+.r-frac { border-left: 3px solid var(--line); padding: 4px 0 2px 10px; margin-top: 10px; }
+.r-add-sm { min-height: 32px; margin-top: 6px; font-size: var(--fs-sm); }
 .r-sub-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: var(--fs-xs); color: var(--muted); }
 .r-grow { flex: 1; }
 .r-add { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; min-height: 36px; padding: 0 12px;

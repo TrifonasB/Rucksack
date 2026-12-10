@@ -7,6 +7,8 @@
 <script setup>
 import { computed } from 'vue'
 import { t } from '../lib/i18n.js'
+import { shortNotation, testSets } from '../lib/pit.js'
+import { flagLevel, flagsByLayer } from '../lib/profile.js'
 
 const props = defineProps({ layers: Array, tests: Array, temps: Array, hs: Number })
 
@@ -20,12 +22,16 @@ const GRAIN = {
 const MARK_GRAIN = { ice: 'IF', crust: 'MFcr', facets: 'FC' }
 const HARD = ['F', '4F', '1F', 'P', 'K', 'I']
 
-const W = 800, HX0 = 40, HX1 = 440, AX = 490, TOP = 44, PH = 600, BOTTOM = TOP + PH, H = BOTTOM + 40
+const W = 830, HX0 = 40, HX1 = 440, AX = 490, TOP = 44, PH = 600, BOTTOM = TOP + PH, H = BOTTOM + 40
 const HW = HX1 - HX0
-const COLS = [ // table columns: key, x start, width, header
-  ['w', AX, 30, 'θ'], ['g', 520, 62, 'F'], ['e', 582, 58, 'E [mm]'], ['r', 640, 40, 'R'], ['d', 680, 50, 'ρ'], ['t', 730, 70, t('profileTest')],
+// Table columns: key, x start, width, header. ⚑ = structural instability flags (lib/profile.js)
+const COLS = [
+  ['w', AX, 26, 'θ'], ['g', 516, 66, 'F'], ['e', 582, 54, 'E [mm]'], ['r', 636, 38, 'R'], ['f', 674, 24, '⚑'],
+  ['d', 698, 38, 'ρ'], ['t', 736, 94, t('profileTest')],
 ]
-const TX1 = 730
+const COL = Object.fromEntries(COLS.map((c) => [c[0], c[1] + c[2] / 2])) // column centres
+const TX1 = 736
+const CIRCLED = (n) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `(${n})`)
 
 const grainOf = (l) => l.grainFormPrimary || (l.rucksackMarks || []).map((m) => MARK_GRAIN[m]).find(Boolean) || null
 const base = (g) => (g && !GRAIN[g] ? (GRAIN[g.slice(0, 2)] ? g.slice(0, 2) : null) : g)
@@ -59,10 +65,12 @@ const rows = computed(() => {
   return out.map((r, i) => {
     const g = base(grainOf(r.l))
     const hi = hardIndex(r.l.hardness)
+    const fb = flags.value.get(r.l)
     const g2 = base(r.l.grainFormSecondary)
     const gs = r.l.grainSize || {}
     return {
       ...r, key: i, g, g2,
+      flag: fb ? { n: fb.count, level: flagLevel(fb.count), tip: `⚑ ${fb.count}/6: ${fb.flags.join(', ')} @${fb.depth} cm` } : null,
       sym: (g ? GRAIN[g].s : '') + (g2 ? GRAIN[g2].s : ''),
       code: r.l.grainFormPrimary ? [r.l.grainFormPrimary, r.l.grainFormSecondary].filter(Boolean).join('/') : (g ? `(${g})` : ''),
       size: gs.avg != null ? (gs.avgMax != null && gs.avgMax !== gs.avg ? `${gs.avg}–${gs.avgMax}` : `${gs.avg}`) : '',
@@ -94,17 +102,24 @@ const temp = computed(() => {
   return { pts: obs.map((o) => ({ x: x(o.snowTemp), y: yDepth(o.depth), tip: `${o.depth} cm: ${o.snowTemp} °C` })), axis }
 })
 
-// Tests at their fracture height; several at one height are stacked
+// Tests at their fracture height, numbered by test column (①, ②, …) as on Lawis sheets. The
+// fracture is marked on the height axis; its label sits in the test column, pushed down where
+// labels would overlap, with a leader back to the fracture line.
 const marks = computed(() => {
-  const seen = {}
-  return props.tests.filter((x) => x.depthTop != null).map((x, i) => {
-    const yy = yDepth(x.depthTop)
-    const k = Math.round(yy)
-    seen[k] = (seen[k] || 0) + 1
-    return { key: i, y: yy, n: seen[k] - 1, text: (x.notation || '').split(' @')[0] }
+  const all = testSets(props.tests).flatMap((g) => g.results.filter((x) => x.depthTop != null)
+    .map((x) => ({ y: yDepth(x.depthTop), text: `${CIRCLED(g.n)} ${shortNotation(x).split('@')[0]}` })))
+    .sort((a, b) => a.y - b.y)
+  let prev = -Infinity
+  return all.map((m, i) => {
+    const ly = Math.max(m.y + 4, prev + 12)
+    prev = ly
+    return { ...m, key: i, ly }
   })
 })
 const unplaced = computed(() => props.tests.filter((x) => x.depthTop == null).map((x) => x.notation))
+
+// Structural instability flags per layer, shown on the failure layer's row
+const flags = computed(() => flagsByLayer(props.layers))
 
 const legend = computed(() => [...new Set(rows.value.flatMap((r) => [r.g, r.g2]).filter(Boolean))])
 </script>
@@ -163,18 +178,21 @@ const legend = computed(() => [...new Set(rows.value.flatMap((r) => [r.g, r.g2])
           <line :x1="AX" :x2="TX1" :y1="r.rTop" :y2="r.rTop" class="sp-row" />
           <line :x1="AX" :x2="TX1" :y1="r.rBot" :y2="r.rBot" class="sp-row" />
           <g :transform="`translate(0, ${(r.rTop + r.rBot) / 2 + 4})`">
-            <text :x="505" text-anchor="middle">{{ r.l.wetness ?? '' }}</text>
-            <text :x="551" text-anchor="middle" :textLength="r.code.length > 5 ? 58 : null" lengthAdjust="spacingAndGlyphs"><tspan class="sp-sym">{{ r.sym }}</tspan> {{ r.code }}</text>
-            <text :x="611" text-anchor="middle">{{ r.size }}</text>
-            <text :x="660" text-anchor="middle" class="sp-bold">{{ r.l.hardness ?? '' }}</text>
-            <text :x="705" text-anchor="middle">{{ r.l.density ?? '' }}</text>
+            <text :x="COL.w" text-anchor="middle">{{ r.l.wetness ?? '' }}</text>
+            <text :x="COL.g" text-anchor="middle" :textLength="r.code.length > 5 ? 60 : null" lengthAdjust="spacingAndGlyphs"><tspan class="sp-sym">{{ r.sym }}</tspan> {{ r.code }}</text>
+            <text :x="COL.e" text-anchor="middle">{{ r.size }}</text>
+            <text :x="COL.r" text-anchor="middle" class="sp-bold">{{ r.l.hardness ?? '' }}</text>
+            <text v-if="r.flag" :x="COL.f" text-anchor="middle" :class="['sp-flag', r.flag.level]"><title>{{ r.flag.tip }}</title>{{ r.flag.n }}</text>
+            <text :x="COL.d" text-anchor="middle">{{ r.l.density ?? '' }}</text>
           </g>
         </g>
       </g>
       <!-- tests -->
       <g v-for="m in marks" :key="'t' + m.key" class="sp-test">
-        <line :x1="HX0" :x2="TX1" :y1="m.y" :y2="m.y" />
-        <text :x="W - 3" :y="m.y + 4 + m.n * 13" text-anchor="end">{{ m.text }}</text>
+        <line :x1="HX1" :x2="AX" :y1="m.y" :y2="m.y" class="sp-frac" />
+        <line :x1="TX1" :x2="TX1 + 8" :y1="m.y" :y2="m.y" />
+        <polyline :points="`${TX1 + 8},${m.y} ${TX1 + 12},${m.ly - 4}`" class="sp-lead" />
+        <text :x="TX1 + 13" :y="m.ly" class="sp-tlab">{{ m.text }}</text>
       </g>
     </svg>
     <figcaption class="sp-cap">
@@ -209,7 +227,12 @@ const legend = computed(() => [...new Set(rows.value.flatMap((r) => [r.g, r.g2])
 .sp-temp circle { fill: #c62828; }
 .sp-taxis line { stroke: #c62828; }
 .sp-taxis text { fill: #c62828 !important; }
-.sp-test line { stroke: #d89b00; stroke-width: 2.5; stroke-dasharray: 6 3; }
-.sp-test text { fill: #15202b; font-weight: 600; }
+.sp-test line { stroke: #15202b; stroke-width: 1.5; }
+.sp-test .sp-frac { stroke: #e0a800; stroke-width: 4; stroke-dasharray: 6 3; }
+.sp-lead { fill: none; stroke: #15202b; stroke-width: 1; }
+.sp-tlab { fill: #15202b; font-size: 11px; }
+.sp-flag { font-weight: 700; }
+.sp-flag.transitional { fill: #c46a00; }
+.sp-flag.critical { fill: #c62828; }
 .sp-cap { font-size: 12px; color: #5b6b7a; margin-top: 4px; }
 </style>

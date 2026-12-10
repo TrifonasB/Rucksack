@@ -152,6 +152,24 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
         - a secondary grain type;
         - average and largest grain size (CAAML `grainSize/Components/avg`, `avgMax`).
     - The CAAML export now wraps grain size in `Components`, as the 6.0.3 XSD requires; earlier files left it out.
+    - Following the Lawis / avalanche.report sheet (Axamer Lizum, 2026-12-02), the report also shows (2026-12-10):
+      - **Structural instability flags (⚑)**, computed in `lib/profile.js` from the stored layers.
+        - Source: Schweizer & Jamieson 2007, Cold Regions Sci. Technol. 47, 50–59, Table 3.
+        - The six layer variables and their thresholds:
+          - grain size difference ≥ 0.75 mm;
+          - failure-layer grain size ≥ 1.25 mm;
+          - hardness difference ≥ 1.7;
+          - failure-layer hardness ≤ 1.3;
+          - a persistent grain type, primary or secondary;
+          - depth 18–94 cm.
+        - The count is shown on the failure layer, the softer side of each boundary (section 3).
+        - 5–6 is shown red (mostly unstable structure), 4 orange (transitional).
+        - Lawis appears to score every layer, crusts included, so a count can differ from theirs.
+        - Boundaries without hardness, grain size and grain type get no count.
+      - **SWE and mean density**, when every layer has a density.
+      - **Multi-fracture tests**: a test column can record several fractures. They are stored as one CAAML test each, sharing `set`, and shown as "1. ECT: ECTN2@31, ECTN9@24".
+      - A three-column header, and the fracture heights marked on the height axis.
+    - The full sheet appears once a pit has grain sizes, densities or a temperature profile. A quick pit gets the brief profile.
   - **Empty map:** when the last 7 days have no reports, the map widens to 30 days, then the season, and says so. A period the observer picks is never widened.
   - CAAML v6 has no schema for field observations, so observations use our own JSON.
 - **O-30 — Warn before any free tier runs out (agreed 2026-12-02).** No service may start charging unnoticed.

@@ -6,7 +6,10 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import MediaGallery from '../components/MediaGallery.vue'
+import PitProfile from '../components/PitProfile.vue'
 import SnowProfileChart from '../components/SnowProfileChart.vue'
+import { shortNotation, testSets } from '../lib/pit.js'
+import { waterEquivalent, yellowFlags } from '../lib/profile.js'
 import { supabase } from '../lib/supabase.js'
 import { inRange, loadRanges, rangeName as rangeLabel } from '../lib/ranges.js'
 import { svgToPng } from '../lib/svgpng.js'
@@ -59,6 +62,13 @@ async function downloadPng() {
 const title = computed(() => (o.value?.kind === 'pit' ? t('pitTests') : t('conditions')))
 const r = computed(() => o.value?.pit?.snowProfileResults || {})
 const siteName = computed(() => o.value?.pit?.locRef?.name || '')
+const sets = computed(() => testSets(tests.value))
+const water = computed(() => waterEquivalent(layers.value))
+const hasFlags = computed(() => yellowFlags(layers.value).length > 0)
+// The full profile sheet once the pit has more than a quick look: grain sizes, densities or a
+// temperature profile. A quick pit (thickness, hardness, marks) gets the brief profile instead.
+const fullSheet = computed(() => layers.value.some((l) => l.grainSize?.avg != null || l.density != null)
+  || temps.value.length >= 2)
 const layers = computed(() => r.value.stratProfile?.layers || [])
 const tests = computed(() => r.value.stbTests || [])
 const temps = computed(() => r.value.tempProfile?.obs || [])
@@ -121,29 +131,33 @@ function back() { if (window.history.length > 1) router.back(); else router.push
       <header class="paper-head">
         <div>
           <p class="paper-kicker">Rucksack · {{ t('fieldReport') }}</p>
-          <h1>{{ title }}</h1>
-          <p class="paper-sub">{{ dateText(o.observed_at) }}</p>
-        </div>
-        <div class="paper-who">
-          <strong>{{ o.nickname || t('noNickname') }}</strong>
-          <span v-if="o.verified_observer">{{ t('verifiedObserver') }}</span>
+          <h1>{{ o.pit && (siteName || rangeName) ? `${t('snowProfileOf')}: ${siteName || rangeName}` : title }}</h1>
         </div>
       </header>
 
-      <!-- Site and conditions at a glance, as snow-profile sheets have them (avalanche.report, SnowPilot) -->
-      <section class="meta-grid">
-        <div><span>{{ rangeName || t('where') }}</span>
-          <b v-if="siteName">{{ siteName }}</b>
-          <b>{{ Number(o.lat).toFixed(o.blur_location ? 2 : 5) }}, {{ Number(o.lon).toFixed(o.blur_location ? 2 : 5) }}</b>
-          <small v-if="precision">{{ precision }}</small>
-          <a class="no-print-link" :href="mapLink" target="_blank" rel="noopener">OpenStreetMap</a></div>
-        <div><span>{{ t('elev') }}</span><b>{{ o.elevation_m != null ? `${Math.round(o.elevation_m)} m` : '–' }}</b></div>
-        <div><span>{{ t('aspectPick') }}</span><b>{{ aspectName(o.aspect_deg) }}</b></div>
-        <div><span>{{ t('slopeLabel') }}</span><b>{{ o.slope_deg != null ? `${Math.round(o.slope_deg)}°` : '–' }}</b></div>
-        <div v-if="o.pit"><span>HS</span><b>{{ o.total_depth_cm != null ? `${o.total_depth_cm} cm` : '–' }}</b></div>
-        <div v-for="w in weatherRows" :key="w[0]"><span>{{ w[0] }}</span><b>{{ w[1] }}</b></div>
-        <div v-if="o.assessment?.stability"><span>{{ t('stability') }}</span><b>{{ t(`stab_${o.assessment.stability}`) }}</b></div>
-        <div v-if="o.assessment?.danger"><span>{{ t('dangerLevel') }}</span><b>{{ o.assessment.danger }}</b></div>
+      <!-- Header block in three columns, as the avalanche services' profile sheets have it:
+           who and when · where · snow and weather -->
+      <section class="meta-cols">
+        <dl>
+          <dt>{{ t('observer') }}</dt><dd>{{ o.nickname || t('noNickname') }}<template v-if="o.verified_observer"> · {{ t('verifiedObserver') }}</template></dd>
+          <dt>{{ t('observedAt') }}</dt><dd>{{ dateText(o.observed_at) }}</dd>
+          <template v-if="o.assessment?.stability"><dt>{{ t('stability') }}</dt><dd>{{ t(`stab_${o.assessment.stability}`) }}</dd></template>
+          <template v-if="o.assessment?.danger"><dt>{{ t('dangerLevel') }}</dt><dd>{{ o.assessment.danger }}</dd></template>
+        </dl>
+        <dl>
+          <template v-if="siteName"><dt>{{ t('placeLabel') }}</dt><dd>{{ siteName }}</dd></template>
+          <template v-if="rangeName"><dt>{{ t('rangeLabel') }}</dt><dd>{{ rangeName }}</dd></template>
+          <dt>{{ t('latLon') }}</dt><dd>{{ Number(o.lat).toFixed(o.blur_location ? 2 : 5) }}° / {{ Number(o.lon).toFixed(o.blur_location ? 2 : 5) }}°
+            <small v-if="precision">({{ precision }})</small>
+            <a class="no-print-link" :href="mapLink" target="_blank" rel="noopener">OSM</a></dd>
+          <dt>{{ t('elev') }}</dt><dd>{{ o.elevation_m != null ? `${Math.round(o.elevation_m)} m` : '–' }}</dd>
+          <dt>{{ t('aspectPick') }} · {{ t('slopeLabel') }}</dt><dd>{{ aspectName(o.aspect_deg) }} · {{ o.slope_deg != null ? `${Math.round(o.slope_deg)}°` : '–' }}</dd>
+        </dl>
+        <dl>
+          <template v-if="o.pit"><dt>HS</dt><dd>{{ o.total_depth_cm != null ? `${o.total_depth_cm} cm` : '–' }}</dd></template>
+          <template v-if="water"><dt>{{ t('swe') }}</dt><dd>{{ water.swe }} mm · Ø ρ {{ water.density }} kg/m³</dd></template>
+          <template v-for="w in weatherRows" :key="w[0]"><dt>{{ w[0] }}</dt><dd>{{ w[1] }}</dd></template>
+        </dl>
       </section>
 
       <section>
@@ -166,13 +180,18 @@ function back() { if (window.history.length > 1) router.back(); else router.push
       <section v-if="o.pit" class="paper-pit">
         <h2>{{ t('snowProfile') }}<span v-if="siteName || rangeName" class="muted"> · {{ [siteName, rangeName].filter(Boolean).join(', ') }}</span></h2>
         <div ref="chartBox">
-          <SnowProfileChart v-if="layers.length" :layers="layers" :tests="tests" :temps="temps" :hs="o.total_depth_cm" />
+          <SnowProfileChart v-if="layers.length && fullSheet" :layers="layers" :tests="tests" :temps="temps" :hs="o.total_depth_cm" />
+          <div v-else-if="layers.length" class="brief-profile"><PitProfile :layers="layers" :tests="tests" :hs="o.total_depth_cm" /></div>
         </div>
+        <p v-if="layers.length && !fullSheet" class="muted no-print">{{ t('briefProfile') }}</p>
         <p v-if="!layers.length" class="muted">{{ t('noLayers') }}</p>
         <template v-if="tests.length">
           <h3>{{ t('tests') }}</h3>
-          <ul class="paper-list"><li v-for="(x, i) in tests" :key="i" class="test-label">{{ x.notation }}</li></ul>
+          <ol class="paper-list">
+            <li v-for="g in sets" :key="g.n"><b>{{ g.type }}:</b> <span class="test-label">{{ g.results.map(shortNotation).join(', ') }}</span></li>
+          </ol>
         </template>
+        <p v-if="fullSheet && hasFlags" class="muted small">{{ t('flagsNote') }}</p>
         <p v-if="layers.some((l) => l.rucksackMarks?.length)" class="muted">
           {{ t('marksNote') }} {{ layers.filter((l) => l.rucksackMarks?.length).map((l) => `${l.depthTop}–${l.depthTop + l.thickness} cm: ${l.rucksackMarks.map((m) => t(`m_${m}`)).join(', ')}`).join(' · ') }}</p>
       </section>
@@ -229,12 +248,15 @@ function back() { if (window.history.length > 1) router.back(); else router.push
 .paper-who span { color: #5b6b7a; }
 .paper h2 { font-size: 15px; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #c9d2da; }
 .paper h3 { font-size: 14px; margin: 12px 0 4px; }
-.meta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px;
-  padding: 10px 12px; border: 1px solid #c9d2da; border-radius: 4px; background: #f7f9fa; }
-.meta-grid div { display: flex; flex-direction: column; min-width: 0; }
-.meta-grid span { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #5b6b7a; }
-.meta-grid b { font-weight: 600; }
-.meta-grid small { color: #5b6b7a; }
+.meta-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0;
+  border: 1px solid #c9d2da; border-radius: 4px; background: #f7f9fa; }
+.meta-cols dl { margin: 0; padding: 8px 12px; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-content: start; }
+.meta-cols dl + dl { border-left: 1px solid #c9d2da; }
+.meta-cols dt { font-weight: 600; color: #33414e; font-size: 12px; padding-top: 1px; }
+.meta-cols dd { margin: 0; min-width: 0; }
+.meta-cols small { color: #5b6b7a; }
+.brief-profile { max-width: 420px; }
+.small { font-size: 12px; }
 .kv { border-collapse: collapse; width: 100%; }
 .kv th { text-align: left; font-weight: 600; width: 34%; padding: 3px 10px 3px 0; vertical-align: top; color: #33414e; }
 .kv td { padding: 3px 0; }
@@ -254,6 +276,6 @@ function back() { if (window.history.length > 1) router.back(); else router.push
   .paper { box-shadow: none; border-radius: 0; padding: 0; max-width: none; }
   .paper a { color: inherit; text-decoration: none; }
   .no-print-link { display: none; }
-  .meta-grid { background: none; }
+  .meta-cols { background: none; }
 }
 </style>

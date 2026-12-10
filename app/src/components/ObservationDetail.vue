@@ -12,6 +12,7 @@ import { aspectName } from '../lib/terrain.js'
 import { lang, t } from '../lib/i18n.js'
 import { avalancheText, downloadFile, exportObservation } from '../lib/report.js'
 import { toCaamlXml } from '../lib/caaml.js'
+import { shortNotation, testSets } from '../lib/pit.js'
 
 const props = defineProps({ id: String, obs: Object, showMap: Boolean })
 const o = ref(props.obs || null)
@@ -122,7 +123,7 @@ function weatherText(w) {
       </table>
       <template v-if="tests.length">
         <h2 class="obs-h"><Icon name="test" size="16" />{{ t('tests') }}</h2>
-        <p v-for="(x, i) in tests" :key="i" class="test-label">{{ x.notation }}</p>
+        <p v-for="g in testSets(tests)" :key="g.n" class="test-label">{{ g.n }}. {{ g.type }}: {{ g.results.map(shortNotation).join(', ') }}</p>
       </template>
       <template v-if="temps.length">
         <h2 class="obs-h"><Icon name="thermo" size="16" />{{ t('temps') }}</h2>

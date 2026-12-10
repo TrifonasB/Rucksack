@@ -32,7 +32,21 @@ export function newLayer() {
 }
 
 export function newTest(type) {
-  return { type, code: null, taps: null, depth: null, fracture: null, cut: null, column: null }
+  return { type, code: null, taps: null, depth: null, fracture: null, cut: null, column: null, more: [] }
+}
+
+// One test column often fractures more than once (e.g. ECTN2@31, ECTN9@24, ECTN19@11). The first
+// result sits on the test itself (older drafts have only that); further ones are in `more`.
+export const NO_FAILURE = ['ECTX', 'CTN', 'RB7']
+export function newFracture(t) {
+  return { code: null, taps: null, depth: null, fracture: null, type: t.type }
+}
+export const canAddFracture = (t) => t.type !== 'PST' && !!t.code && !NO_FAILURE.includes(t.code)
+
+// Every result of a test as a test of its own (as CAAML records them), with the test's number
+export function testResults(t) {
+  if (!canAddFracture(t)) return [t] // a test that did not fracture has no further fractures
+  return [t, ...(t.more || []).map((f) => ({ ...t, ...f, type: t.type, more: undefined }))]
 }
 
 // Standard notation, e.g. "ECTP 11 @40cm↓", "CTM 15 SP @35cm", "PST 30/100 End @45cm"
@@ -77,8 +91,10 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect })
       tempProfile: pit.temps.length
         ? { obs: pit.temps.filter((x) => x.depth != null && x.t != null).map((x) => ({ depth: x.depth, snowTemp: x.t })) }
         : undefined,
-      stbTests: pit.tests.filter((t) => t.code || t.type === 'PST').map((t) => ({
+      stbTests: pit.tests.flatMap((t, i) => testResults(t).map((r) => ({ ...r, set: i + 1 })))
+        .filter((t) => t.code || t.type === 'PST').map((t) => ({
         type: { ECT: 'ExtColumnTest', CT: 'ComprTest', RB: 'RBlockTest', PST: 'PropSawTest' }[t.type],
+        set: t.set, // which test column: results of one column share it
         ...caamlScore(t),
         fractureCharacter: t.fracture ?? undefined,
         cutLength: t.cut ?? undefined,
@@ -90,6 +106,29 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect })
       })),
     },
   }
+}
+
+// Stored tests grouped by test column, numbered 1, 2, … in order, e.g. for "1. ECT: ECTN2@31, ECTN9@24".
+// Tests stored before multi-fracture tests (no `set`) each count as a column of their own.
+export function testSets(stbTests) {
+  const groups = []
+  const byKey = new Map()
+  ;(stbTests || []).forEach((x, i) => {
+    const key = x.set != null ? `s${x.set}` : `i${i}`
+    if (!byKey.has(key)) {
+      const type = { ExtColumnTest: 'ECT', ComprTest: 'CT', RBlockTest: 'RB', PropSawTest: 'PST' }[x.type] || ''
+      const g = { n: groups.length + 1, type, results: [] }
+      byKey.set(key, g)
+      groups.push(g)
+    }
+    byKey.get(key).results.push(x)
+  })
+  return groups
+}
+
+// Compact notation of one result as on Lawis / avalanche.report sheets: "ECTN9@24", "CTM15 SP@35"
+export function shortNotation(x) {
+  return (x.notation || '').replace(/ @(\d+)cm↓/, '@$1').replace(/^(?!PST)([A-Z]+) (\d+)/, '$1$2')
 }
 
 // The CAAML v6 result of one test (CAAMLv6_SnowProfileIACS.xsd): a single testScore string or
