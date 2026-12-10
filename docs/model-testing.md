@@ -75,6 +75,7 @@ Ground rules for every test:
 | 8 | 2026-12-04 | Can drift runs survive slopes going bare, by running in 7-day pieces with a bare reset under 1 cm? | Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs); chunked runner v4 with 1 cm / 5 cm resets and drift-free days as the last fallback ([method](#test-8-method-slopes-that-go-bare-and-build-up-again-fixed-2026-12-04-before-the-run), [script](../trial/drift_run.py)) | **Fails criterion 3.** Runs survive: **139 of 144** complete (7b: 113), 6 drift-free days of 30,432, 81 resets removing 84 cm in all, largest 4.3 cm. But the depth agrees with 7b within 0.5 cm on only **55 %** of slope-days (needs 99 %). Runs with no reset at all agree no better (53 %), and differences start at piece boundaries, on the flat field too: **a SNOWPACK 3.7.0 restart from its saved state doesn't continue the season exactly** | The resets are harmless in size (A-29), but piecing itself changes the snowpack (A-30, failing). The runner isn't live-ready and 7c is not rerun with it. Next: find what the restart loses, before any new runner (details below) |
 | 8b | 2026-12-04 | Is SNOWPACK repeatable, and what does a restart lose? | Smolikas 2023, ECMWF, 2,300 m, flat + 4 slopes, 2 Oct – 1 Dec; continuous twice, with and without saved state, and one restart on 6 Nov; drift on and off ([method](#test-8b-method-single-slope-restart-check-fixed-2026-12-04-before-the-run), [script](../trial/restart_check.py)) | **Repeatable:** identical runs give identical output, and saving state changes nothing. **Restart not exact:** identical for 4.8 days, then at the first snowfall the restarted run's first layer has ~0.8 kg/m² less mass (2.62 vs 3.34 cm), with drift on and off; up to 4 cm by 1 Dec | Earlier tests (all continuous runs) are unaffected. The restart drops precipitation SNOWPACK holds in memory (A-30). Next: restart only where a run breaks |
 | 8c | 2026-12-04 – 12-05 | Can drift runs survive slopes going bare by restarting only where a run breaks? | Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs); runner v5: one run per season, restarted from the break day with a 1 cm reset, a 5 cm reset, or a drift-free day ([method](#test-8c-method-restart-only-where-a-run-breaks-fixed-2026-12-04-before-the-run), [script](../trial/drift_run.py)) | **Passes all three criteria.** **139 of 144** runs complete (needs 137); 25 drift-free days of 30,432 (0.08 %); the 82 runs that were clean in 7b need no restart and match 7b **exactly** on all 86,605 slope-days. 84 runs never restart, the rest at most 3 times; 14.5 % of slope-days come after a restart; 74 resets remove 144.5 cm in all, largest 4.8 cm. The 5 failures are all ICON-EU spring silent crashes | v5 is the drift runner for live runs. Restarts stay rare, so A-30's cost is limited to days after a restart, which get flagged. Runner fixes during the run: SNOWPACK can hang after an error, and Windows standby counted toward the time limit (details below) |
+| EU-1d | 2026-12-10 | European round 1, development: how do the signals do against EAWS bulletins in Greece-like regions, and which M3 version goes forward? | 2021-22; 47 micro-regions (FR Pyrenees and Corsica, ES, Catalonia, Aran, Andorra, RO, SI, Italian Apennines) at their highest point, 8 aspects at 2,000 m (+ 2,300 m where the region reaches it); ECMWF and Tirol ([method](#european-phase-method-fixed-2026-12-06-before-any-european-bulletin-is-read), [scripts](../trial/eu_round.py)) | **No signal passes.** 4,820 region-setup-days scored. Danger headline: a signal fires on **94 %** of level-3+ days but also **80 %** of level-1 days (needs ≤ half). Only M3a, M3c and M5 meet criterion 2 (hit ≥ 2× guard); none reaches 50 % hits. **M3c chosen** (24 % hits, 12 % guard; named aspects 24 vs 2 %) | Versions frozen for round 1's test: M1d, M3c, M7a, the rest unchanged. The signal set fires too widely to separate danger levels; M1d and M7a cut the fire rate but not toward the bulletin's problems (details below) |
 | 7c-v5 | 2026-12-05 | Does test 7c's result change when broken runs cover the full season (v5 runner)? | Test 7c unchanged (+1.2 °C switch, W2 and 700 hPa drift wind, 144 runs each), v5 runner; **post-hoc on the same 15 bulletins** ([method](#test-7c-v5-method-test-7c-rerun-with-the-v5-runner-fixed-2026-12-05-before-the-run)) | **Same result: no signal passes.** Runs in full: W2 139 (7c: 118), W3 136 (7c: 115); none dropped. WSf: W2 **27 % (chance 11 %)**, W3 **42 % (chance 21 %)**, as in 7c to the point. W2 rule 61–62 % (chance 34 %). 13–19 % of fired slope-days come after a restart | 7c's verdict didn't rest on the broken runs: the cut-short and drift-off runs didn't bias it. The candidate stands (W2 trigger, drift as aspect check), to be scored on 2026-27 with v5 |
 
 ### Test 6 in detail (2026-12-03)
@@ -516,6 +517,41 @@ Fired slope-days after a restart (flagged): W2 run WSf 15 %, WSo 13 %, W2 rule 1
 - **Accidents:** EAWS fatality pages (all seasons), ICGC (Catalonia and Aran), ANENA (France). Each accident is placed in a micro-region by its place name, by hand, before its season is scored; an accident that can't be placed is listed and left out.
 - **Development data may be read in full** (2021-22 in round 1); the round's test season is downloaded only after the versions are frozen and committed.
 - **Profiles are not kept** (added 2026-12-10, a storage rule that changes no result): each setup's hourly `.pro`/`.haz` files are deleted once its `signals.json` is written. Scoring reads only the signals and the logs, and keeping every profile would need 300–450 GB over all rounds. A region's profiles can be rebuilt by rerunning it (`eu_round.py --region <id> --keep-profiles` after removing its `done` and `signals.json`).
+
+### European round 1, development season 2021-22 (2026-12-10)
+
+**Run.** 47 regions × 2 setups, SNOWPACK 3.7.0 continuous from 2 Oct, profiles dropped after the signals were written. 15 slope-runs stopped early (profiles kept up to the error, as in test 6), 10 of them in ES-CT-RF: all eight 2,000 m slopes with ECMWF fail together on 21 Jan 2022 02:00 (`transportVapourMass`). The first attempt filled drive C and was discarded; six regions with outputs from it were rerun from scratch. The Italian Apennine regions are run but not scored: MeteoMont bulletins start in Dec 2022.
+
+**Scores** (region-setup-days with a bulletin, 1 Dec – 30 Apr; [scorer](../trial/eu_score.py)):
+
+| Signal | Hit rate (n) | Guard (n) | Hit ≥ 2× guard | Named vs other aspects |
+|---|---|---|---|---|
+| M1 (test 6) | 44 % (1,598) | 60 % (3,222) | no | 20 vs 17 % |
+| **M1d** | 11 % | 13 % | no | 5 vs 3 % |
+| M2 | 6 % (560) | 4 % (4,260) | no | 12 vs 12 % |
+| M3 (test 6) | 73 % (900) | 54 % (3,920) | no | 49 vs 6 % |
+| M3a | 24 % | 11 % | yes | 9 vs 1 % |
+| M3b | 67 % | 51 % | no | 30 vs 5 % |
+| **M3c** | 24 % | 12 % | yes | 24 vs 2 % |
+| M5 | 25 % (560) | 8 % (4,260) | yes | 29 vs 18 % |
+| M5r | 2 % | 2 % | no | 0 vs 0 % |
+| M6 | 8 % (466) | 16 % (4,354) | no | 2 vs 0 % |
+| A-22 | 69 % (466) | 63 % (4,354) | no | 65 vs 41 % |
+| M7 (test 6) | 79 % (1,136) | 92 % (3,684) | no | 66 vs 76 % |
+| **M7a** | 34 % | 37 % | no | 9 vs 5 % |
+| M14 | 10 % (900) | 7 % (3,920) | no | 3 vs 3 % |
+
+Danger headline (M1d, M2, M5, M5r, M6, M7a, M14, A-22, M3c together): fires on 94 % of level-3+ region-setup-days (1,407 / 1,496) and 80 % of level-1 days (850 / 1,060). Fails: level 1 must be at most half. Region-setup-days per level: 1 = 1,060, 2 = 2,242, 3 = 1,314, 4 = 168, 5 = 14.
+
+**M3 choice.** Under the fixed rule, M3a and M3c meet criterion 2; M3c has the higher hit rate (a hair above M3a at 24 %) and far sharper aspects, so **M3c** goes forward.
+
+**What it says.**
+- The wet-snow signals point at the right aspects (M3 49 vs 6 %, M3c 24 vs 2 %): wet snow is where the model agrees best with forecasters.
+- M1d and M7a cut the fire rate by three quarters but fire as often without their problems as with them: the narrower conditions didn't find what forecasters call persistent or new-snow problems.
+- A-22 and M7 fire on most days whatever the bulletin says: on their own they can't separate danger levels, and they drive the headline's 80 % on level-1 days.
+- Accidents were not scored this season (not yet placed in regions); they are reported only, from round 2.
+
+**Freeze for round 1's test (2022-23).** M1d, M3c, M7a; M2, M5, M5r, M6, M14 and A-22 unchanged; scoring, regions and setups as in the method. Committed before the 2022-23 bulletins are downloaded.
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
