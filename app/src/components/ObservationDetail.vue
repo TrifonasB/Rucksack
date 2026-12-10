@@ -133,6 +133,7 @@ function weatherText(w) {
     <p v-if="o.notes" class="rv-notes">{{ o.notes }}</p>
     <MediaGallery v-if="o.media_count" :observation-id="o.id" :expected="o.media_count" />
     <div class="r-dl">
+      <router-link :to="`/obs/${o.id}/print`" class="btn-sm primary"><Icon name="note" size="16" />{{ t('openReport') }}</router-link>
       <button type="button" class="btn-sm" @click="downloadJson"><Icon name="download" size="16" />{{ t('downloadJson') }}</button>
       <button v-if="o.pit" type="button" class="btn-sm" @click="downloadCaaml"><Icon name="download" size="16" />{{ t('downloadCaaml') }}</button>
     </div>

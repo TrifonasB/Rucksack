@@ -135,6 +135,16 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
     - every report can be downloaded as JSON in the export format `rucksack-observation/1` (`exportObservation()` in `app/src/lib/report.js`; codes from EAWS / CAAML where one exists; null = not reported);
     - a pit can also be downloaded as CAAML v6.0.3 XML (`app/src/lib/caaml.js`, built from the XSD; ⚠ not yet run through a validator);
     - the map's settings pane downloads all reports of the chosen period as one JSON file.
+  - **Printable report (2026-12-10, author's request):** every report opens as a document at `#/obs/:id/print` ("Report to print / PDF"): place, what was observed, the pit with its profile and layer table, the expert opinion, notes, photos, licence and link. It uses paper colours, and "Print or save as PDF" uses the browser's print dialog.
+    - It starts with a header block: range, coordinates and precision, elevation, aspect, slope, HS, weather, and expert stability and danger level.
+    - Pits are drawn as a standard snow-profile chart (`SnowProfileChart.vue`), the layout avalanche.report and SnowPilot use:
+      - height above ground on the axis;
+      - hand-hardness bars from the right, coloured by IACS grain type (Fierz 2009), with a legend;
+      - the temperature profile;
+      - a layer table (θ, F, E, R, ρ) with connectors for thin layers;
+      - tests at their fracture height.
+    - The chart can be saved as a PNG image.
+  - **Empty map:** when the last 7 days have no reports, the map widens to 30 days, then the season, and says so. A period the observer picks is never widened.
   - CAAML v6 has no schema for field observations, so observations use our own JSON.
 - **O-30 — Warn before any free tier runs out (agreed 2026-12-02).** No service may start charging unnoticed.
   - Services that can bill get their own billing alert, set by the author in their dashboard. Today that is only Cloudflare R2, once it is switched on.

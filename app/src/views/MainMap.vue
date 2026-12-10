@@ -24,6 +24,9 @@ import { lang, setLang, t } from '../lib/i18n.js'
 const router = useRouter()
 const mapEl = ref(null)
 const period = ref('d7')
+const periodPicked = ref(false) // the observer chose the period: never widen it on their behalf
+const widened = ref(false)
+function pickPeriod(p) { periodPicked.value = true; widened.value = false; period.value = p }
 const base = ref(initialBase())
 const sheet = ref(null) // null | 'menu' | 'layers'
 const draftCount = ref(0)
@@ -332,6 +335,12 @@ async function load() {
   const { data, error: e } = await supabase.from('published_observations').select('*')
     .gte('observed_at', since().toISOString()).order('observed_at', { ascending: false }).limit(1000)
   if (e) { error.value = e.message; return }
+  // Nothing in the default 7 days: widen to 30 days, then the season, and say so (the observer didn't choose it)
+  if (!data.length && !periodPicked.value && period.value !== 'season') {
+    widened.value = true
+    period.value = period.value === 'd7' ? 'd30' : 'season' // the watch on period loads again
+    return
+  }
   observations.value = data
   for (const m of pins) m.remove()
   pins = []
@@ -396,6 +405,10 @@ async function newReport() {
 
     <div class="rating-banner"><Icon name="clock" size="13" />{{ t('noDangerYet') }}</div>
     <div v-if="error" class="status err map-msg">{{ error }}</div>
+    <div v-else-if="show.reports && widened && !sheet" class="status map-msg">
+      <template v-if="observations.length">{{ t('noReportsWidened') }} {{ t(period) }} ({{ observations.length }})</template>
+      <template v-else>{{ t('noReportsSeason') }}</template>
+    </div>
 
     <button class="fab" @click="newReport"><Icon name="plus" size="20" /><span>{{ t('newReport') }}</span></button>
 
@@ -422,7 +435,7 @@ async function newReport() {
         <span class="period-label">{{ t('reportsFrom') }}</span>
         <div class="seg-mini">
           <button v-for="p in ['d7', 'd30', 'season']" :key="p" :class="{ on: period === p }" role="radio"
-            :aria-checked="period === p" @click="period = p">{{ t(p) }}</button>
+            :aria-checked="period === p" @click="pickPeriod(p)">{{ t(p) }}</button>
         </div>
       </div>
       <button v-if="show.reports && observations.length" type="button" class="btn-sm wide-sm r-gap" @click="downloadShown">

@@ -9,6 +9,7 @@ import MainMap from './views/MainMap.vue'
 import Report from './views/Report.vue'
 import Drafts from './views/Drafts.vue'
 import ObservationView from './views/ObservationView.vue'
+import ReportPrint from './views/ReportPrint.vue'
 import Account from './views/Account.vue'
 import Review from './views/Review.vue'
 import Consent from './views/Consent.vue'
@@ -22,6 +23,7 @@ const router = createRouter({
     { path: '/report/:id', component: Report, props: true },
     { path: '/drafts', component: Drafts },
     { path: '/obs/:id', component: ObservationView, props: true },
+    { path: '/obs/:id/print', component: ReportPrint, props: true, meta: { fullscreen: true } },
     { path: '/account', component: Account },
     { path: '/review', component: Review },
     { path: '/consent', component: Consent },
