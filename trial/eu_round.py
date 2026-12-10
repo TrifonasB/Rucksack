@@ -1,0 +1,308 @@
+# Rucksack — European phase: SNOWPACK runs and signals at the comparison-region points.
+# Copyright (C) 2026 the Rucksack contributors
+#
+# This program is free software: you can redistribute it and/or modify it under the terms of
+# the GNU Affero General Public License as published by the Free Software Foundation, either
+# version 3 of the License, or (at your option) any later version. See LICENSE.
+"""
+Implements docs/model-testing.md, "European phase method", sections 2 and 4 (fixed before any
+bulletin was read). Reads no bulletin: scoring is in eu_score.py.
+
+  Points: runs/eu/regions/points-<season>.json (eu_regions.py); 8 aspects at 2,000 m and, where
+    the region reaches it, 2,300 m; 30 degrees (38 for Tirol).
+  Setups in a season: ECMWF (longwave from shortwave, +1.2 C) and Tirol up to 2022-23; ICON-EU
+    joins from 2023-24 (its first full season). Season 1 Oct - 30 Apr, as in test 6.
+  Signals per slope-day, read at 09:00 UTC (wet snow 09:00-15:00 UTC), as test 6
+    (asg_mechanisms.profile_signals) plus the European-phase versions:
+    M1d  test 6's M1 (new snow <= 7 d on a buried crust) and all of: at least 10 cm of snow on the
+         crust; the first snow on it fell no more than 3 days ago; the snow above it is dry; the
+         crust was fresh: the surface layers down to the crust's thickness held liquid water at some
+         hour in the 5 days before the first snow on it (before burial the crust was the surface).
+    M3a  M3 today and on none of the 3 days before (first wetting).
+    M3b  during the day, a persistent-grain layer or the layer just above a crust, with its top
+         more than 10 cm below the surface, holds >= 1 % liquid water.
+    M3c  M3 today and the day's highest 2 m temperature >= 3 C above the mean of the 3 days before.
+    M7a  test 6's M7 and, during the day, the crust or the layer just above it holds >= 1 % water.
+  "Dry" and "held liquid water" use 0.1 % by volume, to keep numerical traces out (an
+  implementation value, set before any bulletin was read; "wet" stays test 6's 1 %).
+
+Usage:  .venv/Scripts/python trial/eu_round.py --season 2021 [--workers 6] [--signals-only]
+"""
+
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.error
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from datetime import date, datetime, timedelta
+
+import numpy as np
+from openavy.config_writer import write_ini, write_sno
+from openavy.smet_reader import Station
+from snowpacktools.snowpro import snowpro
+
+import asg_mechanisms as asg
+from drift_run import run_watched
+from m1_crust import assess, is_crust, layers
+from vardousia_tirol import tirol_ini
+from vardousia_trial import ROOT, patch_ini, write_smet
+
+EU = os.path.join(ROOT, "runs", "eu")
+SNOWPACK = r"C:\Program Files\Snowpack\bin\snowpack.exe"
+ALL_VARIANTS = {v[0]: v for v in asg.VARIANTS}
+ICON_FROM = 2023  # first full ICON-EU season in Open-Meteo (archive check, 2026-12-10)
+TRACE, WET, LOAD_CM, EARLY_D, FRESH_D, DEEP_CM, WARM_K = 0.1, 1.0, 10.0, 3.0, 5.0, 10.0, 3.0
+NEW = ("M1d", "M3a", "M3b", "M3c", "M7a")
+
+
+def variants(season: int) -> list:
+    names = ["ecmwf_ifs_iswr_p1.2", "ecmwf_ifs_tirol_p1.2"] + (["icon_eu_iswr_p1.2"] if season >= ICON_FROM else [])
+    return [ALL_VARIANTS[n] for n in names]
+
+
+def points(season: int) -> list[dict]:
+    with open(os.path.join(EU, "regions", f"points-{season}.json"), encoding="utf-8") as f:
+        pts = json.load(f)["points"]
+    for k, p in enumerate(sorted(pts, key=lambda q: q["id"])):  # 3-character station prefix
+        p["prefix"] = "E" + np.base_repr(k, 36).rjust(2, "0")
+    return pts
+
+
+def fetch(p: dict, season: int, model: str, z: int) -> dict:
+    """Same request as asg_mechanisms.fetch, at the region's point."""
+    asg.MOUNTAINS[p["id"]] = (p["prefix"], p["lat"], p["lon"])
+    saved = asg.RUN_DIR
+    asg.RUN_DIR = EU  # cache under runs/eu/cache
+    try:
+        for attempt in range(8):
+            try:
+                return asg.fetch(p["id"], season, model, z)
+            except OSError as e:  # rate limits (429) and dropped connections: wait and retry
+                if (isinstance(e, urllib.error.HTTPError) and e.code != 429) or attempt == 7:
+                    raise
+                print(f"{type(e).__name__} at {p['id']} {model} {z} m: waiting", flush=True)
+                time.sleep(600 if attempt >= 2 else 70)
+    finally:
+        asg.RUN_DIR = saved
+
+
+def stations(p: dict):
+    for z in p["elevations"]:
+        for aspect, azi in asg.AZIMUTHS.items():
+            yield f"{p['prefix']}{z}{aspect}", z, aspect, azi
+
+
+def case_dir(p: dict, season: int, name: str) -> str:
+    return os.path.join(EU, "model", f"{p['id']}-{season}", name)
+
+
+def run_sp(cmd: list, log: str) -> tuple[int, list[str]]:
+    """SNOWPACK with test 8c's watch: killed 30 s after an [E] line if it hangs, or at the time limit."""
+    rc = run_watched(cmd, log, os.path.dirname(cmd[cmd.index("-c") + 1]))
+    with open(log, encoding="utf-8", errors="replace") as lf:
+        return rc, [ln.strip() for ln in lf if ln.startswith("[E]")]
+
+
+def run_point(p: dict, season: int) -> str:
+    start, end_day = asg.span(season)
+    begin = (date.fromisoformat(start) + timedelta(days=1)).isoformat() + "T00:00"
+    end = f"{end_day}T23:00"
+    lines = []
+    for name, model, lw, rain, tirol in variants(season):
+        base = case_dir(p, season, name)
+        smet_dir, sno_dir, ini_dir, out_dir = (os.path.join(base, d) for d in ("smet", "sno", "ini", "output"))
+        if os.path.exists(os.path.join(base, "done")):
+            lines.append(f"{name}: already run")
+            continue
+        for d in (smet_dir, sno_dir, ini_dir, out_dir):
+            os.makedirs(d, exist_ok=True)
+        angle = 38.0 if tirol else 30.0
+        ini = None
+        for sid, z, _aspect, azi in stations(p):
+            write_smet(os.path.join(smet_dir, f"{sid}.smet"), sid, z, azi, angle, fetch(p, season, model, z),
+                       with_ilwr=(lw == "cloud"), with_tau_cld=tirol, lat=p["lat"], lon=p["lon"])
+            st = Station(sid, p["lat"], p["lon"], float(z), azi, angle, False)
+            ini = write_ini(st, smet_dir, sno_dir, out_dir, ini_dir, wind_drift=False)
+            write_sno(st, sno_dir, date.fromisoformat(start))
+            patch_ini(ini, rain)
+        run_ini = ini
+        if tirol:
+            run_ini = os.path.join(ini_dir, "tirol.ini")
+            tirol_ini(run_ini, smet_dir, sno_dir, out_dir, ini)
+        rc, errors = run_sp([SNOWPACK, "-b", begin, "-e", end, "-c", run_ini], os.path.join(out_dir, "snowpack.log"))
+        status = "ok" if rc == 0 and not errors else f"FAILED (exit {rc}, {len(errors)} errors)"
+        if status != "ok":  # as test 6: one slope's error stops the others, so rerun slope by slope
+            crashed = []
+            for sid, *_x in stations(p):
+                r, e = run_sp([SNOWPACK, "-b", begin, "-e", end, "-c", run_ini, "-s", sid],
+                              os.path.join(out_dir, f"snowpack-{sid}.log"))
+                if r != 0 or e:
+                    crashed.append(sid)
+            status = f"stopped early on {', '.join(crashed)}" if crashed else "ok (per slope)"
+        with open(os.path.join(base, "done"), "w", encoding="utf-8") as f:
+            f.write(status + "\n")  # a failed run keeps its profiles up to the error, as in test 6
+        lines.append(f"{name}: {status}")
+    return f"{p['id']}-{season}: " + "; ".join(lines)
+
+
+# ---------------------------------------------------------------- new signal versions
+
+def lwc_down(p) -> list[float]:
+    """Liquid water (% vol) per layer, surface first (matching m1_crust.layers)."""
+    lwc = p.get("lwc")
+    return [] if lwc is None else [float(x) for x in list(lwc)[::-1]]
+
+
+def m1d(profs: dict, when: datetime) -> bool:
+    p = profs.get(when)
+    a = assess(p, when)
+    if a["outcome"] not in ("CRUST ONLY", "FACETS"):
+        return False
+    if a["snow_on_crust"] < LOAD_CM or a["on_top_age"] > EARLY_D:
+        return False
+    ls, lw = layers(p, when), lwc_down(p)
+    if any(w > TRACE for l, w in zip(ls, lw) if l["bot"] <= a["snow_on_crust"] + 1e-6):
+        return False  # the snow on the crust isn't dry
+    burial = when - timedelta(days=a["on_top_age"])
+    depth = max(a["crust_cm"], 1.0)
+    t = burial - timedelta(days=FRESH_D)
+    t = t.replace(minute=0, second=0, microsecond=0)
+    while t <= burial:
+        q = profs.get(t)
+        if q is not None and len(q.get("height", [])):
+            if any(w > TRACE for l, w in zip(layers(q, t), lwc_down(q)) if l["top"] < depth):
+                return True
+        t += timedelta(hours=1)
+    return False
+
+
+def day_hours(profs: dict, when: datetime):
+    for hr in range(9, 16):
+        q = profs.get(when.replace(hour=hr))
+        if q is not None and len(q.get("height", [])):
+            yield q, when.replace(hour=hr)
+
+
+def m3b(profs: dict, when: datetime) -> bool:
+    for q, t in day_hours(profs, when):
+        ls, lw = layers(q, t), lwc_down(q)
+        for j, (l, w) in enumerate(zip(ls, lw)):
+            above_crust = j + 1 < len(ls) and is_crust(ls[j + 1]["code"])
+            if l["top"] > DEEP_CM and w >= WET and (asg.is_persistent(l["code"]) or above_crust):
+                return True
+    return False
+
+
+def m7a(profs: dict, when: datetime, m7: bool) -> bool:
+    if not m7:
+        return False
+    for q, t in day_hours(profs, when):
+        ls, lw = layers(q, t), lwc_down(q)
+        i = 0
+        while i < len(ls):
+            if is_crust(ls[i]["code"]):
+                j = i
+                while j + 1 < len(ls) and is_crust(ls[j + 1]["code"]):
+                    j += 1
+                top, bot = ls[i]["top"], ls[j]["bot"]
+                thick = bot - top >= asg.THICK_CRUST_CM
+                facets = any(asg.is_persistent(l["code"]) and bot - 1e-6 <= l["top"] < bot + asg.NEAR_CM for l in ls)
+                wet = any(w >= WET for w in lw[i:j + 1]) or (i > 0 and lw[i - 1] >= WET)
+                if thick and facets and wet:
+                    return True
+                i = j + 1
+            else:
+                i += 1
+    return False
+
+
+def tmax_by_day(data: dict) -> dict:
+    out: dict = {}
+    for t, ta in zip(data["hourly"]["time"], data["hourly"]["temperature_2m"]):
+        if ta is not None:
+            d = t[:10]
+            out[d] = max(out.get(d, -99.0), ta)
+    return out
+
+
+def signals(p: dict, season: int) -> None:
+    start, end = asg.span(season)
+    days = [date.fromisoformat(start) + timedelta(days=k) for k in range(2, 300)]
+    days = [d for d in days if d <= date.fromisoformat(end)]
+    for name, model, *_r in variants(season):
+        base = case_dir(p, season, name)
+        target = os.path.join(base, "output", "signals.json")
+        if os.path.exists(target) or not os.path.exists(os.path.join(base, "done")):
+            continue
+        data = {z: fetch(p, season, model, z) for z in p["elevations"]}
+        wx = {z: asg.weather_index(data[z]) for z in p["elevations"]}
+        tmax = {z: tmax_by_day(data[z]) for z in p["elevations"]}
+        result = {}
+        for sid, z, _aspect, azi in stations(p):
+            pro = os.path.join(base, "output", f"{sid}.pro")
+            if not os.path.exists(pro):
+                continue
+            profs = snowpro.read_pro(pro, res="1h")[0]
+            per_day = {}
+            for d in days:
+                when = datetime(d.year, d.month, d.day, 9)
+                s = asg.profile_signals(profs, when, asg.weather_signals(wx[z], when), azi)
+                if s is None:
+                    continue
+                if s.get("snow"):
+                    s["M1d"] = m1d(profs, when)
+                    s["M3b"] = m3b(profs, when)
+                    s["M7a"] = m7a(profs, when, s["M7"])
+                    prev = [tmax[z].get((d - timedelta(days=k)).isoformat()) for k in (1, 2, 3)]
+                    today = tmax[z].get(d.isoformat())
+                    s["M3c"] = bool(s["M3"] and today is not None and all(x is not None for x in prev)
+                                    and today >= sum(prev) / 3 + WARM_K)
+                    s["M3a"] = bool(s["M3"] and all(
+                        not per_day.get((d - timedelta(days=k)).isoformat(), {}).get("M3") for k in (1, 2, 3)))
+                per_day[d.isoformat()] = s
+            result[sid] = per_day
+            del profs
+        tmp = target + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(result, f, default=lambda o: o.item() if hasattr(o, "item") else str(o))
+        os.replace(tmp, target)
+
+
+def job(p: dict, season: int, signals_only: bool) -> str:
+    line = "signals only" if signals_only else run_point(p, season)
+    signals(p, season)
+    return line
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--season", type=int, required=True)
+    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--signals-only", action="store_true")
+    ap.add_argument("--region", help="one region id (a check run)")
+    a = ap.parse_args()
+    pts = [p for p in points(a.season) if a.region is None or p["id"] == a.region]
+    for p in pts:  # weather first, one request at a time (the free API's limits)
+        for _n, model, *_r in variants(a.season):
+            for z in p["elevations"]:
+                fetch(p, a.season, model, z)
+    print(f"weather ready for {len(pts)} regions", flush=True)
+    if sys.platform == "win32":  # no idle standby during the runs (test 8c)
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+    with ProcessPoolExecutor(max_workers=a.workers) as ex:
+        futs = {ex.submit(job, p, a.season, a.signals_only): p for p in pts}
+        for k, fu in enumerate(as_completed(futs), start=1):
+            try:
+                line = fu.result()
+            except Exception as e:  # report and go on
+                line = f"{futs[fu]['id']}: RUNNER ERROR {type(e).__name__}: {e}"
+            print(f"[{k}/{len(pts)}] {line}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
