@@ -425,10 +425,21 @@ Fired slope-days after a restart (flagged): W2 run WSf 15 %, WSo 13 %, W2 rule 1
 
 **Why.** Test 6 left four signals that fire too often or on the wrong aspects (M1, M3, A-22, M7). The Greek labels can't settle them: 19 bulletin days, and no days that say a problem is absent. The comparison regions (D-24) publish every day. To keep their test honest, the fixes, the data split and the scoring are fixed here, before any European bulletin is downloaded or read. The user chose the fixes and the scoring emphasis (2026-12-06). The values below are open to change until the first bulletin is read, and frozen after that.
 
-**1. Data split.**
-- **Development:** seasons 2023-24 and 2024-25. Used to pick among candidate fixes and nothing else.
-- **Test:** season 2025-26, scored **once** with the versions picked on development. A failure there is recorded as such; any new version waits for new data (2026-27).
-- Every region is in both parts; results are also reported per region (A-17).
+**1. Data split: forward in time, season by season** (user, 2026-12-10).
+- **Start from the earliest season** with model data and bulletins, and move forward one season per round:
+
+  | Round | Develop on | Test once on |
+  |---|---|---|
+  | 1 | the earliest season(s) available | the next season |
+  | 2 | everything up to round 1's test season | the season after |
+  | … | … | … |
+  | last | everything up to 2024-25 | — (no test: final versions frozen) |
+  | **Gold** | — | **2025-26, scored once at the very end** |
+
+- In each round the versions are frozen before the test season is opened, and that season is scored **once**. After scoring it joins development for the next round, so fixes are allowed between rounds, never within one.
+- **2025-26 is the gold standard:** a severe season in Europe; per the user, avalanche deaths ran into the hundreds (to be sourced from the national services' and EAWS's accident records). No European bulletin or accident record from 2025-26 is read before the final versions are frozen. The Greek 2025-26 bulletins were already used in tests 6–7c, so they don't count in the gold test.
+- Every region is in every season; results are also reported per region (A-17).
+- **To confirm before round 1:** how far back each data source goes. ICON-EU in Open-Meteo starts in 2022-23 (test 5b), so earlier seasons run with ECMWF and Tirol only; ECMWF ran for 2021-22 (test 5b); the earliest season of each region's bulletin archive is still to be checked.
 
 **2. Signal versions** (user's choices, 2026-12-06). Definitions build on test 6's ([script header](../trial/asg_mechanisms.py)). "Wet" means liquid water ≥ 1 % by volume, test 6's threshold; "day" means 09:00–15:00.
 
@@ -436,13 +447,13 @@ Fired slope-days after a restart (flagged): W2 run WSf 15 %, WSo 13 %, W2 rule 1
   - **fresh crust:** test 6's M1 finds a crust under new snow, and that crust held liquid water at some hour in the 5 days before the first snow on top of it (a melt-freeze or rain crust, not an old one);
   - **load:** at least 10 cm of snow lies on the crust;
   - **cold and early:** the snow above the crust is dry, and the first snow on the crust fell no more than 3 days before.
-- **M3, wet snow: all three candidates, compared on development;** the one with the best score under section 3 goes to the test season (on a tie, the simplest: a before c before b):
+- **M3, wet snow: all three candidates, compared on round 1's development data;** the one with the best score under section 3 goes to round 1's test season (on a tie, the simplest: a before c before b):
   - **a, first wetting:** test 6's M3 fires today (top 50 cm wet during the day) and did not fire on any of the 3 days before;
   - **b, water at a weak layer:** during the day, a persistent-grain layer, or the layer just above a crust, is wet, deeper than 10 cm below the surface;
   - **c, wetting with warming:** test 6's M3 fires today, and today's highest 2 m temperature is at least 3 °C above the mean of the 3 days before.
 - **A-22, persistent weak layer: unchanged.** European services often keep a persistent-layer problem for weeks, so its high fire rate may be right; Europe measures it.
 - **M7, weak layer under a thick crust: candidate a,** test 6's M7 (a crust ≥ 3 cm with persistent grains within 3 cm below) **plus** the crust or the layer just above it wet during the day.
-- **Unchanged and scored straight on the test season:** M2 (one Greek day only), M5, M5r, M6, M14. M4 (wind slab) waits for its own method on 2026-27 data (test 7c decision); its weather-only rule (W2) is reported but not judged here.
+- **Unchanged going into round 1:** M2 (one Greek day only), M5, M5r, M6, M14. M4 (wind slab) waits for its own method on 2026-27 data (test 7c decision); its weather-only rule (W2) is reported but not judged here.
 
 **3. Scoring: picking out danger comes first** (user, 2026-12-06).
 - **Mapping to EAWS problems, overlap allowed.** A signal can stand for several problems, and several signals for one: a weak layer can come from different mechanisms. A signal counts as a hit on a day when the bulletin names **any** of its problems:
@@ -461,7 +472,7 @@ Fired slope-days after a restart (flagged): W2 run WSf 15 %, WSo 13 %, W2 rule 1
 - **Guard against "always on":** the signal's fire rate on region-days with **none** of its problems. A signal that fires everywhere would hit everything, so it must fire clearly more on problem days.
 - **Danger, all signals together (the headline):** the share of region-days at danger level 3 or higher where at least one signal fires, against the same share on level-1 days.
 
-**Pass criteria** (per signal, on the test season):
+**Pass criteria** (per signal, on each round's test season and on the gold season):
 1. Hit rate **≥ 50 %**.
 2. Hit rate **≥ 2×** its fire rate on days without its problems.
 3. Named aspects above other aspects, where the bulletin names aspects (as in the Greek tests).
