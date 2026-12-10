@@ -34,6 +34,7 @@ import json
 import os
 import sys
 import time
+import traceback
 import urllib.error
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import date, datetime, timedelta
@@ -105,12 +106,14 @@ def run_sp(cmd: list, log: str) -> tuple[int, list[str]]:
         return rc, [ln.strip() for ln in lf if ln.startswith("[E]")]
 
 
-def run_point(p: dict, season: int) -> str:
+def run_point(p: dict, season: int, only: str | None = None) -> str:
     start, end_day = asg.span(season)
     begin = (date.fromisoformat(start) + timedelta(days=1)).isoformat() + "T00:00"
     end = f"{end_day}T23:00"
     lines = []
     for name, model, lw, rain, tirol in variants(season):
+        if only is not None and name != only:
+            continue
         base = case_dir(p, season, name)
         smet_dir, sno_dir, ini_dir, out_dir = (os.path.join(base, d) for d in ("smet", "sno", "ini", "output"))
         if os.path.exists(os.path.join(base, "done")):
@@ -227,11 +230,13 @@ def tmax_by_day(data: dict) -> dict:
     return out
 
 
-def signals(p: dict, season: int) -> None:
+def signals(p: dict, season: int, only: str | None = None) -> None:
     start, end = asg.span(season)
     days = [date.fromisoformat(start) + timedelta(days=k) for k in range(2, 300)]
     days = [d for d in days if d <= date.fromisoformat(end)]
     for name, model, *_r in variants(season):
+        if only is not None and name != only:
+            continue
         base = case_dir(p, season, name)
         target = os.path.join(base, "output", "signals.json")
         if os.path.exists(target) or not os.path.exists(os.path.join(base, "done")):
@@ -270,10 +275,29 @@ def signals(p: dict, season: int) -> None:
         os.replace(tmp, target)
 
 
-def job(p: dict, season: int, signals_only: bool) -> str:
-    line = "signals only" if signals_only else run_point(p, season)
-    signals(p, season)
-    return line
+def prune(p: dict, season: int, name: str) -> None:
+    """Drop a setup's hourly profiles once its signals are written: scoring reads only signals.json
+    and the logs, and the profiles (~40 MB a slope) would need hundreds of GB over all rounds.
+    A region's profiles can be rebuilt by deleting its 'done' and signals.json and running again."""
+    out = os.path.join(case_dir(p, season, name), "output")
+    if not os.path.exists(os.path.join(out, "signals.json")):
+        return
+    for sid, *_x in stations(p):
+        for ext in (".pro", ".haz"):
+            path = os.path.join(out, sid + ext)
+            if os.path.exists(path):
+                os.remove(path)
+
+
+def job(p: dict, season: int, signals_only: bool, keep_profiles: bool) -> str:
+    lines = []
+    for name, *_r in variants(season):  # one setup at a time: at most one setup's profiles on disk
+        if not signals_only:
+            lines.append(run_point(p, season, only=name).split(": ", 1)[1])
+        signals(p, season, only=name)
+        if not keep_profiles:
+            prune(p, season, name)
+    return f"{p['id']}-{season}: " + ("signals only" if signals_only else "; ".join(lines))
 
 
 def main() -> int:
@@ -282,6 +306,7 @@ def main() -> int:
     ap.add_argument("--season", type=int, required=True)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--signals-only", action="store_true")
+    ap.add_argument("--keep-profiles", action="store_true", help="keep the hourly .pro/.haz files")
     ap.add_argument("--region", help="one region id (a check run)")
     a = ap.parse_args()
     pts = [p for p in points(a.season) if a.region is None or p["id"] == a.region]
@@ -294,12 +319,13 @@ def main() -> int:
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
     with ProcessPoolExecutor(max_workers=a.workers) as ex:
-        futs = {ex.submit(job, p, a.season, a.signals_only): p for p in pts}
+        futs = {ex.submit(job, p, a.season, a.signals_only, a.keep_profiles): p for p in pts}
         for k, fu in enumerate(as_completed(futs), start=1):
             try:
                 line = fu.result()
             except Exception as e:  # report and go on
-                line = f"{futs[fu]['id']}: RUNNER ERROR {type(e).__name__}: {e}"
+                tb = "".join(traceback.format_exception(e)).rstrip().replace("\n", "\n    ")
+                line = f"{futs[fu]['id']}: RUNNER ERROR {type(e).__name__}: {e}\n    {tb}"
             print(f"[{k}/{len(pts)}] {line}", flush=True)
     return 0
 

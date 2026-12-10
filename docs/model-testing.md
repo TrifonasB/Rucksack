@@ -515,6 +515,7 @@ Fired slope-days after a restart (flagged): W2 run WSf 15 %, WSo 13 %, W2 rule 1
 - **Fires on a region-day:** a signal fires on at least one of the region's slope-points inside the problem's aspects and bands (for hits), or on any slope-point (fire rate, danger headline).
 - **Accidents:** EAWS fatality pages (all seasons), ICGC (Catalonia and Aran), ANENA (France). Each accident is placed in a micro-region by its place name, by hand, before its season is scored; an accident that can't be placed is listed and left out.
 - **Development data may be read in full** (2021-22 in round 1); the round's test season is downloaded only after the versions are frozen and committed.
+- **Profiles are not kept** (added 2026-12-10, a storage rule that changes no result): each setup's hourly `.pro`/`.haz` files are deleted once its `signals.json` is written. Scoring reads only the signals and the logs, and keeping every profile would need 300–450 GB over all rounds. A region's profiles can be rebuilt by rerunning it (`eu_round.py --region <id> --keep-profiles` after removing its `done` and `signals.json`).
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
