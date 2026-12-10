@@ -6,7 +6,7 @@
 import { computed } from 'vue'
 import { t } from '../lib/i18n.js'
 import {
-  CT_CODES, ECT_CODES, FRACTURE, GRAINS, HARDNESS, MARKS, PST_END, RB_CODES, WETNESS,
+  CT_CODES, ECT_CODES, FRACTURE, GRAINS, HARDNESS, MARKS, NO_TAPS, PST_END, RB_CODES, WETNESS,
   newLayer, newTest, testLabel,
 } from '../lib/pit.js'
 import FormSection from './FormSection.vue'
@@ -104,7 +104,7 @@ const sum = computed(() => ({
             @click="pick(x, 'code', c)">{{ c }}</button>
         </div>
         <div class="r-row">
-          <label v-if="x.type !== 'PST' && x.type !== 'RB'" class="r-field"><span>{{ t('taps') }}</span>
+          <label v-if="x.type !== 'PST' && x.type !== 'RB' && !NO_TAPS.includes(x.code)" class="r-field"><span>{{ t('taps') }}</span>
             <input class="r-input" type="number" inputmode="numeric" min="0" max="35" :value="x.taps ?? ''" @change="num(x, 'taps', $event)" /></label>
           <label v-if="x.type === 'PST'" class="r-field"><span>{{ t('cutLength') }}</span>
             <input class="r-input" type="number" inputmode="numeric" :value="x.cut ?? ''" @change="num(x, 'cut', $event)" /></label>

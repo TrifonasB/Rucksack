@@ -8,9 +8,16 @@ export const MARKS = ['crust', 'ice', 'facets', 'wet'] // simple marks anyone re
 export const GRAINS = ['PP', 'DF', 'RG', 'FC', 'DH', 'SH', 'MF', 'IF', 'MFcr'] // main classes
 export const WETNESS = ['D', 'M', 'W', 'V', 'S']
 
-// Test result codes (standard notation)
-export const ECT_CODES = ['ECTN', 'ECTP', 'ECTX', 'ECTV'] // no fracture, propagates, partial, very easy
+// Test result codes (standard notation; Simenhois & Birkeland 2009, CAAML v6,
+// docs/sources/report-form-benchmark.md section 5):
+//   ECTV  fracture propagates across the column while isolating it (CAAML writes ECTPV)
+//   ECTP  fracture starts on tap ## and crosses the column on ## or ##+1 (taps required)
+//   ECTN  fracture starts on tap ## but does not cross the column (taps required)
+//   ECTX  no fracture in 30 taps
+export const ECT_CODES = ['ECTV', 'ECTP', 'ECTN', 'ECTX']
 export const CT_CODES = ['CTV', 'CTE', 'CTM', 'CTH', 'CTN']
+// Results that carry no tap count
+export const NO_TAPS = ['ECTV', 'ECTX', 'CTV', 'CTN']
 export const RB_CODES = ['RB1', 'RB2', 'RB3', 'RB4', 'RB5', 'RB6', 'RB7']
 export const PST_END = ['End', 'SF', 'Arr']
 export const FRACTURE = ['SC', 'SP', 'RP', 'PC', 'BRK'] // fracture character
@@ -28,7 +35,7 @@ export function testLabel(t) {
   if (!t.code && t.type !== 'PST') return t.type
   const at = t.depth != null ? ` @${t.depth}cm↓` : ''
   if (t.type === 'PST') return `PST ${t.cut ?? '?'}/${t.column ?? '?'} ${t.code ?? ''}${at}`.trim()
-  const taps = t.taps != null && !['ECTN', 'CTN', 'ECTV', 'CTV'].includes(t.code) ? ` ${t.taps}` : ''
+  const taps = t.taps != null && !NO_TAPS.includes(t.code) ? ` ${t.taps}` : ''
   const fr = t.fracture ? ` ${t.fracture}` : ''
   return `${t.code}${taps}${fr}${at}`
 }
@@ -65,15 +72,38 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect })
         : undefined,
       stbTests: pit.tests.filter((t) => t.code || t.type === 'PST').map((t) => ({
         type: { ECT: 'ExtColumnTest', CT: 'ComprTest', RB: 'RBlockTest', PST: 'PropSawTest' }[t.type],
-        result: t.code,
-        testScore: t.taps ?? undefined,
+        ...caamlScore(t),
         fractureCharacter: t.fracture ?? undefined,
         cutLength: t.cut ?? undefined,
         columnLength: t.column ?? undefined,
         depthTop: t.depth ?? undefined,
+        code: t.code ?? undefined, // the code as entered, with taps kept apart
+        taps: t.taps ?? undefined,
         notation: testLabel(t),
       })),
     },
+  }
+}
+
+// The CAAML v6 result of one test (CAAMLv6_SnowProfileIACS.xsd): a single testScore string or
+// integer, or noFailure for a test that did not fracture (ECTX, CTN, RB7). ECTP / ECTN need their
+// tap count; without it the score is left out rather than guessed.
+export function caamlScore(t) {
+  switch (t.type) {
+    case 'ECT':
+      if (t.code === 'ECTX') return { noFailure: true }
+      if (t.code === 'ECTV') return { testScore: 'ECTPV' }
+      return t.taps != null ? { testScore: `${t.code}${t.taps}` } : {}
+    case 'CT':
+      if (t.code === 'CTN') return { noFailure: true }
+      if (t.code === 'CTV') return { testScore: 'CTV' }
+      return { testScore: t.taps ?? t.code } // taps if known, else the class (CTE/CTM/CTH)
+    case 'RB':
+      return t.code === 'RB7' ? { noFailure: true } : { testScore: t.code }
+    case 'PST':
+      return t.code ? { fracturePropagation: t.code } : {}
+    default:
+      return {}
   }
 }
 
