@@ -439,7 +439,23 @@ Fired slope-days after a restart (flagged): W2 run WSf 15 %, WSo 13 %, W2 rule 1
 - In each round the versions are frozen before the test season is opened, and that season is scored **once**. After scoring it joins development for the next round, so fixes are allowed between rounds, never within one.
 - **2025-26 is the gold standard:** a severe season in Europe; per the user, avalanche deaths ran into the hundreds (to be sourced from the national services' and EAWS's accident records). No European bulletin or accident record from 2025-26 is read before the final versions are frozen. The Greek 2025-26 bulletins were already used in tests 6–7c, so they don't count in the gold test.
 - Every region is in every season; results are also reported per region (A-17).
-- **To confirm before round 1:** how far back each data source goes. ICON-EU in Open-Meteo starts in 2022-23 (test 5b), so earlier seasons run with ECMWF and Tirol only; ECMWF ran for 2021-22 (test 5b); the earliest season of each region's bulletin archive is still to be checked.
+- **Archive check (2026-12-10; availability only, no test-season or gold-season content read):**
+  - **Weather (Open-Meteo Historical Forecast API, probed):** `ecmwf_ifs` from 2017-01-01, so every season here can run from 1 Oct; ICON-EU from 2022-11-24, so its first full season is **2023-24**; pressure-level wind (ICON-EU, needed for W2) only from Aug–Sep 2023, first season **2023-24**. ECMWF has no pressure levels.
+  - **Bulletins (EAWS archive, `static.avalanche.report/eaws_bulletins/YYYY-MM-DD/YYYY-MM-DD-<provider>.json`, from 2021-01-25):**
+
+    | Provider | 21-22 | 22-23 | 23-24 | 24-25 | 25-26 |
+    |---|---|---|---|---|---|
+    | FR (Pyrenees FR-64..74, Corsica FR-40/41) | yes | yes | yes | yes | yes |
+    | SI (ARSO) | yes | yes | partial | yes | yes |
+    | IT-57 Marche (Apennines) | yes | yes | yes | yes | yes |
+    | ES-CT-L (Aran) | yes | yes | yes | yes | yes |
+    | IT-MeteoMont (Apennines) | no | from mid-Dec | partial | yes | yes |
+    | ES (AEMET Pyrenees), ES-CT (ICGC), AD | spring only | yes | yes | yes | yes |
+    | RO | no | no | partial | yes | yes |
+
+    Day-level gaps in every provider: coverage is counted per day before scoring. In the 2021-22 FR and ES samples the problems are empty; only danger levels (with elevation, and aspects for FR) are filled.
+  - **Accidents:** EAWS's per-season fatality pages list every fatal accident (place name, country, date, problems, deaths; no coordinates, aspect or elevation) for all comparison countries, 2017-18 onwards. Richer, for parts: ICGC (Catalonia and Aran, from 1986-87: caught, buried, dead, danger level), ANENA (France, XLSX/PDF). Nothing per accident found for Slovenia, Romania or the Apennines beyond the EAWS pages. Places are named, not located, so each accident is matched to a region and model points by hand, before its season is scored.
+  - **Consequence for the rounds:** round 1 develops on 2021-22 with ECMWF and Tirol only, and fewer providers (FR, SI, IT-57, Aran), scored mostly on danger level; ICON-EU and W2 join in 2023-24; Romania in 2024-25.
 
 **2. Signal versions** (user's choices, 2026-12-06). Definitions build on test 6's ([script header](../trial/asg_mechanisms.py)). "Wet" means liquid water ≥ 1 % by volume, test 6's threshold; "day" means 09:00–15:00.
 
@@ -478,6 +494,13 @@ Fired slope-days after a restart (flagged): W2 run WSf 15 %, WSo 13 %, W2 rule 1
 3. Named aspects above other aspects, where the bulletin names aspects (as in the Greek tests).
 
 **Headline criterion** (all signals together): at least one signal fires on **≥ 80 %** of level-3+ region-days, and at most half as often on level-1 days.
+
+**Accident records as a second label** (user, 2026-12-10). Bulletins are forecasts; accidents are what happened. Every recorded avalanche accident with a death or a burial inside a comparison region, with its date and place (and aspect and elevation where recorded), is scored in every round and in the gold season:
+- **Caught:** at least one signal fires, on the accident day or the day before, at the model points of the accident's region, on the accident's aspect and elevation band when they are recorded (any aspect and band when they're not).
+- **Criterion:** **≥ 80 %** of accidents caught, in the gold season; reported, not judged, in the earlier rounds (too few accidents per region and season to judge).
+- **No false-alarm measure from accidents:** where accidents happen depends on where people go, so a quiet record says nothing about safety. The guard against "always on" stays the bulletin-based one above.
+- Each accident is also reported with the bulletin's danger level and problems that day, so the two labels can be compared.
+- Sources (national services, EAWS's fatality records, regional accident databases) are listed in the archive check below; 2025-26 accident records are read only for the gold test.
 
 **Still to fix, before any bulletin is read** (in the harness method, D-25/D-26): the regions and model points per region, the bulletin archive and its reader, how bulletin elevation bands map to model points, and how a multi-day validity is counted.
 
