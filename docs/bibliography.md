@@ -198,12 +198,17 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 
 - **Citation:** Techel F., Müller K., Schweizer J. (2020). On the importance of snowpack stability, the frequency distribution of snowpack stability, and avalanche size in assessing the avalanche danger level. *The Cryosphere* 14, 3503–3521. doi:10.5194/tc-14-3503-2020
 - **Access:** 🔓 CC BY 4.0.
-- **Claims:** The data behind the matrix (9,310 stability tests, 39,017 avalanches). The frequency of the weakest points rises with danger level; size separates the levels mainly at 3 and above.
+- **Claims:** The data behind the matrix (9,310 stability tests, 39,017 avalanches). The frequency of the weakest points rises with danger level. The largest avalanche per day and region mainly separates level 3 from 4, and the authors expect size 5 to separate 4 from 5. The most frequent size (1–2 at every level) separates nothing.
 - **Numbers we'd use:**
   - Frequency classes as the share of very poor Rutschblock tests (Table 2): none 0%; a few > 0–4%; several > 4–20%; many > 20%.
   - Share of very poor Rutschblock tests by level: 2%, 5%, 17%, 38% (levels 1–4, Fig. 3a).
   - Most frequent combinations (Sect. 4.3): level 1 — frequency none (53%), size 2 (48%); level 2 — a few (37%), size 2 (50%); level 3 — several (75%), sizes 2–3 (79%); level 4 — many (86%), size 3 (43%).
   - Its data-driven look-up table (Fig. 6) is the predecessor of the EAWS Matrix; the current matrix supersedes it for Rucksack.
+  - A single test says little: one test's class correlates with level at ρ = 0.4 for Rutschblock and only ρ = 0.22 for ECT (Sect. 4.1.1, 4.5.1). Level 4 rests on 21 Rutschblocks and 13 ECTs.
+  - Stability classes per test (Fig. 1):
+    - Rutschblock, whole block: scores 1–2 very poor, 3 poor, 4–5 fair. Partial release: 1 very poor, 2 poor, 3 fair, 4 and above good.
+    - ECT, four classes: ECTP about 1–13 taps poor, 14–21 poor-to-fair, 22–30 fair; ECTN up to about 10 taps fair, above that good; ECTX good. These cut-offs were read off the figure, not from a table; the source is Techel et al. 2020, NHESS 20, 1941.
+  - **Superseded for ECT by** the [Avalanche Review ECT update](https://theavalanchereview.org/ect-test-update/) (Techel, Birkeland, Chabot, Earl, Moner, Simenhois, 2020-11-04), which uses the same NHESS data for field use. It gives three classes instead of four: poor (ECTP at low to moderate taps), fair (ECTP at high taps, or ECTN at low taps) and good (ECTN at moderate or high taps, and all ECTX). For Rucksack's ECT interpretation, use the three-class version; see [report-form-benchmark.md §5](sources/report-form-benchmark.md).
 - **Applies to Greece:** The method transfers; the data are Swiss.
 - **Status:** accepted.
 
@@ -223,6 +228,9 @@ Rucksack's rules therefore estimate stability, frequency and size for each probl
 
   - We quote the dry-snow row, as Schweizer et al. 2021 does. The paper also gives an all-snow-types series (2.1, 2.5, 6.0, 48, 33) and a wet-snow one (1.8, 2.5, 7.7, 56).
   - "Many avalanches" at level 4 means "on the order of at least 10 avalanches per 100 km²".
+  - **The forecasts were corrected before analysis.** 129 of 3,533 forecast levels (3.7%) were changed after checking them against weather, snow and avalanche records; 106 of the 129 went up. 57 level-3 days with many natural avalanches were raised to 4. Of 51 days forecast at 4 or 5, 23 were lowered for having little or no activity.
+  - **Wet-snow avalanches** were more frequent and larger than dry ones at the same level. The authors read this as inconsistent use of the danger scale in wet-snow situations.
+- **Affects our test labels:** Even the published Swiss forecasts needed correction, mostly upward, and level 3 with high natural activity was often really 4. So when Rucksack disagrees with a bulletin at the 3/4 boundary, part of that is noise in the label, not model error. Score wet-snow and mixed bulletin days separately from dry ones. See also TECHEL-2017.
 - **Applies to Greece:** The pattern transfers; the absolute numbers are Swiss. Rucksack can't observe avalanche activity, so this is a check on whether our levels behave plausibly over a season, not an input.
 - **Status:** accepted.
 
