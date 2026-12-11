@@ -76,6 +76,7 @@ Ground rules for every test:
 | 8b | 2026-12-04 | Is SNOWPACK repeatable, and what does a restart lose? | Smolikas 2023, ECMWF, 2,300 m, flat + 4 slopes, 2 Oct – 1 Dec; continuous twice, with and without saved state, and one restart on 6 Nov; drift on and off ([method](#test-8b-method-single-slope-restart-check-fixed-2026-12-04-before-the-run), [script](../trial/restart_check.py)) | **Repeatable:** identical runs give identical output, and saving state changes nothing. **Restart not exact:** identical for 4.8 days, then at the first snowfall the restarted run's first layer has ~0.8 kg/m² less mass (2.62 vs 3.34 cm), with drift on and off; up to 4 cm by 1 Dec | Earlier tests (all continuous runs) are unaffected. The restart drops precipitation SNOWPACK holds in memory (A-30). Next: restart only where a run breaks |
 | 8c | 2026-12-04 – 12-05 | Can drift runs survive slopes going bare by restarting only where a run breaks? | Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs); runner v5: one run per season, restarted from the break day with a 1 cm reset, a 5 cm reset, or a drift-free day ([method](#test-8c-method-restart-only-where-a-run-breaks-fixed-2026-12-04-before-the-run), [script](../trial/drift_run.py)) | **Passes all three criteria.** **139 of 144** runs complete (needs 137); 25 drift-free days of 30,432 (0.08 %); the 82 runs that were clean in 7b need no restart and match 7b **exactly** on all 86,605 slope-days. 84 runs never restart, the rest at most 3 times; 14.5 % of slope-days come after a restart; 74 resets remove 144.5 cm in all, largest 4.8 cm. The 5 failures are all ICON-EU spring silent crashes | v5 is the drift runner for live runs. Restarts stay rare, so A-30's cost is limited to days after a restart, which get flagged. Runner fixes during the run: SNOWPACK can hang after an error, and Windows standby counted toward the time limit (details below) |
 | EU-1d | 2026-12-10 | European round 1, development: how do the signals do against EAWS bulletins in Greece-like regions, and which M3 version goes forward? | 2021-22; 47 micro-regions (FR Pyrenees and Corsica, ES, Catalonia, Aran, Andorra, RO, SI, Italian Apennines) at their highest point, 8 aspects at 2,000 m (+ 2,300 m where the region reaches it); ECMWF and Tirol ([method](#european-phase-method-fixed-2026-12-06-before-any-european-bulletin-is-read), [scripts](../trial/eu_round.py)) | **No signal passes.** 4,820 region-setup-days scored. Danger headline: a signal fires on **94 %** of level-3+ days but also **80 %** of level-1 days (needs ≤ half). Only M3a, M3c and M5 meet criterion 2 (hit ≥ 2× guard); none reaches 50 % hits. **M3c chosen** (24 % hits, 12 % guard; named aspects 24 vs 2 %) | Versions frozen for round 1's test: M1d, M3c, M7a, the rest unchanged. The signal set fires too widely to separate danger levels; M1d and M7a cut the fire rate but not toward the bulletin's problems (details below) |
+| EU-1t | 2026-12-11 | European round 1, test: do the frozen versions hold on an unseen season? | 2022-23, same 47 regions and setups, versions frozen in `bef5208` before the bulletins were downloaded; scored once ([details](#european-round-1-test-season-2022-23-2026-12-11)) | **No signal passes.** 10,456 region-setup-days scored (Italian regions included). Danger headline: **91 %** of level-3+ days, **61 %** of level-1 days (needs ≤ half). M5, M5r and M6 meet criterion 2; none reaches 50 % hits. **M3c doesn't hold:** 18 % hits vs 12 % guard (development 24 vs 12 %), named aspects 10 vs 5 % | Wet snow's aspect agreement was partly the development season. M6 (42 vs 19 %) is the clearest signal on unseen data. No signal is fit to warn alone. Next: round 2 (develop 2022-23, test 2023-24, ICON-EU added) |
 | 7c-v5 | 2026-12-05 | Does test 7c's result change when broken runs cover the full season (v5 runner)? | Test 7c unchanged (+1.2 °C switch, W2 and 700 hPa drift wind, 144 runs each), v5 runner; **post-hoc on the same 15 bulletins** ([method](#test-7c-v5-method-test-7c-rerun-with-the-v5-runner-fixed-2026-12-05-before-the-run)) | **Same result: no signal passes.** Runs in full: W2 139 (7c: 118), W3 136 (7c: 115); none dropped. WSf: W2 **27 % (chance 11 %)**, W3 **42 % (chance 21 %)**, as in 7c to the point. W2 rule 61–62 % (chance 34 %). 13–19 % of fired slope-days come after a restart | 7c's verdict didn't rest on the broken runs: the cut-short and drift-off runs didn't bias it. The candidate stands (W2 trigger, drift as aspect check), to be scored on 2026-27 with v5 |
 
 ### Test 6 in detail (2026-12-03)
@@ -552,6 +553,41 @@ Danger headline (M1d, M2, M5, M5r, M6, M7a, M14, A-22, M3c together): fires on 9
 - Accidents were not scored this season (not yet placed in regions); they are reported only, from round 2.
 
 **Freeze for round 1's test (2022-23).** M1d, M3c, M7a; M2, M5, M5r, M6, M14 and A-22 unchanged; scoring, regions and setups as in the method. Committed before the 2022-23 bulletins are downloaded.
+
+### European round 1, test season 2022-23 (2026-12-11)
+
+**Run.** Versions as frozen in `bef5208`; the 2022-23 bulletins were downloaded after that commit (105 regions, 14,112 region-days labelled). 47 regions × 2 setups. 18 slope-runs stopped early, profiles kept up to the error: FR-74's eight 2,300 m slopes with ECMWF all stop silently on 23 Apr 2023 in spring melt (time step shrinking, as in test 8c's ICON-EU failures), so they lose only the last week; the other 10 are single slopes, all with Tirol. The scorer was run once on the frozen versions; its first call was cut off by a session end before printing, and the identical rerun is the one reported.
+
+**Scores** (region-setup-days with a bulletin, 1 Dec – 30 Apr; Italian Apennines included from this season):
+
+| Signal | Hit rate (n) | Guard (n) | Hit ≥ 2× guard | Named vs other aspects | Development (hit / guard) |
+|---|---|---|---|---|---|
+| M1 (test 6) | 50 % (3,228) | 53 % (7,228) | no | 21 vs 19 % | 44 / 60 % |
+| **M1d** | 13 % | 10 % | no | 6 vs 3 % | 11 / 13 % |
+| M2 | 5 % (716) | 3 % (9,740) | no | 0 vs 0 % | 6 / 4 % |
+| M3 (test 6) | 70 % (2,416) | 51 % (8,040) | no | 35 vs 15 % | 73 / 54 % |
+| M3a | 14 % | 13 % | no | 4 vs 1 % | 24 / 11 % |
+| M3b | 49 % | 37 % | no | 15 vs 5 % | 67 / 51 % |
+| **M3c** | 18 % | 12 % | no | 10 vs 5 % | 24 / 12 % |
+| M5 | 38 % (716) | 5 % (9,740) | yes | 0 vs 0 % | 25 / 8 % |
+| M5r | 7 % | 1 % | yes | 0 vs 0 % | 2 / 2 % |
+| M6 | 42 % (1,350) | 19 % (9,106) | yes | 20 vs 5 % | 8 / 16 % |
+| A-22 | 69 % (1,350) | 44 % (9,106) | no | 67 vs 33 % | 69 / 63 % |
+| M7 (test 6) | 65 % (3,278) | 76 % (7,178) | no | 58 vs 54 % | 79 / 92 % |
+| **M7a** | 20 % | 19 % | no | 5 vs 4 % | 34 / 37 % |
+| M14 | 13 % (2,416) | 10 % (8,040) | no | 3 vs 3 % | 10 / 7 % |
+
+Danger headline (the frozen set: M1d, M2, M5, M5r, M6, M7a, M14, A-22, M3c): fires on 91 % of level-3+ region-setup-days (1,907 / 2,086) and 61 % of level-1 days (1,806 / 2,984). Fails: level 1 must be at most half. Region-setup-days per level: 1 = 2,984, 2 = 4,876, 3 = 1,932, 4 = 154, none = 510.
+
+**What it says.**
+- **M3c didn't hold.** Its hit rate fell from 24 to 18 % with the same guard, and its aspect agreement from 24 vs 2 % to 10 vs 5 %. Part of the development result was that season. Wet snow still points at the right aspects (M3 35 vs 15 %), but less sharply.
+- **M6 is the clearest signal on unseen data:** 42 % hits against 19 % guard and 20 vs 5 % on named aspects, though it was weak in development (8 vs 16 %). One season each way isn't enough to call it.
+- **M5 and M5r** fire rarely and mostly on their days (M5 38 vs 5 %), as in test 6, but catch well under half of the new-snow days.
+- **M1d and M7a** again fire as often without their problems as with them.
+- **The headline improved but still fails** (level 1: 80 → 61 %); A-22 and M7a still fire on too many quiet days.
+- Accidents not yet scored, as in development.
+
+**Round 1 verdict.** No signal passes, on development or test. Round 1's versions are not changed after seeing this season. Round 2, as the method sets out, develops on 2022-23 and tests on 2023-24, with ICON-EU added.
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
