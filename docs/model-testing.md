@@ -589,6 +589,22 @@ Danger headline (the frozen set: M1d, M2, M5, M5r, M6, M7a, M14, A-22, M3c): fir
 
 **Round 1 verdict.** No signal passes, on development or test. Round 1's versions are not changed after seeing this season. Round 2, as the method sets out, develops on 2022-23 and tests on 2023-24, with ICON-EU added.
 
+### European round 2 freeze (2026-12-11, before the 2023-24 bulletins are downloaded)
+
+**Fixes chosen** (user, 2026-12-11): **the M3 re-pick only**, everything else unchanged. M1d and M7a, which failed in both round 1 seasons, wait for a redesign in a later round.
+
+**Re-pick**, by section 2's rule on both development seasons pooled (2021-22 and 2022-23, 15,276 region-setup-days; `eu_score.py --season 2021 2022`):
+
+| Version | Hit rate (n = 3,316) | Guard (n = 11,960) | Ratio | Named vs other aspects |
+|---|---|---|---|---|
+| M3a | 16 % | 12 % | 1.3 | 7 vs 1 % |
+| M3b | 54 % | 42 % | 1.3 | 23 vs 5 % |
+| **M3c** | 19 % | 12 % | **1.6** | 18 vs 3 % |
+
+None meets criterion 2, so the highest ratio wins: **M3c**, the same as round 1.
+
+**Frozen for round 2's test (2023-24):** M1d, M3c, M7a; M2, M5, M5r, M6, M14 and A-22 unchanged; ECMWF, Tirol and ICON-EU (first season). The test season is scored once with `eu_score.py --season 2023 --m3 M3c`: the scorer now pools several development seasons and, given `--m3`, uses the frozen version instead of choosing one (checked: round 1's test reproduces exactly). The 2023-24 model run was started before this freeze; it produces every version's signals and reads no bulletin, so it doesn't depend on the choice.
+
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
 **Why.** The diagnostics above suggest two reasons test 7b's drift fires so little. The user chose both changes (2026-12-03). **This is a post-hoc test on the same 15 bulletins** that motivated it: a pass is provisional and must be confirmed on new labels (comparison regions, D-24, or the 2026-27 season).

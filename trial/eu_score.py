@@ -17,7 +17,8 @@ Implements docs/model-testing.md, "European phase method", sections 3 and 4.
     any slope-point, against the same on level-1 days.
   Pass: hit >= 50 %, hit >= 2x guard, named > other; headline >= 80 % and level-1 share <= half.
 
-Usage:  .venv/Scripts/python trial/eu_score.py --season 2021 [--out runs/eu/score-2021.md]
+Usage:  .venv/Scripts/python trial/eu_score.py --season 2021 [2022 ...] [--m3 M3c] [--out runs/eu/score-2021.md]
+        Several seasons are pooled (development); --m3 fixes the frozen M3 version (test seasons).
 """
 
 import argparse
@@ -85,14 +86,21 @@ def load_signals(p: dict, season: int, name: str) -> dict | None:
         return json.load(f)
 
 
-def score(season: int) -> dict:
-    with open(os.path.join(EU, "bulletins", f"labels-{season}.json"), encoding="utf-8") as f:
-        labels = json.load(f)
+def score(seasons: list[int]) -> dict:
+    """Pooled over the given seasons (round 2 develops on several)."""
     sigs = list(MAP)
     acc = {k: {"hit": 0, "n": 0, "g_fire": 0, "g_n": 0, "nam_f": 0, "nam_n": 0, "oth_f": 0, "oth_n": 0} for k in sigs}
-    days_by_level: dict = {}
     units = 0
     rows = []  # per region-setup-day: level and which signals fired anywhere (for the headline)
+    for season in seasons:
+        units += _score_season(season, sigs, acc, rows)
+    return {"acc": acc, "rows": rows, "units": units}
+
+
+def _score_season(season: int, sigs: list, acc: dict, rows: list) -> int:
+    with open(os.path.join(EU, "bulletins", f"labels-{season}.json"), encoding="utf-8") as f:
+        labels = json.load(f)
+    units = 0
     for p in points(season):
         lab = label_for(labels, p["id"])
         if not lab:
@@ -133,17 +141,18 @@ def score(season: int) -> dict:
                                 acc[k][key + "_n"] += 1
                                 acc[k][key + "_f"] += f
                     acc[k]["hit"] += hit
-    return {"acc": acc, "rows": rows, "units": units}
+    return units
 
 
 def pct(a, b):
     return 100.0 * a / b if b else float("nan")
 
 
-def report(season: int, out: str) -> int:
-    r = score(season)
+def report(seasons: list[int], out: str, m3: str | None = None) -> int:
+    r = score(seasons)
     acc, rows = r["acc"], r["rows"]
-    lines = [f"# European phase, season {season}-{(season + 1) % 100:02d}: signals against EAWS bulletins", "",
+    names = ", ".join(f"{s}-{(s + 1) % 100:02d}" for s in seasons)
+    lines = [f"# European phase, season{'s' if len(seasons) > 1 else ''} {names}: signals against EAWS bulletins", "",
              f"Region-setup-days scored: {r['units']}.", "",
              "| Signal | 1. Hit rate (n) | Guard: fire rate without its problems (n) | 2. Hit ≥ 2× guard | "
              "3. Named vs other aspects | Pass |", "|---|---|---|---|---|---|"]
@@ -157,14 +166,16 @@ def report(season: int, out: str) -> int:
         lines.append(f"| {k}{tag} | {hit:.0f} % ({a['n']}) | {guard:.0f} % ({a['g_n']}) | {'yes' if c2 else 'no'} "
                      f"| {nam:.0f} vs {oth:.0f} % | {'yes' if c1 and c2 and c3 else 'no'} |")
     ok = [k for k in M3_VERSIONS if res[k][2]]
-    if ok:
+    if m3:  # a test season: the frozen version, never re-chosen
+        chosen, why = m3, "frozen before this season was opened"
+    elif ok:
         chosen = max(ok, key=lambda k: (res[k][0], -M3_VERSIONS.index(k)))
         why = "meets criterion 2 with the highest hit rate"
     else:
         ratio = lambda k: res[k][0] / res[k][1] if res[k][1] else float("inf")
         chosen = max(M3_VERSIONS, key=lambda k: (ratio(k), -M3_VERSIONS.index(k)))
         why = "none meets criterion 2; highest ratio of hit rate to guard"
-    lines += ["", f"**M3 version chosen on this season: {chosen}** ({why})."]
+    lines += ["", f"**M3 version {'used' if m3 else 'chosen on these data'}: {chosen}** ({why})."]
     sset = SET_BASE + (chosen,)
     hi = [any(f[k] for k in sset) for lv, f in rows if lv is not None and lv >= 3]
     lo1 = [any(f[k] for k in sset) for lv, f in rows if lv == 1]
@@ -187,10 +198,12 @@ def report(season: int, out: str) -> int:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--season", type=int, required=True)
+    ap.add_argument("--season", type=int, nargs="+", required=True, help="one or more; several are pooled")
+    ap.add_argument("--m3", choices=M3_VERSIONS, help="the frozen M3 version (test seasons)")
     ap.add_argument("--out")
     a = ap.parse_args()
-    return report(a.season, a.out or os.path.join(EU, f"score-{a.season}.md"))
+    tag = "-".join(str(s) for s in a.season)
+    return report(a.season, a.out or os.path.join(EU, f"score-{tag}.md"), a.m3)
 
 
 if __name__ == "__main__":
