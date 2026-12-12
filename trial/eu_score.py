@@ -86,18 +86,18 @@ def load_signals(p: dict, season: int, name: str) -> dict | None:
         return json.load(f)
 
 
-def score(seasons: list[int]) -> dict:
-    """Pooled over the given seasons (round 2 develops on several)."""
+def score(seasons: list[int], setup: str | None = None) -> dict:
+    """Pooled over the given seasons (round 2 develops on several); setup limits it to one model setup."""
     sigs = list(MAP)
     acc = {k: {"hit": 0, "n": 0, "g_fire": 0, "g_n": 0, "nam_f": 0, "nam_n": 0, "oth_f": 0, "oth_n": 0} for k in sigs}
     units = 0
     rows = []  # per region-setup-day: level and which signals fired anywhere (for the headline)
     for season in seasons:
-        units += _score_season(season, sigs, acc, rows)
+        units += _score_season(season, sigs, acc, rows, setup)
     return {"acc": acc, "rows": rows, "units": units}
 
 
-def _score_season(season: int, sigs: list, acc: dict, rows: list) -> int:
+def _score_season(season: int, sigs: list, acc: dict, rows: list, setup: str | None = None) -> int:
     with open(os.path.join(EU, "bulletins", f"labels-{season}.json"), encoding="utf-8") as f:
         labels = json.load(f)
     units = 0
@@ -107,6 +107,8 @@ def _score_season(season: int, sigs: list, acc: dict, rows: list) -> int:
             continue
         slopes = list(stations(p))
         for name, *_r in variants(season):
+            if setup is not None and name != setup:
+                continue
             sig = load_signals(p, season, name)
             if sig is None:
                 continue
@@ -188,6 +190,21 @@ def report(seasons: list[int], out: str, m3: str | None = None) -> int:
               f"- Level 1: **{l1:.0f} %** ({sum(lo1)}/{len(lo1)}).",
               f"- Pass (≥ 80 %, level 1 at most half): {'yes' if h >= 80 and l1 <= h / 2 else 'no'}.",
               f"- Region-setup-days per danger level: {dict(sorted(by.items(), key=lambda x: (x[0] is None, x[0] or 0)))}."]
+    setups = sorted({n for s in seasons for n, *_r in variants(s)})
+    if len(setups) > 1:  # the same score split by model setup (a breakdown, not a new choice)
+        lines += ["", "## Per setup (hit rate / guard; headline level 3+ / level 1)", "",
+                  "| Setup | Days | " + " | ".join(SET_BASE + (chosen,)) + " | Headline |",
+                  "|---|---|" + "---|" * (len(SET_BASE) + 2)]
+        for name in setups:
+            rs = score(seasons, name)
+            cells = []
+            for k in SET_BASE + (chosen,):
+                a = rs["acc"][k]
+                cells.append(f"{pct(a['hit'], a['n']):.0f} / {pct(a['g_fire'], a['g_n']):.0f} %")
+            hi_s = [any(f[k] for k in sset) for lv, f in rs["rows"] if lv is not None and lv >= 3]
+            lo_s = [any(f[k] for k in sset) for lv, f in rs["rows"] if lv == 1]
+            lines.append(f"| {name} | {rs['units']} | " + " | ".join(cells)
+                         + f" | {pct(sum(hi_s), len(hi_s)):.0f} / {pct(sum(lo_s), len(lo_s)):.0f} % |")
     text = "\n".join(lines) + "\n"
     with open(out, "w", encoding="utf-8") as f:
         f.write(text)

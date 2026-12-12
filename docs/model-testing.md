@@ -77,6 +77,7 @@ Ground rules for every test:
 | 8c | 2026-12-04 – 12-05 | Can drift runs survive slopes going bare by restarting only where a run breaks? | Test 7b's setup (0 °C switch, W2, ECMWF and ICON-EU, 144 runs); runner v5: one run per season, restarted from the break day with a 1 cm reset, a 5 cm reset, or a drift-free day ([method](#test-8c-method-restart-only-where-a-run-breaks-fixed-2026-12-04-before-the-run), [script](../trial/drift_run.py)) | **Passes all three criteria.** **139 of 144** runs complete (needs 137); 25 drift-free days of 30,432 (0.08 %); the 82 runs that were clean in 7b need no restart and match 7b **exactly** on all 86,605 slope-days. 84 runs never restart, the rest at most 3 times; 14.5 % of slope-days come after a restart; 74 resets remove 144.5 cm in all, largest 4.8 cm. The 5 failures are all ICON-EU spring silent crashes | v5 is the drift runner for live runs. Restarts stay rare, so A-30's cost is limited to days after a restart, which get flagged. Runner fixes during the run: SNOWPACK can hang after an error, and Windows standby counted toward the time limit (details below) |
 | EU-1d | 2026-12-10 | European round 1, development: how do the signals do against EAWS bulletins in Greece-like regions, and which M3 version goes forward? | 2021-22; 47 micro-regions (FR Pyrenees and Corsica, ES, Catalonia, Aran, Andorra, RO, SI, Italian Apennines) at their highest point, 8 aspects at 2,000 m (+ 2,300 m where the region reaches it); ECMWF and Tirol ([method](#european-phase-method-fixed-2026-12-06-before-any-european-bulletin-is-read), [scripts](../trial/eu_round.py)) | **No signal passes.** 4,820 region-setup-days scored. Danger headline: a signal fires on **94 %** of level-3+ days but also **80 %** of level-1 days (needs ≤ half). Only M3a, M3c and M5 meet criterion 2 (hit ≥ 2× guard); none reaches 50 % hits. **M3c chosen** (24 % hits, 12 % guard; named aspects 24 vs 2 %) | Versions frozen for round 1's test: M1d, M3c, M7a, the rest unchanged. The signal set fires too widely to separate danger levels; M1d and M7a cut the fire rate but not toward the bulletin's problems (details below) |
 | EU-1t | 2026-12-11 | European round 1, test: do the frozen versions hold on an unseen season? | 2022-23, same 47 regions and setups, versions frozen in `bef5208` before the bulletins were downloaded; scored once ([details](#european-round-1-test-season-2022-23-2026-12-11)) | **No signal passes.** 10,456 region-setup-days scored (Italian regions included). Danger headline: **91 %** of level-3+ days, **61 %** of level-1 days (needs ≤ half). M5, M5r and M6 meet criterion 2; none reaches 50 % hits. **M3c doesn't hold:** 18 % hits vs 12 % guard (development 24 vs 12 %), named aspects 10 vs 5 % | Wet snow's aspect agreement was partly the development season. M6 (42 vs 19 %) is the clearest signal on unseen data. No signal is fit to warn alone. Next: round 2 (develop 2022-23, test 2023-24, ICON-EU added) |
+| EU-2t | 2026-12-12 | European round 2, test: do the same versions (M3 re-picked on 2021-23, M3c again) hold on 2023-24, with ICON-EU added? | 2023-24, 47 regions, ECMWF, Tirol and ICON-EU; frozen in `b8c8684` before the bulletins were downloaded; scored once ([details](#european-round-2-test-season-2023-24-2026-12-12)) | **No signal passes.** 15,929 region-setup-days. Danger headline: **90 %** of level-3+ days, **48 %** of level-1 days: fails by a hair (needs ≤ 45 %). M5, M5r, M6 meet criterion 2 again, none reaches 50 % hits. M3c 22 vs 15 %, named aspects 19 vs 11 %. 110 slope-runs stopped early; ICON-EU lost a whole elevation in 8 regions | Three seasons agree: M5 and M6 are the only signals that fire clearly more on their days; M1d, M7a and M14 don't. The headline is closing in (level 1: 80 → 61 → 48 %). ICON-EU fires least and alone separates danger levels (83 / 31 %), but its runs are the most often cut short |
 | 7c-v5 | 2026-12-05 | Does test 7c's result change when broken runs cover the full season (v5 runner)? | Test 7c unchanged (+1.2 °C switch, W2 and 700 hPa drift wind, 144 runs each), v5 runner; **post-hoc on the same 15 bulletins** ([method](#test-7c-v5-method-test-7c-rerun-with-the-v5-runner-fixed-2026-12-05-before-the-run)) | **Same result: no signal passes.** Runs in full: W2 139 (7c: 118), W3 136 (7c: 115); none dropped. WSf: W2 **27 % (chance 11 %)**, W3 **42 % (chance 21 %)**, as in 7c to the point. W2 rule 61–62 % (chance 34 %). 13–19 % of fired slope-days come after a restart | 7c's verdict didn't rest on the broken runs: the cut-short and drift-off runs didn't bias it. The candidate stands (W2 trigger, drift as aspect check), to be scored on 2026-27 with v5 |
 
 ### Test 6 in detail (2026-12-03)
@@ -604,6 +605,55 @@ Danger headline (the frozen set: M1d, M2, M5, M5r, M6, M7a, M14, A-22, M3c): fir
 None meets criterion 2, so the highest ratio wins: **M3c**, the same as round 1.
 
 **Frozen for round 2's test (2023-24):** M1d, M3c, M7a; M2, M5, M5r, M6, M14 and A-22 unchanged; ECMWF, Tirol and ICON-EU (first season). The test season is scored once with `eu_score.py --season 2023 --m3 M3c`: the scorer now pools several development seasons and, given `--m3`, uses the frozen version instead of choosing one (checked: round 1's test reproduces exactly). The 2023-24 model run was started before this freeze; it produces every version's signals and reads no bulletin, so it doesn't depend on the choice.
+
+### European round 2, test season 2023-24 (2026-12-12)
+
+**Run.** 47 regions × 3 setups (ICON-EU's first season), profiles kept until scoring. The first attempt was stopped by Claude Code for low memory after 4 regions; those were kept and the rest rerun with 4 workers. The 2023-24 bulletins were downloaded after the freeze (103 regions, 10,838 region-days; SI, MeteoMont and RO partial this season). **110 slope-runs stopped early**, profiles kept up to the stop, mostly silent stops in the spring melt (March–April, as in test 8c):
+- whole elevation lost, **ICON-EU in 8 regions:** FR-72 (2,300 m), FR-70 (2,000), FR-73 (2,300), AD-01 (2,000), ES-CT-RF (2,000), IT-MeteoMont-11-2, 11-3 and 14-1 (2,000 m, their only elevation);
+- whole elevation lost, **ECMWF in 4 regions:** FR-41, ES-CL, ES-CT-TF, IT-MeteoMont-11-3 (all 2,000 m);
+- the other 14 are single slopes or pairs, all with Tirol (SI4, SI3, SI2, RO-3, AD-03 ×2, AD-01, ES-SO, ES-CT-PP, ES-CT-PR ×2, IT-MeteoMont-11-3 ×2, 14-1).
+
+The per-setup split below was added to the scorer before the season was scored, because of these stops; it divides the same score and changes no choice. The scorer's first call was cut off by a session end before writing anything; the rerun is the one reported.
+
+**Scores** (frozen set; `eu_score.py --season 2023 --m3 M3c`):
+
+| Signal | Hit rate (n) | Guard (n) | Hit ≥ 2× guard | Named vs other aspects | Round 1 test (hit / guard) |
+|---|---|---|---|---|---|
+| M1 (test 6) | 59 % (3,766) | 53 % (12,163) | no | 34 vs 34 % | 50 / 53 % |
+| **M1d** | 19 % | 14 % | no | 9 vs 8 % | 13 / 10 % |
+| M2 | 13 % (1,363) | 7 % (14,566) | no | 9 vs 10 % | 5 / 3 % |
+| M3 (test 6) | 61 % (2,871) | 56 % (13,058) | no | 40 vs 25 % | 70 / 51 % |
+| M3a | 15 % | 13 % | no | 5 vs 2 % | 14 / 13 % |
+| M3b | 33 % | 33 % | no | 12 vs 7 % | 49 / 37 % |
+| **M3c** | 22 % | 15 % | no | 19 vs 11 % | 18 / 12 % |
+| M5 | 31 % (1,363) | 9 % (14,566) | yes | 3 vs 0 % | 38 / 5 % |
+| M5r | 7 % | 1 % | yes | 0 vs 0 % | 7 / 1 % |
+| M6 | 29 % (835) | 12 % (15,094) | yes | 5 vs 4 % | 42 / 19 % |
+| A-22 | 59 % (835) | 38 % (15,094) | no | 74 vs 49 % | 69 / 44 % |
+| M7 (test 6) | 57 % (3,367) | 60 % (12,562) | no | 42 vs 52 % | 65 / 76 % |
+| **M7a** | 14 % | 14 % | no | 4 vs 2 % | 20 / 19 % |
+| M14 | 13 % (2,871) | 14 % (13,058) | no | 10 vs 10 % | 13 / 10 % |
+
+Danger headline: fires on 90 % of level-3+ region-setup-days (3,047 / 3,384) and 48 % of level-1 days (2,369 / 4,943). Fails: level 1 must be at most half of level 3+, here 45 %. Region-setup-days per level: 1 = 4,943, 2 = 4,926, 3 = 2,964, 4 = 420, none = 2,676.
+
+**Per setup** (hit / guard; headline level 3+ / level 1):
+
+| Setup | Days | M1d | M2 | M5 | M5r | M6 | M7a | M14 | A-22 | M3c | Headline |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ECMWF | 5,315 | 18 / 14 | 9 / 6 | 33 / 9 | 7 / 1 | 37 / 14 | 9 / 10 | 11 / 12 | 70 / 45 | 20 / 13 | 92 / 49 |
+| Tirol | 5,329 | 25 / 18 | 11 / 7 | 33 / 9 | 7 / 1 | 39 / 18 | 25 / 23 | 11 / 12 | 75 / 51 | 26 / 18 | 96 / 64 |
+| ICON-EU | 5,285 | 13 / 9 | 19 / 10 | 27 / 8 | 7 / 1 | 9 / 5 | 6 / 9 | 15 / 18 | 32 / 18 | 20 / 14 | 83 / 31 |
+
+**What it says.**
+- **No signal passes, a third season running.** M5, M5r and M6 meet criterion 2 in both test seasons; none reaches 50 % hits, and M5 and M6 lose their aspect agreement this season.
+- **M3c is steady but weak:** 22 vs 15 % (round 1 test 18 vs 12 %), aspects 19 vs 11 %.
+- **M1d, M7a and M14 fire as often without their problems** in all three seasons scored: they don't track what forecasters name.
+- **The headline is closing in:** level-1 rate 80 → 61 → 48 % over the three seasons, with level 3+ steady at 90–94 %. This season misses by 3 points.
+- **ICON-EU fires least:** A-22 32 % vs ECMWF's 70 %, M6 9 % vs 37 %. Its headline alone is 83 / 31 %, inside the criterion, but it is a breakdown, not a judged result, and ICON-EU's runs are the most often cut short in spring, which removes late-season firing. Tirol fires most and separates least (96 / 64 %).
+- Day counts per setup are nearly equal (5,285–5,329): the stops cost late-season slope-days, not region-days, except in the three Italian regions where 2,000 m is the only elevation.
+- Accidents not yet placed or scored.
+
+**Round 2 verdict.** No signal passes; versions are not changed after seeing this season. Round 3 develops on 2021-24 and tests on 2024-25. The 2023-24 profiles were deleted after this score.
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
