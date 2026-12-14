@@ -139,7 +139,7 @@ function back() { if (window.history.length > 1) router.back(); else router.push
            who and when · where · snow and weather -->
       <section class="meta-cols">
         <dl>
-          <dt>{{ t('observer') }}</dt><dd>{{ o.nickname || t('noNickname') }}<template v-if="o.verified_observer"> · {{ t('verifiedObserver') }}</template></dd>
+          <dt>{{ t('observer') }}</dt><dd><router-link v-if="o.nickname" :to="`/observer/${encodeURIComponent(o.nickname)}`">{{ o.nickname }}</router-link><template v-else>{{ t('noNickname') }}</template><template v-if="o.verified_observer"> · {{ t('verifiedObserver') }}</template></dd>
           <dt>{{ t('observedAt') }}</dt><dd>{{ dateText(o.observed_at) }}</dd>
           <template v-if="o.assessment?.stability"><dt>{{ t('stability') }}</dt><dd>{{ t(`stab_${o.assessment.stability}`) }}</dd></template>
           <template v-if="o.assessment?.danger"><dt>{{ t('dangerLevel') }}</dt><dd>{{ o.assessment.danger }}</dd></template>

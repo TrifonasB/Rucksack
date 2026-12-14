@@ -4,6 +4,7 @@ import { profile, supabase } from './supabase.js'
 import { saveDraft } from './drafts.js'
 import { lang } from './i18n.js'
 import { toCaaml } from './pit.js'
+import { checkReport, draftAsRow } from './checks.js'
 
 function finalValue(d, key) {
   return d.override[key] ?? d.auto[key] ?? null
@@ -59,9 +60,18 @@ export async function submitDraft(d) {
     media_count: d.media.length,
     language: lang.value,
   }
+  // The report check's result, for points (O-39, O-40); the reviewer sees if it was tampered with
+  const check = checkReport(draftAsRow(d))
+  row.check_score = check.score
+  row.check_level = check.level
 
   let obsId
-  const ins = await supabase.from('observations').insert(row).select('id').single()
+  let ins = await supabase.from('observations').insert(row).select('id').single()
+  if (ins.error?.code === 'PGRST204') { // a database without migration 0008 yet: send without the check
+    delete row.check_score
+    delete row.check_level
+    ins = await supabase.from('observations').insert(row).select('id').single()
+  }
   if (ins.error) {
     // 23505 = this draft was already sent (client_id is unique), e.g. a retry after a lost reply.
     if (ins.error.code !== '23505') throw ins.error

@@ -74,7 +74,8 @@ function weatherText(w) {
       <span class="acct-row-text">
         <strong>{{ o.kind === 'pit' ? t('pitTests') : t('conditions') }}</strong>
         <small>
-          {{ o.nickname || t('noNickname') }}
+          <router-link v-if="o.nickname" :to="`/observer/${encodeURIComponent(o.nickname)}`">{{ o.nickname }}</router-link>
+          <template v-else>{{ t('noNickname') }}</template>
           <span v-if="o.verified_observer" class="rv-verified"><Icon name="review" size="12" />{{ t('verifiedObserver') }}</span>
         </small>
       </span>

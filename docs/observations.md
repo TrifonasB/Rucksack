@@ -191,7 +191,22 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
     - an avalanche without size or type.
   - **Completeness**: 0–100 points for the parts a report carries, with separate weights for pits and for conditions reports. "Saw none" counts as an answer.
   - **Levels**: Brief < 40 ≤ Good < 75 ≤ Full (pro). A report with warnings is held one level down until they are fixed.
-  - These levels are the basis for points and badges later. That work is still open: points only for reports a reviewer accepts, and whether there is a leaderboard.
+  - These levels are the basis for points and badges (O-40).
+- **O-40 Points and public badges (2026-12-10).**
+  - Points count as soon as a report is sent and drop out if a reviewer rejects it.
+  - They are summed live over reports that are not rejected (view `observer_profiles`, migration 0008), so nothing is stored or taken back.
+  - Points per report: brief 2, good 5, full 10; a pit counts 1.5×.
+  - The level is the one the phone's check sent (`check_score`, `check_level`). The review card recomputes the check and flags a mismatch (`f_level`). Reports sent before 0008 count as brief.
+  - Badges are decided in the view:
+    - first report; 10, 50 and 100 reports;
+    - first pit; a full profile; 10 full reports;
+    - 10 "saw none" reports; 10 with photos;
+    - reports in 5 different weeks;
+    - verified expert.
+  - Public profile: `#/observer/<nickname>`, linked from the nickname on reports. It shows points, counts, member-since month and earned badges, and nothing about places or times.
+  - The account page shows all badges, with the ones not yet earned faded.
+  - Every observer who has consented has a nickname, so a profile is addressed by it and no user id is exposed.
+  - No leaderboard.
   - **Empty map:** when the last 7 days have no reports, the map widens to 30 days, then the season, and says so. A period the observer picks is never widened.
   - CAAML v6 has no schema for field observations, so observations use our own JSON.
 - **O-30 — Warn before any free tier runs out (agreed 2026-12-02).** No service may start charging unnoticed.

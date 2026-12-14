@@ -10,6 +10,7 @@ import Report from './views/Report.vue'
 import Drafts from './views/Drafts.vue'
 import ObservationView from './views/ObservationView.vue'
 import ReportPrint from './views/ReportPrint.vue'
+import ObserverView from './views/ObserverView.vue'
 import Account from './views/Account.vue'
 import Review from './views/Review.vue'
 import Consent from './views/Consent.vue'
@@ -25,6 +26,7 @@ const router = createRouter({
     { path: '/obs/:id', component: ObservationView, props: true },
     { path: '/obs/:id/print', component: ReportPrint, props: true, meta: { fullscreen: true } },
     { path: '/account', component: Account },
+    { path: '/observer/:nickname', component: ObserverView, props: true },
     { path: '/review', component: Review },
     { path: '/consent', component: Consent },
     { path: '/credits', component: Credits },

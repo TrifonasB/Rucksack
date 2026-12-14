@@ -42,6 +42,8 @@ function flags(o) {
   const a = o.auto_values || {}
   const far = (k, lim) => o.overridden?.includes(k) && a[k] != null && o[k] != null && Math.abs(o[k] - a[k]) > lim
   if (far('elevation_m', 300) || far('slope_deg', 20)) f.push('f_override')
+  // The level the phone sent differs from the one the same check gives now (O-40: points use the sent one)
+  if (o.check_level && o.check_level !== checkReport(o).level) f.push('f_level')
   if (!o.signs?.length && o.new_snow_cm == null && !o.surface?.length && o.wind_transport == null
       && !o.avalanches?.length && !o.no_avalanches && !o.pit && !o.assessment
       && !o.notes && !o.media_count) f.push('f_empty')

@@ -8,6 +8,8 @@ import { avatarError, avatarUrl, displayName, initials } from '../lib/user.js'
 import { lang, t } from '../lib/i18n.js'
 import Icon from '../components/Icon.vue'
 import GoogleSignIn from '../components/GoogleSignIn.vue'
+import ObserverStats from '../components/ObserverStats.vue'
+import { loadObserver } from '../lib/badges.js'
 
 const router = useRouter()
 const nick = ref('')
@@ -16,6 +18,14 @@ const saving = ref(false)
 const deleteStep = ref(0) // 0 idle, 1 asked, 2 deleting
 const base = import.meta.env.BASE_URL
 watch(profile, (p) => { nick.value = p?.nickname || '' }, { immediate: true })
+
+// Own points and badges, from the same public view others see (O-40)
+const myStats = ref(null)
+watch(() => profile.value?.nickname, async (n) => {
+  myStats.value = null
+  if (!n) return
+  try { myStats.value = await loadObserver(n) } catch { myStats.value = null } // view missing before migration 0008
+}, { immediate: true })
 
 async function save() {
   message.value = null
@@ -73,6 +83,13 @@ function when(iso) {
         </div>
         <p class="fine">{{ t('nicknameHint') }}</p>
         <p v-if="message" :class="['acct-msg', message.kind]">{{ message.text }}</p>
+      </section>
+
+      <!-- Points and badges (O-40); the public profile shows the earned badges only -->
+      <section v-if="myStats" class="acct-card">
+        <p class="acct-label"><Icon name="award" size="16" /> {{ t('pointsBadges') }}</p>
+        <ObserverStats :stats="myStats" />
+        <router-link :to="`/observer/${encodeURIComponent(myStats.nickname)}`" class="fine">{{ t('publicProfile') }}</router-link>
       </section>
 
       <section class="acct-card acct-list">
