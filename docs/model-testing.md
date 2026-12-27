@@ -678,6 +678,8 @@ Danger headline: fires on 90 % of level-3+ region-setup-days (3,047 / 3,384) and
 
 **Runner, not a model change:** the 2024-25 run is started as a one-time Windows scheduled task (3 workers), outside Claude Code, which had stopped two runs for low memory. The first attempt (4 workers, 2026-12-15) was stopped after the weather download, before any region finished.
 
+**For the next round's run (noted 2026-12-27, a runner change only):** run each slope as its own SNOWPACK process from the start. Today one region-setup runs all slopes in one process; when one slope fails, the whole setup is redone slope by slope ("ok (per slope)" in the log), roughly doubling that setup's time. At 3 workers 2024-25 runs at about 3 regions per 2 hours. Per-slope runs give the same profiles, so results don't change; check this on one region against its current output before the gold run.
+
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
 **Why.** The diagnostics above suggest two reasons test 7b's drift fires so little. The user chose both changes (2026-12-03). **This is a post-hoc test on the same 15 bulletins** that motivated it: a pass is provisional and must be confirmed on new labels (comparison regions, D-24, or the 2026-27 season).
