@@ -14,7 +14,8 @@ Implements docs/model-testing.md, "European phase method", sections 3 and 4.
   Aspect contrast: on problem days that name aspects, the share of slope-points firing on the
     named aspects against the others (inside the band).
   Danger headline: share of region-days at level 3+ where at least one signal of the set fires on
-    any slope-point, against the same on level-1 days.
+    any slope-point, against the same on level-1 days. Since the round 3 freeze the set leaves out
+    M1d, M7a and M14 (HEADLINE_DROP).
   Pass: hit >= 50 %, hit >= 2x guard, named > other; headline >= 80 % and level-1 share <= half.
 
 Usage:  .venv/Scripts/python trial/eu_score.py --season 2021 [2022 ...] [--m3 M3c] [--out runs/eu/score-2021.md]
@@ -44,6 +45,10 @@ MAP = {
 OLD = ("M1", "M3", "M7")  # test 6 versions, shown for comparison only
 M3_VERSIONS = ("M3a", "M3c", "M3b")  # order = simplest first (method: tie-break)
 SET_BASE = ("M1d", "M2", "M5", "M5r", "M6", "M7a", "M14", "A22")  # + the chosen M3 version
+# Round 3 freeze (variant B, chosen on 2021-24 pooled): the headline leaves out M1d, M7a and M14,
+# which fire on low-danger days far more than they add on level 3+. They are still scored one by one.
+HEADLINE_DROP = ("M1d", "M7a", "M14")
+HEADLINE_BASE = tuple(k for k in SET_BASE if k not in HEADLINE_DROP)  # + the chosen M3 version
 
 
 def num(b):
@@ -178,14 +183,15 @@ def report(seasons: list[int], out: str, m3: str | None = None) -> int:
         chosen = max(M3_VERSIONS, key=lambda k: (ratio(k), -M3_VERSIONS.index(k)))
         why = "none meets criterion 2; highest ratio of hit rate to guard"
     lines += ["", f"**M3 version {'used' if m3 else 'chosen on these data'}: {chosen}** ({why})."]
-    sset = SET_BASE + (chosen,)
-    hi = [any(f[k] for k in sset) for lv, f in rows if lv is not None and lv >= 3]
+    sset = HEADLINE_BASE + (chosen,)
+    hi =[any(f[k] for k in sset) for lv, f in rows if lv is not None and lv >= 3]
     lo1 = [any(f[k] for k in sset) for lv, f in rows if lv == 1]
     by = {}
     for lv, _f in rows:
         by[lv] = by.get(lv, 0) + 1
     h, l1 = pct(sum(hi), len(hi)), pct(sum(lo1), len(lo1))
-    lines += ["", "## Danger headline (all signals together: " + ", ".join(sset) + ")", "",
+    lines += ["", "## Danger headline (signals together: " + ", ".join(sset)
+              + "; left out since round 3: " + ", ".join(HEADLINE_DROP) + ")", "",
               f"- Level 3+ region-setup-days: at least one signal fires on **{h:.0f} %** ({sum(hi)}/{len(hi)}).",
               f"- Level 1: **{l1:.0f} %** ({sum(lo1)}/{len(lo1)}).",
               f"- Pass (≥ 80 %, level 1 at most half): {'yes' if h >= 80 and l1 <= h / 2 else 'no'}.",

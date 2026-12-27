@@ -78,6 +78,7 @@ Ground rules for every test:
 | EU-1d | 2026-12-10 | European round 1, development: how do the signals do against EAWS bulletins in Greece-like regions, and which M3 version goes forward? | 2021-22; 47 micro-regions (FR Pyrenees and Corsica, ES, Catalonia, Aran, Andorra, RO, SI, Italian Apennines) at their highest point, 8 aspects at 2,000 m (+ 2,300 m where the region reaches it); ECMWF and Tirol ([method](#european-phase-method-fixed-2026-12-06-before-any-european-bulletin-is-read), [scripts](../trial/eu_round.py)) | **No signal passes.** 4,820 region-setup-days scored. Danger headline: a signal fires on **94 %** of level-3+ days but also **80 %** of level-1 days (needs ≤ half). Only M3a, M3c and M5 meet criterion 2 (hit ≥ 2× guard); none reaches 50 % hits. **M3c chosen** (24 % hits, 12 % guard; named aspects 24 vs 2 %) | Versions frozen for round 1's test: M1d, M3c, M7a, the rest unchanged. The signal set fires too widely to separate danger levels; M1d and M7a cut the fire rate but not toward the bulletin's problems (details below) |
 | EU-1t | 2026-12-11 | European round 1, test: do the frozen versions hold on an unseen season? | 2022-23, same 47 regions and setups, versions frozen in `bef5208` before the bulletins were downloaded; scored once ([details](#european-round-1-test-season-2022-23-2026-12-11)) | **No signal passes.** 10,456 region-setup-days scored (Italian regions included). Danger headline: **91 %** of level-3+ days, **61 %** of level-1 days (needs ≤ half). M5, M5r and M6 meet criterion 2; none reaches 50 % hits. **M3c doesn't hold:** 18 % hits vs 12 % guard (development 24 vs 12 %), named aspects 10 vs 5 % | Wet snow's aspect agreement was partly the development season. M6 (42 vs 19 %) is the clearest signal on unseen data. No signal is fit to warn alone. Next: round 2 (develop 2022-23, test 2023-24, ICON-EU added) |
 | EU-2t | 2026-12-12 | European round 2, test: do the same versions (M3 re-picked on 2021-23, M3c again) hold on 2023-24, with ICON-EU added? | 2023-24, 47 regions, ECMWF, Tirol and ICON-EU; frozen in `b8c8684` before the bulletins were downloaded; scored once ([details](#european-round-2-test-season-2023-24-2026-12-12)) | **No signal passes.** 15,929 region-setup-days. Danger headline: **90 %** of level-3+ days, **48 %** of level-1 days: fails by a hair (needs ≤ 45 %). M5, M5r, M6 meet criterion 2 again, none reaches 50 % hits. M3c 22 vs 15 %, named aspects 19 vs 11 %. 110 slope-runs stopped early; ICON-EU lost a whole elevation in 8 regions | Three seasons agree: M5 and M6 are the only signals that fire clearly more on their days; M1d, M7a and M14 don't. The headline is closing in (level 1: 80 → 61 → 48 %). ICON-EU fires least and alone separates danger levels (83 / 31 %), but its runs are the most often cut short |
+| EU-3d | 2026-12-27 | European round 3, development: on 2021-24 pooled, which M3 version, and which headline set separates danger levels? | 2021-22 to 2023-24 pooled, 31,205 region-setup-days; 7 headline variants ([details](#european-round-3-freeze-2026-12-27-before-the-2024-25-bulletins-are-downloaded)) | **M3c again** (21 vs 13 %). Headline without M1d, M7a, M14 (variant B): **84 / 39 %, passes** pooled; the full set gives 91 / 56 % | Frozen for the 2024-25 test: variant B with M3c |
 | 7c-v5 | 2026-12-05 | Does test 7c's result change when broken runs cover the full season (v5 runner)? | Test 7c unchanged (+1.2 °C switch, W2 and 700 hPa drift wind, 144 runs each), v5 runner; **post-hoc on the same 15 bulletins** ([method](#test-7c-v5-method-test-7c-rerun-with-the-v5-runner-fixed-2026-12-05-before-the-run)) | **Same result: no signal passes.** Runs in full: W2 139 (7c: 118), W3 136 (7c: 115); none dropped. WSf: W2 **27 % (chance 11 %)**, W3 **42 % (chance 21 %)**, as in 7c to the point. W2 rule 61–62 % (chance 34 %). 13–19 % of fired slope-days come after a restart | 7c's verdict didn't rest on the broken runs: the cut-short and drift-off runs didn't bias it. The candidate stands (W2 trigger, drift as aspect check), to be scored on 2026-27 with v5 |
 
 ### Test 6 in detail (2026-12-03)
@@ -655,6 +656,28 @@ Danger headline: fires on 90 % of level-3+ region-setup-days (3,047 / 3,384) and
 
 **Round 2 verdict.** No signal passes; versions are not changed after seeing this season. Round 3 develops on 2021-24 and tests on 2024-25. The 2023-24 profiles were deleted after this score.
 
+### European round 3 freeze (2026-12-27, before the 2024-25 bulletins are downloaded)
+
+**M3 re-pick** on the three development seasons pooled (2021-22 to 2023-24, 31,205 region-setup-days; `eu_score.py --season 2021 2022 2023`): none meets criterion 2, the highest ratio wins, **M3c** again (21 vs 13 %).
+
+**Headline variants**, compared on the same pooled seasons with [`trial/eu_headline.py`](../trial/eu_headline.py) (level 3+ / level 1, pass = level 3+ ≥ 80 % and level 1 at most half):
+
+| Variant | Pooled | 2021-22 | 2022-23 | 2023-24 | Pass |
+|---|---|---|---|---|---|
+| A. current set, any signal | 91 / 56 | 94 / 80 | 91 / 61 | 90 / 48 | no |
+| **B. without M1d, M7a, M14** | **84 / 39** | 85 / 65 | 86 / 39 | 83 / 34 | **yes** |
+| C. B without A-22 | 63 / 27 | | | | no |
+| D. current set, ≥ 2 signals | 67 / 26 | | | | no |
+| E. B set, ≥ 2 signals | 52 / 14 | | | | no |
+| F. current set, 2 setups agree | 91 / 50 | | | | no |
+| G. B set, 2 setups agree | 84 / 38 | 80 / 56 | 83 / 32 | 88 / 37 | yes |
+
+**Fix chosen** (user, 2026-12-27): **variant B.** M1d, M7a and M14 fire as often without their problems as with them in every season scored, so in the headline they add level-1 alarms and almost no level-3+ days. G scores the same as B with an extra rule, so the simpler one is taken. B passes pooled but not in 2021-22 alone (65 % on level 1).
+
+**Frozen for round 3's test (2024-25):** headline set M2, M5, M5r, M6, A-22 and M3c; M1d, M7a and M14 still scored one by one but left out of the headline (`HEADLINE_DROP` in `eu_score.py`; checked: the pooled score gives 84 / 39 %, as above). Signals, setups (ECMWF, Tirol, ICON-EU) and the runner unchanged. Scored once with `eu_score.py --season 2024 --m3 M3c`.
+
+**Runner, not a model change:** the 2024-25 run is started as a one-time Windows scheduled task (3 workers), outside Claude Code, which had stopped two runs for low memory. The first attempt (4 workers, 2026-12-15) was stopped after the weather download, before any region finished.
+
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
 **Why.** The diagnostics above suggest two reasons test 7b's drift fires so little. The user chose both changes (2026-12-03). **This is a post-hoc test on the same 15 bulletins** that motivated it: a pass is provisional and must be confirmed on new labels (comparison regions, D-24, or the 2026-27 season).
@@ -703,6 +726,8 @@ Every drift signal fails criterion 1 (≥ 50 % and ≥ 2× chance). Criteria 2 a
 **What it means.** Stronger drift wind isn't a fix: it trades precision for reach at a constant ratio. Any further change to the switch or the wind would be tuning on the same 15 bulletins. The candidate stays as test 7b left it: **W2 as the trigger, drift (WSo with W3, 33 vs 8 % on aspect) as the aspect check**, to be scored on new labels. Ridge wind remains open until station data (A-27).
 
 **Decision (user, 2026-12-04):** the W2 trigger with drift as the aspect check is scored on the **2026-27 season**, with better data: the NOA station archive once access arrives, and the live runs. Not on the comparison regions first. Its method is fixed before the season's bulletins are looked at.
+
+**2026-27 field labels** are collected in [`trial/labels/greece-2026-27.json`](../trial/labels/greece-2026-27.json) as they appear, before the method is fixed (so the method must not be tuned on them). First entry (added 2026-12-14): a skier-triggered wind slab on 9 Dec 2026 in the Lefka Ori, north side, 1,550 m, E-NE lee of a col, after 3 days of cold snowfall and wind turning N-NE to W-SW (Avalanche Safety in Greece). Scoring it needs a Lefka Ori point below the usual 2,000 m slopes.
 
 ## 6. Current settings and thresholds
 

@@ -1,0 +1,38 @@
+{
+  "about": "Greek field labels for the 2026-27 season: observed avalanches and problems, for the wind-slab (M4: W2 trigger, drift as aspect check) test decided 2026-12-04 and later tests. Each entry records what was observed and where it came from; nothing here is a model output. Collected as they appear, before the M4 method is fixed: the method must not be tuned on them (see docs/model-testing.md, test 7c decision).",
+  "events": [
+    {
+      "id": "lefkaori-2026-12-09",
+      "date": "2026-12-09",
+      "time_local": "12:40",
+      "range": "Lefka Ori",
+      "place": "north side of the Lefka Ori, lee side of a col, above the start of a gully",
+      "location_precision": "range and side only; no coordinates given",
+      "elevation_m": 1550,
+      "aspects": ["E", "NE"],
+      "slope_deg": "< 30",
+      "problem": "wind_slab",
+      "avalanche": {
+        "type": "slab",
+        "moisture": "dry",
+        "trigger": "person",
+        "trigger_detail": "skier on the ascent",
+        "size": "small (EAWS size not stated)",
+        "people": {"caught": 1, "buried": 0, "injured": 0, "killed": 0},
+        "carried": "a few metres"
+      },
+      "weather_before": {
+        "snowfall": "3 days of snowfall at below -3 °C: dry powder on a frozen surface",
+        "wind": "strong, turning from N-NE to W-SW",
+        "after": "sun and warming bonded the drifted snow into a wind slab over a weak base"
+      },
+      "notes": "Loading was visibly greater under the col than on the surrounding slopes. Fracture on a slope under 30° above a terrain trap.",
+      "source": {
+        "who": "Avalanche Safety in Greece (Facebook reel), from the skier's own account and video",
+        "url": "https://www.facebook.com/reel/1188453337094462",
+        "read": "2026-12-14"
+      },
+      "uses": ["M4 wind slab, 2026-27 test (E/NE, below 2,000 m: needs a Lefka Ori point at about 1,550 m)"]
+    }
+  ]
+}
