@@ -11,7 +11,7 @@ import { GRAIN, grainBase, grainOf, hardnessIndex } from '../lib/profile.js'
 
 const props = defineProps({ layers: Array, tests: Array, temps: Array, hs: Number })
 
-const AXW = 34, TOP = 34, PH = 300, BOTTOM = TOP + PH, GAP = 22
+const AXW = 34, TOP = 34, PH = 190, BOTTOM = TOP + PH, GAP = 22
 const BAR = '#4f7aa6'
 const HARD = ['F', '4F', '1F', 'P', 'K', 'I']
 
@@ -83,7 +83,7 @@ const width = computed(() => (panels.value.length ? panels.value.at(-1).x + pane
 const ticks = computed(() => {
   const step = hs.value > 200 ? 50 : hs.value > 80 ? 20 : 10
   const out = []
-  for (let d = 0; d <= hs.value - step / 2; d += step) out.push(d)
+  for (let d = 0; d <= hs.value - step * 0.6; d += step) out.push(d)
   return [...out, hs.value]
 })
 const CIRCLED = (n) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `(${n})`)

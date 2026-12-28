@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import MediaGallery from '../components/MediaGallery.vue'
+import QrCode from '../components/QrCode.vue'
 import SimpleProfile from '../components/SimpleProfile.vue'
 import SnowProfileChart from '../components/SnowProfileChart.vue'
 import { shortNotation, testSets } from '../lib/pit.js'
@@ -149,6 +150,7 @@ const precision = computed(() => {
 const mapLink = computed(() => o.value && `https://www.openstreetmap.org/?mlat=${o.value.lat}&mlon=${o.value.lon}#map=14/${o.value.lat}/${o.value.lon}`)
 const pageLink = computed(() => o.value && `${location.origin}${location.pathname}#/obs/${o.value.id}`)
 
+const REPO = 'https://github.com/TrifonasB/Rucksack'
 const fileBase = computed(() => `rucksack-${o.value.observed_at.slice(0, 10)}-${o.value.id.slice(0, 8)}`)
 function printIt() { window.print() }
 function back() { if (window.history.length > 1) router.back(); else router.push(`/obs/${props.id}`) }
@@ -272,7 +274,12 @@ function back() { if (window.history.length > 1) router.back(); else router.push
         <MediaGallery :observation-id="o.id" :expected="o.media_count" />
       </section>
 
-      <footer class="paper-foot muted">{{ t('unverified') }} {{ t('printLicence') }} · {{ pageLink }}</footer>
+      <!-- Credits as two codes: this report online, and the open-source project -->
+      <footer class="paper-foot">
+        <figure><QrCode :text="pageLink" /><figcaption>{{ t('qrReport') }}</figcaption></figure>
+        <figure><QrCode :text="REPO" /><figcaption>Rucksack</figcaption></figure>
+        <p class="muted">{{ t('qrFoot') }}</p>
+      </footer>
     </article>
 
     <div v-if="o" class="paper-tools no-print">
@@ -287,12 +294,16 @@ function back() { if (window.history.length > 1) router.back(); else router.push
 </template>
 
 <style scoped>
-.paper-wrap { min-height: 100vh; background: #e9edf1; padding: 12px 12px 32px; }
+/* Paper colours for the whole page, toolbars included: the app's dark theme would give them white
+   text on the light background */
+.paper-wrap { min-height: 100vh; background: #e9edf1; padding: 12px 12px 32px; color-scheme: light;
+  --bg: #fff; --panel: #f3f5f7; --text: #15202b; --muted: #5b6b7a; --line: #9aa7b3; --accent: #d89b00; --accent-text: #111; --danger: #c62828;
+  color: #15202b; }
+.paper-tools .btn-sm:not(.primary) { background: #fff; }
 .paper-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
   max-width: 820px; margin: 0 auto 12px; }
-/* Paper colours, also for the shared components inside (PitProfile reads these variables) */
 .paper {
-  --bg: #fff; --panel: #f3f5f7; --text: #15202b; --muted: #5b6b7a; --line: #c9d2da; --accent: #d89b00; --danger: #c62828;
+  --line: #c9d2da;
   max-width: 820px; margin: 0 auto; background: #fff; color: #15202b; padding: 28px 32px;
   border-radius: 6px; box-shadow: 0 1px 6px rgba(0, 0, 0, .15); font-size: 14px; line-height: 1.45;
 }
@@ -332,12 +343,16 @@ function back() { if (window.history.length > 1) router.back(); else router.push
 .paper-notes { white-space: pre-wrap; }
 .muted { color: #5b6b7a; }
 .paper-foot { margin-top: 22px; padding-top: 8px; border-top: 1px solid #c9d2da; font-size: 12px; }
-.paper-foot p { margin: 2px 0; }
+.paper-foot { display: flex; align-items: flex-end; gap: 14px; }
+.paper-foot figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #5b6b7a; }
+.paper-foot figure svg { display: block; }
+.paper-foot p { margin: 0 0 0 auto; text-align: right; max-width: 260px; }
 .paper-pit, .paper-media { break-inside: avoid; }
 
 @media print {
   .no-print { display: none !important; }
   .paper-wrap { background: #fff; padding: 0; min-height: 0; }
+  .paper-foot { break-inside: avoid; }
   .paper { box-shadow: none; border-radius: 0; padding: 0; max-width: none; }
   .paper a { color: inherit; text-decoration: none; }
   .no-print-link { display: none; }

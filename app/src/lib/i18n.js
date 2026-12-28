@@ -294,6 +294,8 @@ const T = {
   noReportsWidened: ['Καμία αναφορά τις τελευταίες 7 ημέρες — δείχνει:', 'No reports in the last 7 days — showing:'],
   noReportsSeason: ['Καμία αναφορά αυτή τη σεζόν.', 'No reports this season.'],
   snowProfile: ['Προφίλ χιονιού', 'Snow profile'],
+  qrReport: ['Η αναφορά', 'This report'],
+  qrFoot: ['Αναφορά πεδίου, όχι δελτίο · CC BY 4.0', 'Field report, not a bulletin · CC BY 4.0'],
   fmtFull: ['Πλήρες', 'Full'], fmtSimple: ['Απλό', 'Simple'], reportFormat: ['Μορφή', 'Format'],
   sp_hard: ['Σκληρότητα', 'Hardness'], sp_size: ['Κόκκοι (mm)', 'Grains (mm)'], sp_density: ['Πυκνότητα (kg/m³)', 'Density (kg/m³)'],
   sp_temp: ['Θερμ. (°C)', 'Temp. (°C)'], sp_tests: ['Δοκιμές', 'Tests'],

@@ -14,7 +14,7 @@ const props = defineProps({ layers: Array, tests: Array, temps: Array, hs: Numbe
 
 const HARD = ['F', '4F', '1F', 'P', 'K', 'I']
 
-const W = 830, HX0 = 40, HX1 = 440, AX = 490, TOP = 44, PH = 600, BOTTOM = TOP + PH, H = BOTTOM + 40
+const W = 830, HX0 = 40, HX1 = 440, AX = 490, TOP = 44, PH = 340, BOTTOM = TOP + PH, H = BOTTOM + 40
 const HW = HX1 - HX0
 // Table columns: key, x start, width, header. ⚑ = structural instability flags (lib/profile.js)
 const COLS = [
@@ -26,7 +26,7 @@ const TX1 = 736
 const CIRCLED = (n) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `(${n})`)
 
 const hs = computed(() => props.hs || props.layers.reduce((s, l) => Math.max(s, (l.depthTop ?? 0) + (l.thickness ?? 0)), 0) || 100)
-const hMax = computed(() => Math.max(20, Math.ceil((hs.value * 1.08) / 10) * 10))
+const hMax = computed(() => Math.max(20, Math.ceil((hs.value * 1.04) / 10) * 10))
 const y = (h) => BOTTOM - (h / hMax.value) * PH
 const yDepth = (d) => y(hs.value - d)
 
@@ -37,7 +37,7 @@ function hardIndex(h) {
 }
 
 // Table rows follow the layers but are at least MIN tall; connectors join the two where they differ
-const MIN = 18
+const MIN = 15
 const rows = computed(() => {
   const out = props.layers.map((l) => {
     const top = yDepth(l.depthTop ?? 0), bot = yDepth((l.depthTop ?? 0) + (l.thickness ?? 0))
