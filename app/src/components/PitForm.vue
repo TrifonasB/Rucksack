@@ -3,7 +3,7 @@
      density, and tests CT / RB / PST and the fracture character. CAAML v6 on send.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed } from 'vue'
 import PitColumn from './PitColumn.vue'
 import { t } from '../lib/i18n.js'
 import {
@@ -39,26 +39,20 @@ function toggleDeep() {
   if (pit.deep) pit.hs = null
 }
 
-// Layer boundaries, for picking a fracture depth instead of typing it
+// Every depth where one layer changes to the next, for picking a fracture depth instead of typing it
+// (the bottom of the last layer too: a fracture can run on the ground)
 const boundaries = computed(() => {
   let d = 0
   const out = []
   for (const l of pit.layers) { d += l.thickness || 0; if (l.thickness) out.push(d) }
-  return out
+  return [...new Set(out)]
 })
-
-// "A test fractured here" from a layer: a new test at that depth, scrolled into view
-const testsBox = ref(null)
-async function addTestAt(depth) {
-  pit.tests.push({ ...newTest('ECT'), depth })
-  await nextTick()
-  testsBox.value?.querySelectorAll('.r-sub')?.[pit.tests.length - 1]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-}
 
 const sum = computed(() => ({
   hs: pit.deep ? `2 m+${pit.pitDepth ? ` · ${t('pitDepthShort')} ${pit.pitDepth} cm` : ''}` : pit.hs != null ? `${pit.hs} cm` : '',
   layers: pit.layers.length ? `${pit.layers.length} · Σ ${layerSum.value} cm` : '',
-  tests: pit.tests.flatMap(testResults).map(testLabel).filter((x) => x && !x.startsWith('?')).join(' · '),
+  // Only tests with a result: a picked type alone is not repeated in the header
+  tests: pit.tests.flatMap(testResults).filter((x) => x.code).map(testLabel).filter((x) => x && !x.startsWith('?')).join(' · '),
   temps: pit.temps.length ? String(pit.temps.length) : '',
 }))
 </script>
@@ -101,7 +95,7 @@ const sum = computed(() => ({
 
     <!-- Expert mode: the layer-first column (O-41) -->
     <FormSection v-if="draft.detailed" icon="pit" :title="t('layers')" :summary="sum.layers">
-      <PitColumn :pit="pit" @add-test="addTestAt" />
+      <PitColumn :pit="pit" />
     </FormSection>
 
     <FormSection v-else icon="pit" :title="t('layers')" :summary="sum.layers">
@@ -129,7 +123,7 @@ const sum = computed(() => ({
       <button type="button" class="r-add" @click="pit.layers.push(newLayer())"><Icon name="plus" size="16" />{{ t('addLayerShort') }}</button>
     </FormSection>
 
-    <FormSection icon="test" :title="t('tests')" :summary="sum.tests"><div ref="testsBox">
+    <FormSection icon="test" :title="t('tests')" :summary="sum.tests"><div>
       <div v-for="(x, i) in pit.tests" :key="i" class="r-sub">
         <div v-if="TEST_TYPES.length > 1 || pit.tests.length > 1" class="r-sub-head">
           <div v-if="TEST_TYPES.length > 1" class="opts opts-4 r-grow">
@@ -152,12 +146,16 @@ const sum = computed(() => ({
             <input class="r-input" type="number" inputmode="numeric" :value="x.cut ?? ''" @change="num(x, 'cut', $event)" /></label>
           <label v-if="x.type === 'PST'" class="r-field"><span>{{ t('columnLength') }}</span>
             <input class="r-input" type="number" inputmode="numeric" :value="x.column ?? ''" @change="num(x, 'column', $event)" /></label>
-          <label class="r-field"><span>{{ t('depthCm') }}</span>
+          <label v-if="!boundaries.length" class="r-field"><span>{{ t('depthCm') }}</span>
             <input class="r-input" type="number" inputmode="numeric" min="0" :value="x.depth ?? ''" @change="num(x, 'depth', $event)" /></label>
         </div>
-        <!-- The depth picked from the layer boundaries; typing stays possible for one in between -->
-        <div v-if="boundaries.length && !NO_FAILURE.includes(x.code)" class="r-bounds">
-          <button v-for="b in boundaries" :key="b" type="button" :class="['opt', { on: x.depth === b }]" @click="x.depth = b">{{ b }}</button>
+        <!-- With layers: the depth field offers every layer change as a quick pick; typing stays possible -->
+        <div v-if="boundaries.length && !NO_FAILURE.includes(x.code)" class="r-depth">
+          <span class="r-label">{{ t('depthCm') }} · {{ t('layerChanges') }}</span>
+          <div class="r-bounds">
+            <input class="r-input" type="number" inputmode="numeric" min="0" :aria-label="t('depthCm')" :value="x.depth ?? ''" @change="num(x, 'depth', $event)" />
+            <button v-for="b in boundaries" :key="b" type="button" :class="['opt', { on: x.depth === b }]" @click="x.depth = b">{{ b }}</button>
+          </div>
         </div>
         <template v-if="draft.detailed && (x.type === 'CT' || x.type === 'ECT')">
           <p class="r-label">{{ t('fracture') }}</p>
@@ -166,7 +164,6 @@ const sum = computed(() => ({
               @click="pick(x, 'fracture', f)">{{ f }}</button>
           </div>
         </template>
-        <p class="test-label">{{ testLabel(x) }}</p>
 
         <!-- Further fractures in the same column (ECTN2@31, ECTN9@24, …) -->
         <template v-if="canAddFracture(x)">
@@ -182,17 +179,20 @@ const sum = computed(() => ({
             <div class="r-row">
               <label v-if="x.type !== 'RB' && !NO_TAPS.includes(f.code)" class="r-field"><span>{{ t('taps') }}</span>
                 <input class="r-input" type="number" inputmode="numeric" min="0" max="35" :value="f.taps ?? ''" @change="num(f, 'taps', $event)" /></label>
-              <label class="r-field"><span>{{ t('depthCm') }}</span>
+              <label v-if="!boundaries.length" class="r-field"><span>{{ t('depthCm') }}</span>
                 <input class="r-input" type="number" inputmode="numeric" min="0" :value="f.depth ?? ''" @change="num(f, 'depth', $event)" /></label>
             </div>
-            <div v-if="boundaries.length" class="r-bounds">
-              <button v-for="b in boundaries" :key="b" type="button" :class="['opt', { on: f.depth === b }]" @click="f.depth = b">{{ b }}</button>
+            <div v-if="boundaries.length" class="r-depth">
+              <span class="r-label">{{ t('depthCm') }} · {{ t('layerChanges') }}</span>
+              <div class="r-bounds">
+                <input class="r-input" type="number" inputmode="numeric" min="0" :aria-label="t('depthCm')" :value="f.depth ?? ''" @change="num(f, 'depth', $event)" />
+                <button v-for="b in boundaries" :key="b" type="button" :class="['opt', { on: f.depth === b }]" @click="f.depth = b">{{ b }}</button>
+              </div>
             </div>
             <div v-if="draft.detailed && (x.type === 'CT' || x.type === 'ECT')" class="opts opts-5">
               <button v-for="fc in FRACTURE" :key="fc" type="button" :class="['opt', { on: f.fracture === fc }]"
                 @click="pick(f, 'fracture', fc)">{{ fc }}</button>
             </div>
-            <p class="test-label">{{ testLabel({ ...f, type: x.type }) }}</p>
           </div>
           <button type="button" class="r-add r-add-sm" @click="(x.more ||= []).push(newFracture(x))">
             <Icon name="plus" size="16" />{{ t('addFracture') }}</button>

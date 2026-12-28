@@ -13,7 +13,6 @@ import { GRAIN, grainBase, hardnessIndex } from '../lib/profile.js'
 import Icon from './Icon.vue'
 
 const props = defineProps({ pit: Object })
-const emit = defineEmits(['add-test'])
 const pit = props.pit
 const editing = ref(pit.layers.length === 1 && !pit.layers[0].thickness ? 0 : null)
 
@@ -185,9 +184,8 @@ function remove(i) {
             <label class="r-field"><span>{{ t('pcTempTop') }}</span>
               <input class="r-input pc-temp" type="number" inputmode="decimal" step="0.1" max="0" :value="r.l.tempTop ?? ''" @change="num(r.l, 'tempTop', $event)" /></label>
 
-            <div class="pc-tests">
-              <span v-if="fracsIn(r).length" class="pc-tests-at">{{ t('pcFracturedHere') }}: {{ fracText(fracsIn(r)) }}</span>
-              <button type="button" class="r-add r-add-sm" @click="emit('add-test', r.top)"><Icon name="plus" size="16" />{{ t('pcAddTestHere') }}</button>
+            <div v-if="fracsIn(r).length" class="pc-tests">
+              <span class="pc-tests-at">{{ t('pcFracturedHere') }}: {{ fracText(fracsIn(r)) }}</span>
             </div>
 
             <div class="pc-actions">

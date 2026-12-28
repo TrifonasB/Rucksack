@@ -55,7 +55,7 @@ const T = {
   pcDescribed: ['περιγραμμένα', 'described'], pcOver: ['περισσότερα από το ύψος χιονιού', 'more than the snow depth'],
   pcFractured: ['θραύση', 'fractured'], pcTop: ['πάνω', 'top'], pcThinner: ['Λεπτότερο', 'Thinner'], pcThicker: ['Παχύτερο', 'Thicker'],
   pcEndsAt: ['τελειώνει στα', 'ends at'], pcTempTop: ['Θερμοκρασία στην κορυφή του στρώματος (°C)', 'Temperature at the top of the layer (°C)'],
-  pcFracturedHere: ['Θραύση σε αυτό το στρώμα', 'Fractured at this layer'], pcAddTestHere: ['Δοκιμή με θραύση εδώ', 'A test fractured here'],
+  pcFracturedHere: ['Θραύση σε αυτό το στρώμα', 'Fractured at this layer'], layerChanges: ['ή αλλαγή στρώματος', 'or a layer change'],
   pcMove: ['Μετακίνηση (σύρετε ή ↑ ↓)', 'Move (drag or ↑ ↓)'], pcDone: ['Έτοιμο', 'Done'],
   pcNextFrom: ['Επόμενο στρώμα από', 'Next layer from'], pcNotDescribed: ['χωρίς περιγραφή', 'not described'],
   reportModeLabel: ['Τρόπος αναφοράς', 'Report mode'],

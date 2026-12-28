@@ -480,7 +480,11 @@ a.acct-row { text-decoration: none; }
 .hs-deep-row { display: flex; align-items: center; gap: 8px; }
 .hs-deep-row .r-input { width: 96px; flex-shrink: 0; }
 .hh-note { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--accent); }
-.r-bounds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* Fracture depth with layers: the typed field first, then every layer change as a quick pick */
+.r-depth { margin-top: 10px; }
+.r-depth .r-label { margin: 0 0 6px; }
+.r-bounds { display: flex; flex-wrap: wrap; gap: 6px; }
+.r-bounds .r-input { width: 76px; flex: 0 0 auto; }
 .r-bounds .opt { min-width: 48px; }
 .r-mode { display: flex; }
 .r-mode button { flex: 1; min-height: 38px; }
