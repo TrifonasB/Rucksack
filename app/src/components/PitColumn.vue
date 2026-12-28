@@ -71,14 +71,33 @@ function addLayer() {
   pit.layers.push(l)
   editing.value = pit.layers.length - 1
 }
-function split(i) {
-  const l = pit.layers[i]
-  const half = Math.max(1, Math.floor((l.thickness || 2) / 2))
-  const copy = { ...JSON.parse(JSON.stringify(l)), thickness: (l.thickness || 2) - half, tempTop: null }
-  l.thickness = half
-  pit.layers.splice(i + 1, 0, copy)
-  editing.value = i + 1
+// Reordering: drag a layer by its handle (or press ↑ / ↓ on it). A layer missed on the way down is
+// added at the bottom and dragged into place. Depths follow the new order; fractures stay at their
+// depth.
+const list = ref(null)
+const dragging = ref(null)
+function move(from, to) {
+  if (to < 0 || to >= pit.layers.length || from === to) return
+  const [l] = pit.layers.splice(from, 1)
+  pit.layers.splice(to, 0, l)
+  if (editing.value === from) editing.value = to
+  else if (editing.value === to) editing.value = from
+  if (dragging.value === from) dragging.value = to
 }
+function dragStart(i, e) {
+  dragging.value = i
+  try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* no capture: moves still follow the pointer over the list */ }
+}
+function dragMove(e) {
+  const i = dragging.value
+  if (i == null) return
+  const els = list.value?.querySelectorAll(':scope > .pc-row')
+  if (!els) return
+  const mid = (el) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2 }
+  if (els[i - 1] && e.clientY < mid(els[i - 1])) move(i, i - 1)
+  else if (els[i + 1] && e.clientY > mid(els[i + 1])) move(i, i + 1)
+}
+function dragEnd() { dragging.value = null }
 function remove(i) {
   pit.layers.splice(i, 1)
   editing.value = null
@@ -99,16 +118,21 @@ function remove(i) {
       <b v-for="(y, k) in stripFracs" :key="'f' + k" class="pc-sf" :style="{ top: `${y}%` }"></b>
     </div>
 
-    <ol class="pc-list">
+    <ol ref="list" class="pc-list">
       <template v-for="r in rows" :key="r.i">
         <li v-if="r.top > 0 && fracsAt(r.top).length" class="pc-frac"><span>{{ fracText(fracsAt(r.top)) }} · {{ r.top }} cm</span></li>
-        <li :class="['pc-row', { open: editing === r.i, hit: fracsIn(r).length }]">
-          <button type="button" class="pc-head" :aria-expanded="editing === r.i" @click="editing = editing === r.i ? null : r.i">
-            <span class="pc-l1"><b>{{ r.top }}–{{ r.bottom }} cm</b>
-              <span v-if="fracsIn(r).length" class="pc-tag">{{ t('pcFractured') }}</span>
-              <span v-else-if="r.l.tempTop != null" class="fine">{{ t('pcTop') }} {{ r.l.tempTop }} °C</span></span>
-            <span class="pc-l2"><b>{{ r.l.hardness || '–' }}</b><template v-if="summary(r.l)"> · {{ summary(r.l) }}</template></span>
-          </button>
+        <li :class="['pc-row', { open: editing === r.i, hit: fracsIn(r).length, drag: dragging === r.i }]">
+          <div class="pc-top">
+            <button type="button" class="pc-head" :aria-expanded="editing === r.i" @click="editing = editing === r.i ? null : r.i">
+              <span class="pc-l1"><b>{{ r.top }}–{{ r.bottom }} cm</b>
+                <span v-if="fracsIn(r).length" class="pc-tag">{{ t('pcFractured') }}</span>
+                <span v-else-if="r.l.tempTop != null" class="fine">{{ t('pcTop') }} {{ r.l.tempTop }} °C</span></span>
+              <span class="pc-l2"><b>{{ r.l.hardness || '–' }}</b><template v-if="summary(r.l)"> · {{ summary(r.l) }}</template></span>
+            </button>
+            <button v-if="rows.length > 1" type="button" class="pc-grip" :aria-label="t('pcMove')" :title="t('pcMove')"
+              @pointerdown.prevent="dragStart(r.i, $event)" @pointermove="dragMove" @pointerup="dragEnd" @pointercancel="dragEnd"
+              @keydown.up.prevent="move(r.i, r.i - 1)" @keydown.down.prevent="move(r.i, r.i + 1)"><Icon name="grip" size="20" /></button>
+          </div>
 
           <div v-if="editing === r.i" class="pc-edit">
             <div class="pc-thick">
@@ -168,7 +192,6 @@ function remove(i) {
 
             <div class="pc-actions">
               <button type="button" class="btn-sm danger" :aria-label="t('remove')" @click="remove(r.i)"><Icon name="trash" size="16" /></button>
-              <button type="button" class="btn-sm" @click="split(r.i)">{{ t('pcSplit') }}</button>
               <button type="button" class="btn-sm primary" @click="editing = null">{{ t('pcDone') }}</button>
             </div>
           </div>
@@ -201,7 +224,12 @@ function remove(i) {
 .pc-row { border-radius: 10px; background: var(--bg); border: 1px solid transparent; }
 .pc-row.hit { border-color: var(--accent); }
 .pc-row.open { border-color: var(--line); }
-.pc-head { width: 100%; min-height: 52px; padding: 6px 10px; border: 0; background: transparent; color: var(--text); text-align: left;
+.pc-top { display: flex; align-items: stretch; }
+.pc-grip { width: 44px; flex-shrink: 0; border: 0; background: transparent; color: var(--muted); cursor: grab; touch-action: none;
+  display: flex; align-items: center; justify-content: center; border-radius: 0 10px 10px 0; }
+.pc-grip:active { cursor: grabbing; color: var(--text); }
+.pc-row.drag { border-color: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+.pc-head { flex: 1; min-width: 0; width: 100%; min-height: 52px; padding: 6px 10px; border: 0; background: transparent; color: var(--text); text-align: left;
   display: flex; flex-direction: column; justify-content: center; gap: 2px; cursor: pointer; font: inherit; }
 .pc-l1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-sm); }
 .pc-l2 { font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -56,7 +56,7 @@ const T = {
   pcFractured: ['θραύση', 'fractured'], pcTop: ['πάνω', 'top'], pcThinner: ['Λεπτότερο', 'Thinner'], pcThicker: ['Παχύτερο', 'Thicker'],
   pcEndsAt: ['τελειώνει στα', 'ends at'], pcTempTop: ['Θερμοκρασία στην κορυφή του στρώματος (°C)', 'Temperature at the top of the layer (°C)'],
   pcFracturedHere: ['Θραύση σε αυτό το στρώμα', 'Fractured at this layer'], pcAddTestHere: ['Δοκιμή με θραύση εδώ', 'A test fractured here'],
-  pcSplit: ['Διαίρεση στα δύο', 'Split in two'], pcDone: ['Έτοιμο', 'Done'],
+  pcMove: ['Μετακίνηση (σύρετε ή ↑ ↓)', 'Move (drag or ↑ ↓)'], pcDone: ['Έτοιμο', 'Done'],
   pcNextFrom: ['Επόμενο στρώμα από', 'Next layer from'], pcNotDescribed: ['χωρίς περιγραφή', 'not described'],
   reportModeLabel: ['Τρόπος αναφοράς', 'Report mode'],
   modeSimple: ['Απλή', 'Simple'], modeExpert: ['Επιστημονική', 'Expert'],
