@@ -25,6 +25,7 @@ Usage:  .venv/Scripts/python trial/eu_bulletins.py --season 2021 [--sample 2022-
 """
 
 import argparse
+import http.client
 import json
 import os
 import sys
@@ -65,7 +66,7 @@ def download(day: date, provider: str, season: int):
             if attempt == 4:
                 raise
             time.sleep(20 * (attempt + 1))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError, http.client.HTTPException):  # incl. cut-off reads
             if attempt == 4:
                 raise
             time.sleep(20 * (attempt + 1))
