@@ -80,6 +80,7 @@ Ground rules for every test:
 | EU-2t | 2026-12-12 | European round 2, test: do the same versions (M3 re-picked on 2021-23, M3c again) hold on 2023-24, with ICON-EU added? | 2023-24, 47 regions, ECMWF, Tirol and ICON-EU; frozen in `b8c8684` before the bulletins were downloaded; scored once ([details](#european-round-2-test-season-2023-24-2026-12-12)) | **No signal passes.** 15,929 region-setup-days. Danger headline: **90 %** of level-3+ days, **48 %** of level-1 days: fails by a hair (needs ≤ 45 %). M5, M5r, M6 meet criterion 2 again, none reaches 50 % hits. M3c 22 vs 15 %, named aspects 19 vs 11 %. 110 slope-runs stopped early; ICON-EU lost a whole elevation in 8 regions | Three seasons agree: M5 and M6 are the only signals that fire clearly more on their days; M1d, M7a and M14 don't. The headline is closing in (level 1: 80 → 61 → 48 %). ICON-EU fires least and alone separates danger levels (83 / 31 %), but its runs are the most often cut short |
 | EU-3d | 2026-12-27 | European round 3, development: on 2021-24 pooled, which M3 version, and which headline set separates danger levels? | 2021-22 to 2023-24 pooled, 31,205 region-setup-days; 7 headline variants ([details](#european-round-3-freeze-2026-12-27-before-the-2024-25-bulletins-are-downloaded)) | **M3c again** (21 vs 13 %). Headline without M1d, M7a, M14 (variant B): **84 / 39 %, passes** pooled; the full set gives 91 / 56 % | Frozen for the 2024-25 test: variant B with M3c |
 | EU-3t | 2026-12-28 | European round 3, test: does variant B with M3c hold on 2024-25? | 2024-25, 47 regions, ECMWF, Tirol and ICON-EU; frozen in `fb49d15` before the bulletins were downloaded; scored once ([details](#european-round-3-test-season-2024-25-2026-12-28)) | **No signal passes; the headline fails:** 78 % of level-3+ days, 41 % of level-1 days (18,495 region-setup-days). M5, M5r meet criterion 2 again; M6 no longer does (26 vs 24 %). M3c 20 vs 11 %, aspects 20 vs 5 %. 33 slope-runs stopped early (110 last season) | Variant B didn't carry over: level 3+ dropped under 80 % for the first time. M3c and M5 are the only signals that hold across seasons. Next: final freeze on 2021-25, then the 2025-26 gold test |
+| EU-4d | 2026-12-28 | European final freeze: with misses counting more than false alarms (user), which headline goes to the gold test? | 2021-22 to 2024-25 pooled; 13 combinations, including setup roles and a core set ([details](#european-final-freeze-2026-12-28-before-the-2025-26-bulletins-are-downloaded)) | **Variant I** (round 3's signal set, any setup flags the region-day): **91 %** of level-3+ and **99 %** of level-4+ region-days flagged, **55 %** of level-1. Setup roles and the core set miss a third or more of level-3+ days | Frozen for the 2025-26 gold test with a conservative headline rule: level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 at most two-thirds of level 3+ |
 | 7c-v5 | 2026-12-05 | Does test 7c's result change when broken runs cover the full season (v5 runner)? | Test 7c unchanged (+1.2 °C switch, W2 and 700 hPa drift wind, 144 runs each), v5 runner; **post-hoc on the same 15 bulletins** ([method](#test-7c-v5-method-test-7c-rerun-with-the-v5-runner-fixed-2026-12-05-before-the-run)) | **Same result: no signal passes.** Runs in full: W2 139 (7c: 118), W3 136 (7c: 115); none dropped. WSf: W2 **27 % (chance 11 %)**, W3 **42 % (chance 21 %)**, as in 7c to the point. W2 rule 61–62 % (chance 34 %). 13–19 % of fired slope-days come after a restart | 7c's verdict didn't rest on the broken runs: the cut-short and drift-off runs didn't bias it. The candidate stands (W2 trigger, drift as aspect check), to be scored on 2026-27 with v5 |
 
 ### Test 6 in detail (2026-12-03)
@@ -726,6 +727,38 @@ Danger headline: fires on 90 % of level-3+ region-setup-days (3,047 / 3,384) and
 - Accidents not yet placed or scored.
 
 **Round 3 verdict.** No signal passes and the headline fails; versions are not changed after seeing this season. The final freeze develops on 2021-25 and is tested once on 2025-26 (the gold test). The 2024-25 profiles were deleted after this score.
+
+### European final freeze (2026-12-28, before the 2025-26 bulletins are downloaded)
+
+**Principle** (user, 2026-12-28): **the model must be conservative: a missed dangerous day can be devastating, a false alarm is not, so false alarms are preferred over misses.** Rounds 1-3 judged the headline with a balanced rule (level 3+ ≥ 80 %, level 1 at most half), which treats both errors alike. The headline rule is changed accordingly, **before** the gold season is opened. The per-signal criteria (section 2) are unchanged.
+
+**Combinations compared on 2021-25 pooled** ([`trial/eu_headline.py`](../trial/eu_headline.py); level 3+ / level 1, then level 3+ by season):
+
+| Variant | Pooled | Level 4+ flagged | 21-22 | 22-23 | 23-24 | 24-25 |
+|---|---|---|---|---|---|---|
+| A. all signals, any of them, per setup-day | 91 / 58 % | 99 % | 94 | 91 | 90 | 90 |
+| B. round 3 freeze, per setup-day | 82 / 40 % | 96 % | 85 | 86 | 83 | 78 |
+| F. all signals, 2 setups agree | 92 / 54 % | 99 % | 90 | 88 | 94 | 95 |
+| G. B set, 2 setups agree | 84 / 40 % | 98 % | 80 | 83 | 88 | 84 |
+| H. all signals, any setup | 97 / 79 % | 100 % | 98 | 95 | 98 | 98 |
+| **I. B set, any setup** | **91 / 55 %** | **99 %** | **90** | **90** | **93** | **91** |
+| 1a. ICON-EU alone, B set (2023-25 only) | 68 / 20 % | | | | 74 | 63 |
+| 1b. ICON-EU, confirmed by ECMWF or Tirol | 66 / 17 % | | | | 72 | 62 |
+| 1c. ICON-EU, or ECMWF and Tirol both | 87 / 44 % | | | | 90 | 86 |
+| 2a. core set (M2, M3c, M5, M5r; A-22 or M6 only with another) | 61 / 28 % | | 61 | 60 | 65 | 57 |
+| 2b. 2a, 2 setups agree | 58 / 26 % | | 53 | 54 | 66 | 58 |
+
+Options 1 (setup roles) and 2 (a core set) were defined before they were run; neither meets the old rule, and both miss a third or more of level-3+ days, so neither suits a conservative model. Every variant trades level-3+ catch against level-1 alarms; none does both well.
+
+**Frozen for the gold test (2025-26):**
+- **Headline: variant I.** A region-day is flagged when at least one of M2, M5, M5r, M6, A-22 or M3c fires on any slope-point in **any** of the three setups (ECMWF, Tirol, ICON-EU). M1d, M7a and M14 stay out of it and are still scored one by one.
+- **Headline pass rule, all three:** (1) level-3+ region-days flagged ≥ 90 %; (2) level-4+ region-days flagged ≥ 98 %; (3) level-1 region-days flagged at most two-thirds of the level-3+ rate (so that "always on" can't pass).
+- Signals, M3c, setups and the per-signal criteria unchanged. `eu_score.py --season 2025 --m3 M3c` reports this headline first and the rounds 1-3 headline for reference (checked: on 2021-25 it gives 91 % / 99 % / 55 %, pass, and the old headline 82 / 40 %, both as above).
+- On 2021-25 variant I passes pooled; by season it meets (1) and (2) every season but (3) only in 2022-23 and 2023-24 (level 1 at 73 % and 62 % in 2021-22 and 2024-25), so the gold test is not a formality.
+
+**What the headline then means for Rucksack:** "danger can't be ruled out" rather than "danger". It is on for about half of level-1 days; its silence is the informative part: on 2021-25 only 9 % of level-3+ and 1 % of level-4+ region-days pass without a flag. Wording in the app must say this.
+
+**Runner for the gold run:** each slope as its own SNOWPACK process (noted above), first checked on one region against its existing output; if the outputs differ, the gold run uses the current runner.
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 

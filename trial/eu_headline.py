@@ -75,17 +75,75 @@ def agree(rows, sset, need=2):
     return [(lv, flagged >= min(need, n)) for lv, n, flagged in by.values()]
 
 
+ICON = "icon_eu_iswr_p1.2"
+ECMWF = ("ecmwf_ifs_iswr_p1.2", "ecmwf_ifs_tirol_p1.2")
+CORE = ("M2", "M3c", "M5", "M5r")  # final-freeze option 2: signals that count on their own
+PAIRED = ("A22", "M6")             # count only when another signal of the set agrees
+
+
+def core(rows, m3):
+    """Option 2 (region-setup-day): any core signal, or A-22 / M6 together with another set signal."""
+    c = tuple(m3 if s == "M3c" else s for s in CORE)
+    out = []
+    for *_x, lv, keys in rows:
+        hit = any(s in keys for s in c)
+        if not hit:
+            n = sum(1 for s in c + PAIRED if s in keys)
+            hit = any(s in keys for s in PAIRED) and n >= 2
+        out.append((lv, hit))
+    return out
+
+
+def by_day(rows, flag):
+    """{(season, region, day): [level, {setup: flagged}]} with flag(keys) -> bool."""
+    by = {}
+    for se, r, d, n, lv, keys in rows:
+        by.setdefault((se, r, d), [lv, {}])[1][n] = flag(keys)
+    return by
+
+
+def icon_roles(rows, sset, mode):
+    """Option 1 (region-day, ICON seasons only).
+    'alone': ICON flags.  'confirm': ICON flags and ECMWF or Tirol flags too.
+    'or': ICON flags, or ECMWF and Tirol both flag."""
+    out = []
+    for lv, f in by_day(rows, lambda keys: any(s in keys for s in sset)).values():
+        if ICON not in f:
+            continue
+        e = [f.get(x, False) for x in ECMWF]
+        hit = {"alone": f[ICON], "confirm": f[ICON] and any(e), "or": f[ICON] or all(e)}[mode]
+        out.append((lv, hit))
+    return out
+
+
+def final_cases(m3):
+    """Final freeze (fixed 2026-12-28 before running, on 2021-25): option 1, setup roles; option 2, core set."""
+    full = SET_BASE + (m3,)
+    lean = tuple(s for s in full if s not in DROP_DEAD)
+    return [
+        ("B. frozen in round 3 (any of " + ", ".join(lean) + ")", lambda rs: per_setup(rs, lean, 1)),
+        ("1a. ICON-EU alone, B set (region-day)", lambda rs: icon_roles(rs, lean, "alone")),
+        ("1b. ICON-EU flags, ECMWF or Tirol confirms", lambda rs: icon_roles(rs, lean, "confirm")),
+        ("1c. ICON-EU flags, or ECMWF and Tirol both flag", lambda rs: icon_roles(rs, lean, "or")),
+        ("2a. core: any of M2, M3c, M5, M5r; A-22 or M6 only with another", lambda rs: core(rs, m3)),
+        ("2b. 2a, 2 setups agree (region-day)",
+         lambda rs: [(lv, sum(f.values()) >= min(2, len(f))) for lv, f in by_day(
+             rs, lambda keys: core([(0, 0, 0, 0, None, keys)], m3)[0][1]).values()]),
+    ]
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", type=int, nargs="+", required=True)
     ap.add_argument("--m3", required=True)
+    ap.add_argument("--final", action="store_true", help="the final-freeze options (2021-25)")
     a = ap.parse_args()
     rows = collect(a.season)
     full = SET_BASE + (a.m3,)
     lean = tuple(s for s in full if s not in DROP_DEAD)
     no22 = tuple(s for s in lean if s != "A22")
-    cases = [
+    cases = final_cases(a.m3) if a.final else [
         ("A. current: any of " + ", ".join(full), lambda rs: per_setup(rs, full, 1)),
         ("B. without M1d, M7a, M14", lambda rs: per_setup(rs, lean, 1)),
         ("C. B without A-22", lambda rs: per_setup(rs, no22, 1)),
@@ -93,6 +151,8 @@ def main() -> int:
         ("E. B set, at least 2 signals", lambda rs: per_setup(rs, lean, 2)),
         ("F. current set, 2 setups agree (region-day)", lambda rs: agree(rs, full)),
         ("G. B set, 2 setups agree (region-day)", lambda rs: agree(rs, lean)),
+        ("H. current set, any setup (region-day)", lambda rs: agree(rs, full, need=1)),
+        ("I. B set, any setup (region-day)", lambda rs: agree(rs, lean, need=1)),
     ]
     head = "| Variant | Pooled: level 3+ / level 1 | Pass | " + " | ".join(
         f"{s}-{(s + 1) % 100:02d}" for s in a.season) + " |"
@@ -102,11 +162,19 @@ def main() -> int:
     for label, fn in cases:
         h, l, nh, nl = rates(fn(rows))
         ok = "yes" if h >= 80 and l <= h / 2 else "no"
-        seas = []
+        seas, passed, scored = [], 0, 0
         for s in a.season:
-            hs, ls, *_x = rates(fn([r for r in rows if r[0] == s]))
+            hs, ls, nhs, _n = rates(fn([r for r in rows if r[0] == s]))
+            if not nhs:
+                seas.append("–")
+                continue
+            scored += 1
+            passed += hs >= 80 and ls <= hs / 2
             seas.append(f"{hs:.0f} / {ls:.0f} %")
-        print(f"| {label} | {h:.0f} / {l:.0f} % (n = {nh} / {nl}) | {ok} | " + " | ".join(seas) + " |")
+        f4 = [f for lv, f in fn(rows) if lv is not None and lv >= 4]
+        l4 = f"{100.0 * sum(f4) / len(f4):.0f} % of {len(f4)}" if f4 else "–"
+        print(f"| {label} | {h:.0f} / {l:.0f} % (n = {nh} / {nl}); level 4+: {l4} | {ok} ({passed}/{scored} seasons) | "
+              + " | ".join(seas) + " |")
     return 0
 
 

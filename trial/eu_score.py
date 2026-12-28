@@ -17,6 +17,9 @@ Implements docs/model-testing.md, "European phase method", sections 3 and 4.
     any slope-point, against the same on level-1 days. Since the round 3 freeze the set leaves out
     M1d, M7a and M14 (HEADLINE_DROP).
   Pass: hit >= 50 %, hit >= 2x guard, named > other; headline >= 80 % and level-1 share <= half.
+  Final headline (frozen 2026-12-28 for the 2025-26 gold test; misses count more than false alarms):
+    per region-day, flagged when any signal of the set fires in any model setup; pass when level 3+
+    >= 90 %, level 4+ >= 98 % and level 1 at most two-thirds of the level 3+ rate (final_headline).
 
 Usage:  .venv/Scripts/python trial/eu_score.py --season 2021 [2022 ...] [--m3 M3c] [--out runs/eu/score-2021.md]
         Several seasons are pooled (development); --m3 fixes the frozen M3 version (test seasons).
@@ -127,7 +130,7 @@ def _score_season(season: int, sigs: list, acc: dict, rows: list, setup: str | N
                 lv = danger(entry, p["elevations"])
                 probs = [(t, lo, up, set(asp)) for t, lo, up, asp, _per in entry["problems"]]
                 fired_any = {k: any((v or {}).get(k) for v in per.values()) for k in sigs}
-                rows.append((lv, fired_any))
+                rows.append((lv, fired_any, (season, p["id"], day)))
                 for k in sigs:
                     mine = [pr for pr in probs if pr[0] in MAP[k]]
                     if not mine:
@@ -153,6 +156,22 @@ def _score_season(season: int, sigs: list, acc: dict, rows: list, setup: str | N
 
 def pct(a, b):
     return 100.0 * a / b if b else float("nan")
+
+
+def final_headline(rows: list, sset: tuple) -> dict:
+    """Final freeze (2026-12-28): unit is the region-day, flagged when any setup flags it.
+    Pass: level 3+ >= 90 %, level 4+ >= 98 %, level 1 at most two-thirds of the level 3+ rate."""
+    by = {}
+    for lv, f, key in rows:
+        e = by.setdefault(key, [lv, False])
+        e[1] |= any(f[k] for k in sset)
+    days = list(by.values())
+    c3 = [x for lv, x in days if lv is not None and lv >= 3]
+    c4 = [x for lv, x in days if lv is not None and lv >= 4]
+    c1 = [x for lv, x in days if lv == 1]
+    h3, h4, l1 = pct(sum(c3), len(c3)), pct(sum(c4), len(c4)), pct(sum(c1), len(c1))
+    return {"h3": h3, "h4": h4, "l1": l1, "n3": (sum(c3), len(c3)), "n4": (sum(c4), len(c4)),
+            "n1": (sum(c1), len(c1)), "pass": h3 >= 90 and h4 >= 98 and l1 <= h3 * 2 / 3}
 
 
 def report(seasons: list[int], out: str, m3: str | None = None) -> int:
@@ -184,13 +203,22 @@ def report(seasons: list[int], out: str, m3: str | None = None) -> int:
         why = "none meets criterion 2; highest ratio of hit rate to guard"
     lines += ["", f"**M3 version {'used' if m3 else 'chosen on these data'}: {chosen}** ({why})."]
     sset = HEADLINE_BASE + (chosen,)
-    hi =[any(f[k] for k in sset) for lv, f in rows if lv is not None and lv >= 3]
-    lo1 = [any(f[k] for k in sset) for lv, f in rows if lv == 1]
+    fh = final_headline(rows, sset)
+    lines += ["", "## Final headline (frozen 2026-12-28 for the gold test; conservative: misses count most)", "",
+              "A region-day is flagged when at least one signal of " + ", ".join(sset)
+              + " fires on any slope-point in any model setup.", "",
+              f"- Level 3+ region-days flagged: **{fh['h3']:.0f} %** ({fh['n3'][0]}/{fh['n3'][1]}); needs ≥ 90 %.",
+              f"- Level 4+ region-days flagged: **{fh['h4']:.0f} %** ({fh['n4'][0]}/{fh['n4'][1]}); needs ≥ 98 %.",
+              f"- Level 1 region-days flagged: **{fh['l1']:.0f} %** ({fh['n1'][0]}/{fh['n1'][1]}); "
+              f"needs ≤ two-thirds of level 3+, here {fh['h3'] * 2 / 3:.0f} %.",
+              f"- Pass (all three): **{'yes' if fh['pass'] else 'no'}**."]
+    hi = [any(f[k] for k in sset) for lv, f, _key in rows if lv is not None and lv >= 3]
+    lo1 = [any(f[k] for k in sset) for lv, f, _key in rows if lv == 1]
     by = {}
-    for lv, _f in rows:
+    for lv, _f, _key in rows:
         by[lv] = by.get(lv, 0) + 1
     h, l1 = pct(sum(hi), len(hi)), pct(sum(lo1), len(lo1))
-    lines += ["", "## Danger headline (signals together: " + ", ".join(sset)
+    lines += ["", "## Rounds 1-3 headline, for reference (per region-setup-day; signals: " + ", ".join(sset)
               + "; left out since round 3: " + ", ".join(HEADLINE_DROP) + ")", "",
               f"- Level 3+ region-setup-days: at least one signal fires on **{h:.0f} %** ({sum(hi)}/{len(hi)}).",
               f"- Level 1: **{l1:.0f} %** ({sum(lo1)}/{len(lo1)}).",
@@ -207,8 +235,8 @@ def report(seasons: list[int], out: str, m3: str | None = None) -> int:
             for k in SET_BASE + (chosen,):
                 a = rs["acc"][k]
                 cells.append(f"{pct(a['hit'], a['n']):.0f} / {pct(a['g_fire'], a['g_n']):.0f} %")
-            hi_s = [any(f[k] for k in sset) for lv, f in rs["rows"] if lv is not None and lv >= 3]
-            lo_s = [any(f[k] for k in sset) for lv, f in rs["rows"] if lv == 1]
+            hi_s = [any(f[k] for k in sset) for lv, f, _key in rs["rows"] if lv is not None and lv >= 3]
+            lo_s = [any(f[k] for k in sset) for lv, f, _key in rs["rows"] if lv == 1]
             lines.append(f"| {name} | {rs['units']} | " + " | ".join(cells)
                          + f" | {pct(sum(hi_s), len(hi_s)):.0f} / {pct(sum(lo_s), len(lo_s)):.0f} % |")
     text = "\n".join(lines) + "\n"
