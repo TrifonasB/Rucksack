@@ -96,7 +96,8 @@ def stations(p: dict):
 
 
 def case_dir(p: dict, season: int, name: str) -> str:
-    return os.path.join(EU, "model", f"{p['id']}-{season}", name)
+    # RUCKSACK_EU_MODEL: another model folder (a check run); set in main, inherited by the workers
+    return os.path.join(os.environ.get("RUCKSACK_EU_MODEL", os.path.join(EU, "model")), f"{p['id']}-{season}", name)
 
 
 def run_sp(cmd: list, log: str) -> tuple[int, list[str]]:
@@ -106,7 +107,7 @@ def run_sp(cmd: list, log: str) -> tuple[int, list[str]]:
         return rc, [ln.strip() for ln in lf if ln.startswith("[E]")]
 
 
-def run_point(p: dict, season: int, only: str | None = None) -> str:
+def run_point(p: dict, season: int, only: str | None = None, per_slope: bool = False) -> str:
     start, end_day = asg.span(season)
     begin = (date.fromisoformat(start) + timedelta(days=1)).isoformat() + "T00:00"
     end = f"{end_day}T23:00"
@@ -134,8 +135,11 @@ def run_point(p: dict, season: int, only: str | None = None) -> str:
         if tirol:
             run_ini = os.path.join(ini_dir, "tirol.ini")
             tirol_ini(run_ini, smet_dir, sno_dir, out_dir, ini)
-        rc, errors = run_sp([SNOWPACK, "-b", begin, "-e", end, "-c", run_ini], os.path.join(out_dir, "snowpack.log"))
-        status = "ok" if rc == 0 and not errors else f"FAILED (exit {rc}, {len(errors)} errors)"
+        if per_slope:  # each slope its own process from the start (round 3 note): no all-slopes run to lose
+            status = "per slope"
+        else:
+            rc, errors = run_sp([SNOWPACK, "-b", begin, "-e", end, "-c", run_ini], os.path.join(out_dir, "snowpack.log"))
+            status = "ok" if rc == 0 and not errors else f"FAILED (exit {rc}, {len(errors)} errors)"
         if status != "ok":  # as test 6: one slope's error stops the others, so rerun slope by slope
             crashed = []
             for sid, *_x in stations(p):
@@ -289,11 +293,11 @@ def prune(p: dict, season: int, name: str) -> None:
                 os.remove(path)
 
 
-def job(p: dict, season: int, signals_only: bool, keep_profiles: bool) -> str:
+def job(p: dict, season: int, signals_only: bool, keep_profiles: bool, per_slope: bool = False) -> str:
     lines = []
     for name, *_r in variants(season):  # one setup at a time: at most one setup's profiles on disk
         if not signals_only:
-            lines.append(run_point(p, season, only=name).split(": ", 1)[1])
+            lines.append(run_point(p, season, only=name, per_slope=per_slope).split(": ", 1)[1])
         signals(p, season, only=name)
         if not keep_profiles:
             prune(p, season, name)
@@ -308,7 +312,11 @@ def main() -> int:
     ap.add_argument("--signals-only", action="store_true")
     ap.add_argument("--keep-profiles", action="store_true", help="keep the hourly .pro/.haz files")
     ap.add_argument("--region", help="one region id (a check run)")
+    ap.add_argument("--per-slope", action="store_true", help="run each slope as its own SNOWPACK process")
+    ap.add_argument("--model-dir", help="write the model runs here, not runs/eu/model (a check run)")
     a = ap.parse_args()
+    if a.model_dir:
+        os.environ["RUCKSACK_EU_MODEL"] = os.path.abspath(a.model_dir)
     pts = [p for p in points(a.season) if a.region is None or p["id"] == a.region]
     for p in pts:  # weather first, one request at a time (the free API's limits)
         for _n, model, *_r in variants(a.season):
@@ -319,7 +327,7 @@ def main() -> int:
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
     with ProcessPoolExecutor(max_workers=a.workers) as ex:
-        futs = {ex.submit(job, p, a.season, a.signals_only, a.keep_profiles): p for p in pts}
+        futs = {ex.submit(job, p, a.season, a.signals_only, a.keep_profiles, a.per_slope): p for p in pts}
         for k, fu in enumerate(as_completed(futs), start=1):
             try:
                 line = fu.result()
