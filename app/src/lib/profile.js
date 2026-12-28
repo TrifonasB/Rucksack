@@ -4,6 +4,18 @@
 // the surface, hardness as hand-hardness text, grain size { avg, avgMax } in mm.
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
 
+// IACS grain classes: colour (Fierz et al. 2009) and symbol (closest Unicode to the IACS glyph)
+export const GRAIN = {
+  PP: { c: '#00ff00', s: '+' }, PPgp: { c: '#808080', s: '⋇' }, DF: { c: '#228b22', s: '⟋' }, RG: { c: '#ffb6c1', s: '●' },
+  FC: { c: '#add8e6', s: '□' }, DH: { c: '#0000ff', s: '∧' }, SH: { c: '#ff00ff', s: '∨' }, MF: { c: '#ff0000', s: '○' },
+  MFcr: { c: '#ff0000', s: '⊖' }, IF: { c: '#00ffff', s: '▬' }, MM: { c: '#ffd700', s: '⊚' },
+}
+// Layers without a grain type: the simple marks (O-07) stand in for one
+const MARK_GRAIN = { ice: 'IF', crust: 'MFcr', facets: 'FC' }
+export const grainOf = (l) => l.grainFormPrimary || (l.rucksackMarks || []).map((m) => MARK_GRAIN[m]).find(Boolean) || null
+// The class a subclass code belongs to (FCxr → FC), or null for an unknown code
+export const grainBase = (g) => (g && !GRAIN[g] ? (GRAIN[g.slice(0, 2)] ? g.slice(0, 2) : null) : g)
+
 // Hand hardness index F=1 … I=6 (Schweizer & Jamieson 2007, section 3). In-between steps such as
 // "4F-1F" score half way (2.5). A trailing + or − moves a third of a step: the paper allows
 // intermediate values but does not fix this one; a third is our choice.

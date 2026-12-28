@@ -8,18 +8,10 @@
 import { computed } from 'vue'
 import { t } from '../lib/i18n.js'
 import { shortNotation, testSets } from '../lib/pit.js'
-import { flagLevel, flagsByLayer } from '../lib/profile.js'
+import { GRAIN, flagLevel, flagsByLayer, grainBase as base, grainOf } from '../lib/profile.js'
 
 const props = defineProps({ layers: Array, tests: Array, temps: Array, hs: Number })
 
-// IACS grain classes: colour (Fierz et al. 2009) and symbol (closest Unicode to the IACS glyph)
-const GRAIN = {
-  PP: { c: '#00ff00', s: '+' }, PPgp: { c: '#808080', s: '⋇' }, DF: { c: '#228b22', s: '⟋' }, RG: { c: '#ffb6c1', s: '●' },
-  FC: { c: '#add8e6', s: '□' }, DH: { c: '#0000ff', s: '∧' }, SH: { c: '#ff00ff', s: '∨' }, MF: { c: '#ff0000', s: '○' },
-  MFcr: { c: '#ff0000', s: '⊖' }, IF: { c: '#00ffff', s: '▬' }, MM: { c: '#ffd700', s: '⊚' },
-}
-// Layers without a grain type: the simple marks (O-07) stand in for one
-const MARK_GRAIN = { ice: 'IF', crust: 'MFcr', facets: 'FC' }
 const HARD = ['F', '4F', '1F', 'P', 'K', 'I']
 
 const W = 830, HX0 = 40, HX1 = 440, AX = 490, TOP = 44, PH = 600, BOTTOM = TOP + PH, H = BOTTOM + 40
@@ -32,9 +24,6 @@ const COLS = [
 const COL = Object.fromEntries(COLS.map((c) => [c[0], c[1] + c[2] / 2])) // column centres
 const TX1 = 736
 const CIRCLED = (n) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `(${n})`)
-
-const grainOf = (l) => l.grainFormPrimary || (l.rucksackMarks || []).map((m) => MARK_GRAIN[m]).find(Boolean) || null
-const base = (g) => (g && !GRAIN[g] ? (GRAIN[g.slice(0, 2)] ? g.slice(0, 2) : null) : g)
 
 const hs = computed(() => props.hs || props.layers.reduce((s, l) => Math.max(s, (l.depthTop ?? 0) + (l.thickness ?? 0)), 0) || 100)
 const hMax = computed(() => Math.max(20, Math.ceil((hs.value * 1.08) / 10) * 10))
@@ -127,9 +116,9 @@ const legend = computed(() => [...new Set(rows.value.flatMap((r) => [r.g, r.g2])
 <template>
   <figure class="sp">
     <div v-if="legend.length" class="sp-legend">
-      <span v-for="g in legend" :key="g" class="sp-chip"><i :style="{ background: GRAIN[g].c }"></i><b>{{ GRAIN[g].s }}</b>{{ g }} · {{ t(`grain_${g}`) }}</span>
+      <span v-for="g in legend" :key="g" class="sp-chip" :title="t(`grain_${g}`)"><i :style="{ background: GRAIN[g].c }"></i><b>{{ GRAIN[g].s }}</b>{{ g }}</span>
     </div>
-    <svg :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="t('profileCaptionFull')">
+    <svg :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="t('profileCaptionFull')"><title>{{ t('profileCaptionFull') }}</title>
       <!-- hardness scale and grid -->
       <g class="sp-grid">
         <text :x="(HX0 + HX1) / 2" y="12" text-anchor="middle" class="sp-head">{{ t('hardness') }}</text>
@@ -170,7 +159,7 @@ const legend = computed(() => [...new Set(rows.value.flatMap((r) => [r.g, r.g2])
         <line :x1="AX" :x2="AX" :y1="TOP - 22" :y2="BOTTOM" />
         <g v-for="c in COLS" :key="c[0]">
           <line :x1="c[1] + c[2]" :x2="c[1] + c[2]" :y1="TOP - 22" :y2="BOTTOM" />
-          <text :x="c[1] + c[2] / 2" :y="TOP - 8" text-anchor="middle" class="sp-head">{{ c[3] }}</text>
+          <text :x="c[1] + c[2] / 2" :y="TOP - 8" text-anchor="middle" class="sp-head"><title v-if="c[0] === 'f'">{{ t('flagsNote') }}</title>{{ c[3] }}</text>
         </g>
         <line :x1="AX" :x2="W" :y1="TOP" :y2="TOP" />
         <g v-for="r in rows" :key="'r' + r.key">
@@ -195,10 +184,7 @@ const legend = computed(() => [...new Set(rows.value.flatMap((r) => [r.g, r.g2])
         <text :x="TX1 + 13" :y="m.ly" class="sp-tlab">{{ m.text }}</text>
       </g>
     </svg>
-    <figcaption class="sp-cap">
-      {{ t('profileCaptionFull') }}
-      <template v-if="unplaced.length"> {{ t('tests') }}: {{ unplaced.join(' · ') }}.</template>
-    </figcaption>
+    <figcaption v-if="unplaced.length" class="sp-cap">{{ t('tests') }}: {{ unplaced.join(' · ') }}</figcaption>
   </figure>
 </template>
 

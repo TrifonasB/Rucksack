@@ -169,7 +169,10 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
       - **SWE and mean density**, when every layer has a density.
       - **Multi-fracture tests**: a test column can record several fractures. They are stored as one CAAML test each, sharing `set`, and shown as "1. ECT: ECTN2@31, ECTN9@24".
       - A three-column header, and the fracture heights marked on the height axis.
-    - The full sheet appears once a pit has grain sizes, densities or a temperature profile. A quick pit gets the brief profile.
+    - Two formats, switched in the report's toolbar (2026-12-28):
+      - **Full**: the dense sheet above. The explanatory notes are gone; the legend of columns, flags and grain names is in hover titles.
+      - **Simple**: each value that was given, unknowns left out. Tiles show numbers and weather, chips show signs, surface and problems, and small charts share one depth axis (hardness, wetness, grain size, density, temperature, tests). A chart appears only when some layer has its value.
+      - A pit with grain sizes, densities or a temperature profile opens as Full, any other report as Simple.
 - **O-39 Report check in code, no AI yet (2026-12-10).**
   - The AI review of reports waits until there are more users (cost, consent, privacy).
   - `lib/checks.js` checks every report with plain rules. The same check runs:
