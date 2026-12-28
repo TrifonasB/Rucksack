@@ -15,9 +15,10 @@ import { supabase } from '../lib/supabase.js'
 import { inRange, loadRanges, rangeName as rangeLabel } from '../lib/ranges.js'
 import { svgToPng } from '../lib/svgpng.js'
 import { aspectName } from '../lib/terrain.js'
-import { lang, setLang, t } from '../lib/i18n.js'
-import { avalancheText, downloadFile, exportObservation } from '../lib/report.js'
-import { toCaamlXml } from '../lib/caaml.js'
+import { lang, t } from '../lib/i18n.js'
+import { avalancheText } from '../lib/report.js'
+import ExportMenu from '../components/ExportMenu.vue'
+import ShareButton from '../components/ShareButton.vue'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -150,7 +151,7 @@ const precision = computed(() => {
 const mapLink = computed(() => o.value && `https://www.openstreetmap.org/?mlat=${o.value.lat}&mlon=${o.value.lon}#map=14/${o.value.lat}/${o.value.lon}`)
 const pageLink = computed(() => o.value && `${location.origin}${location.pathname}#/obs/${o.value.id}`)
 
-const REPO = 'https://github.com/TrifonasB/Rucksack'
+const shareTitle = computed(() => o.value && `Rucksack · ${title.value} · ${dateText(o.value.observed_at)}`)
 const fileBase = computed(() => `rucksack-${o.value.observed_at.slice(0, 10)}-${o.value.id.slice(0, 8)}`)
 function printIt() { window.print() }
 function back() { if (window.history.length > 1) router.back(); else router.push(`/obs/${props.id}`) }
@@ -159,16 +160,16 @@ function back() { if (window.history.length > 1) router.back(); else router.push
 <template>
   <div class="paper-wrap">
     <div class="paper-tools no-print">
-      <button class="btn-sm" @click="back"><Icon name="back" size="16" />{{ t('back') }}</button>
-      <div class="seg-mini" role="radiogroup" :aria-label="t('language')">
-        <button :class="{ on: lang === 'el' }" @click="setLang('el')">EL</button>
-        <button :class="{ on: lang === 'en' }" @click="setLang('en')">EN</button>
-      </div>
+      <button class="btn-sm" :title="t('back')" :aria-label="t('back')" @click="back"><Icon name="back" size="16" /></button>
       <div v-if="o" class="seg-mini" role="radiogroup" :aria-label="t('reportFormat')">
         <button :class="{ on: format === 'full' }" @click="format = 'full'">{{ t('fmtFull') }}</button>
         <button :class="{ on: format === 'simple' }" @click="format = 'simple'">{{ t('fmtSimple') }}</button>
       </div>
-      <button v-if="o" class="btn-sm primary" @click="printIt"><Icon name="download" size="16" />{{ t('printSave') }}</button>
+      <span class="tools-end">
+        <ShareButton v-if="o" :url="pageLink" :title="shareTitle" />
+        <ExportMenu v-if="o" :o="o" :png="o.pit && layers.length ? downloadPng : null" />
+        <button v-if="o" class="btn-sm primary" :title="t('printSave')" :aria-label="t('printSave')" @click="printIt"><Icon name="print" size="16" /></button>
+      </span>
     </div>
 
     <p v-if="error" class="r-banner err no-print">{{ error }}</p>
@@ -274,22 +275,12 @@ function back() { if (window.history.length > 1) router.back(); else router.push
         <MediaGallery :observation-id="o.id" :expected="o.media_count" />
       </section>
 
-      <!-- Credits as two codes: this report online, and the open-source project -->
+      <!-- On screen the Share button carries the link; on paper a small code leads back to it -->
       <footer class="paper-foot">
-        <figure><QrCode :text="pageLink" /><figcaption>{{ t('qrReport') }}</figcaption></figure>
-        <figure><QrCode :text="REPO" /><figcaption>Rucksack</figcaption></figure>
+        <QrCode class="print-only" :text="pageLink" :size="56" />
         <p class="muted">{{ t('qrFoot') }}</p>
       </footer>
     </article>
-
-    <div v-if="o" class="paper-tools no-print">
-      <button class="btn-sm" @click="downloadFile(`${fileBase}.json`, JSON.stringify(exportObservation(o), null, 2), 'application/json')">
-        <Icon name="download" size="16" />{{ t('downloadJson') }}</button>
-      <button v-if="o.pit" class="btn-sm" @click="downloadFile(`${fileBase}.caaml`, toCaamlXml(o), 'application/xml')">
-        <Icon name="download" size="16" />{{ t('downloadCaaml') }}</button>
-      <button v-if="o.pit && layers.length" class="btn-sm" @click="downloadPng">
-        <Icon name="download" size="16" />{{ t('downloadPng') }}</button>
-    </div>
   </div>
 </template>
 
@@ -343,16 +334,17 @@ function back() { if (window.history.length > 1) router.back(); else router.push
 .paper-notes { white-space: pre-wrap; }
 .muted { color: #5b6b7a; }
 .paper-foot { margin-top: 22px; padding-top: 8px; border-top: 1px solid #c9d2da; font-size: 12px; }
-.paper-foot { display: flex; align-items: flex-end; gap: 14px; }
-.paper-foot figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #5b6b7a; }
-.paper-foot figure svg { display: block; }
-.paper-foot p { margin: 0 0 0 auto; text-align: right; max-width: 260px; }
+.paper-foot { display: flex; align-items: center; gap: 10px; }
+.paper-foot p { margin: 0; }
+.print-only { display: none; }
+.tools-end { display: inline-flex; gap: 8px; margin-left: auto; }
 .paper-pit, .paper-media { break-inside: avoid; }
 
 @media print {
   .no-print { display: none !important; }
   .paper-wrap { background: #fff; padding: 0; min-height: 0; }
   .paper-foot { break-inside: avoid; }
+  .print-only { display: block; }
   .paper { box-shadow: none; border-radius: 0; padding: 0; max-width: none; }
   .paper a { color: inherit; text-decoration: none; }
   .no-print-link { display: none; }

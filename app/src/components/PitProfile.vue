@@ -1,6 +1,6 @@
 <!-- A snow pit drawn as the usual hand-hardness profile (O-38): depth from the surface down, one bar
      per layer, wider = harder (F … I), stability tests marked at their fracture depth.
-     The layer table next to it in ObservationDetail is the table view of the same data.
+     Kept short: the report page (ReportPrint) has the full sheet.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed } from 'vue'
@@ -14,7 +14,7 @@ const plotW = W - LEFT - RIGHT
 
 const depth = computed(() => Math.max(props.hs || 0,
   ...props.layers.map((l) => (l.depthTop ?? 0) + (l.thickness ?? 0)), 10))
-const plotH = computed(() => Math.min(420, Math.max(180, depth.value * 2.2)))
+const plotH = computed(() => Math.min(200, Math.max(110, depth.value * 1.2)))
 const H = computed(() => TOP + plotH.value + BOTTOM)
 const y = (cm) => TOP + (cm / depth.value) * plotH.value
 
@@ -31,7 +31,11 @@ const bars = computed(() => props.layers.map((l, i) => {
   const w = hi == null ? 0 : ((hi + 1) / HARD.length) * plotW
   return {
     key: i, x: LEFT + plotW - w, top, h, w, unknown: hi == null,
-    label: [l.hardness, l.grainFormPrimary].filter(Boolean).join(' '),
+    // The only view of the layers in the app (no table beside it): hardness, grains and size, or
+    // the simple marks where no grain type was given
+    label: [l.hardness, [l.grainFormPrimary, l.grainFormSecondary].filter(Boolean).join('/'),
+      l.grainSize?.avg != null && `${l.grainSize.avg}${l.grainSize.avgMax != null && l.grainSize.avgMax !== l.grainSize.avg ? `–${l.grainSize.avgMax}` : ''} mm`,
+      !l.grainFormPrimary && (l.rucksackMarks || []).map((m) => t(`m_${m}`)).join(', ')].filter(Boolean).join(' · '),
     tip: `${l.depthTop}–${(l.depthTop ?? 0) + (l.thickness ?? 0)} cm · ${l.hardness ?? '?'}`
       + (l.grainFormPrimary ? ` · ${l.grainFormPrimary}` : '') + (l.grainSize?.avg ? ` ${l.grainSize.avg} mm` : ''),
   }
@@ -48,8 +52,7 @@ const ticks = computed(() => {
 
 <template>
   <figure class="pit-profile">
-    <figcaption class="fine">{{ t('profileCaption') }}</figcaption>
-    <svg :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="t('profileCaption')">
+    <svg :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="t('profileCaption')"><title>{{ t('profileCaption') }}</title>
       <!-- recessive grid: depth ticks -->
       <g class="pp-axis">
         <g v-for="d in ticks" :key="d">
@@ -64,7 +67,7 @@ const ticks = computed(() => {
         <title>{{ b.tip }}</title>
         <rect :x="LEFT" :y="b.top" :width="plotW" :height="Math.max(b.h, 1)" class="pp-hit" />
         <rect v-if="!b.unknown" :x="b.x" :y="b.top" :width="b.w" :height="b.h" rx="2" class="pp-bar" />
-        <text v-if="b.label && b.h >= 11" :x="LEFT + plotW + 6" :y="b.top + Math.min(b.h, 14) - 2" class="pp-lab">{{ b.label }}</text>
+        <text v-if="b.label && b.h >= 9" :x="LEFT + plotW + 6" :y="b.top + b.h / 2 + 4" class="pp-lab">{{ b.label }}</text>
       </g>
       <!-- tests at their fracture depth -->
       <g v-for="m in marks" :key="'t' + m.key" class="pp-test">

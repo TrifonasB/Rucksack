@@ -11,7 +11,7 @@ import { GRAIN, grainBase, grainOf, hardnessIndex } from '../lib/profile.js'
 
 const props = defineProps({ layers: Array, tests: Array, temps: Array, hs: Number })
 
-const AXW = 34, TOP = 34, PH = 190, BOTTOM = TOP + PH, GAP = 22
+const AXW = 34, TOP = 34, PH = 140, BOTTOM = TOP + PH, GAP = 22
 const BAR = '#4f7aa6'
 const HARD = ['F', '4F', '1F', 'P', 'K', 'I']
 
@@ -28,7 +28,7 @@ const placed = computed(() => testSets(props.tests || []).flatMap((g) => g.resul
 // Each layer's band, with a 1 px gap on each side so neighbouring bars stay apart
 const band = (l) => {
   const top = y(l.depthTop ?? 0), bot = y((l.depthTop ?? 0) + (l.thickness ?? 0))
-  return { top: top + 1, h: Math.max(1, bot - top - 2), mid: (top + bot) / 2, tall: bot - top >= 13 }
+  return { top: top + 1, h: Math.max(1, bot - top - 2), mid: (top + bot) / 2, tall: bot - top >= 11 }
 }
 const range = (l) => `${l.depthTop ?? 0}–${(l.depthTop ?? 0) + (l.thickness ?? 0)} cm`
 

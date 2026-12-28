@@ -10,8 +10,9 @@ import { supabase } from '../lib/supabase.js'
 import PitProfile from './PitProfile.vue'
 import { aspectName } from '../lib/terrain.js'
 import { lang, t } from '../lib/i18n.js'
-import { avalancheText, downloadFile, exportObservation } from '../lib/report.js'
-import { toCaamlXml } from '../lib/caaml.js'
+import { avalancheText } from '../lib/report.js'
+import ExportMenu from './ExportMenu.vue'
+import ShareButton from './ShareButton.vue'
 import { shortNotation, testSets } from '../lib/pit.js'
 
 const props = defineProps({ id: String, obs: Object, showMap: Boolean })
@@ -43,14 +44,7 @@ const opinion = computed(() => {
     a.problems?.length && a.problems.map((p) => t(`prob_${p}`)).join(', ')].filter(Boolean).join(' · ')
 })
 
-// Downloads (O-38): the report in the Rucksack export format; a pit also as CAAML v6 XML
-const fileBase = computed(() => `rucksack-${o.value.observed_at.slice(0, 10)}-${o.value.id.slice(0, 8)}`)
-function downloadJson() {
-  downloadFile(`${fileBase.value}.json`, JSON.stringify(exportObservation(o.value), null, 2), 'application/json')
-}
-function downloadCaaml() {
-  downloadFile(`${fileBase.value}.caaml`, toCaamlXml(o.value), 'application/xml')
-}
+const shareUrl = computed(() => o.value && `${location.origin}${location.pathname}#/obs/${o.value.id}`)
 
 function when(iso) {
   return new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
@@ -112,16 +106,6 @@ function weatherText(w) {
       <h2 class="obs-h"><Icon name="pit" size="16" />{{ t('layers') }}
         <small v-if="o.total_depth_cm" class="muted">· {{ t('hs') }} {{ o.total_depth_cm }} cm</small></h2>
       <PitProfile v-if="layers.length" :layers="layers" :tests="tests" :hs="o.total_depth_cm" />
-      <table class="pit-table">
-        <tbody>
-          <tr v-for="(l, i) in layers" :key="i">
-            <td>{{ l.depthTop }}–{{ l.depthTop + l.thickness }} cm</td>
-            <td><strong>{{ l.hardness ?? '' }}</strong></td>
-            <td>{{ [l.grainFormPrimary, l.grainFormSecondary].filter(Boolean).join('/') }}{{ l.grainSize ? ` ${l.grainSize.avg}${l.grainSize.avgMax != null && l.grainSize.avgMax !== l.grainSize.avg ? `–${l.grainSize.avgMax}` : ''} mm` : '' }}</td>
-            <td>{{ (l.rucksackMarks || []).map((m) => t(`m_${m}`)).join(', ') }}</td>
-          </tr>
-        </tbody>
-      </table>
       <template v-if="tests.length">
         <h2 class="obs-h"><Icon name="test" size="16" />{{ t('tests') }}</h2>
         <p v-for="g in testSets(tests)" :key="g.n" class="test-label">{{ g.n }}. {{ g.type }}: {{ g.results.map(shortNotation).join(', ') }}</p>
@@ -136,8 +120,8 @@ function weatherText(w) {
     <MediaGallery v-if="o.media_count" :observation-id="o.id" :expected="o.media_count" />
     <div class="r-dl">
       <router-link :to="`/obs/${o.id}/print`" class="btn-sm primary"><Icon name="note" size="16" />{{ t('openReport') }}</router-link>
-      <button type="button" class="btn-sm" @click="downloadJson"><Icon name="download" size="16" />{{ t('downloadJson') }}</button>
-      <button v-if="o.pit" type="button" class="btn-sm" @click="downloadCaaml"><Icon name="download" size="16" />{{ t('downloadCaaml') }}</button>
+      <ExportMenu :o="o" up />
+      <ShareButton :url="shareUrl" :title="o.kind === 'pit' ? t('pitTests') : t('conditions')" />
     </div>
     <p class="fine">{{ t('unverified') }} · CC BY 4.0</p>
   </div>
