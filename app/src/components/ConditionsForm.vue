@@ -1,5 +1,5 @@
 <!-- Conditions / weather report (O-22). Records what was seen, not judgements (O-16).
-     part="quick": the essentials, shown first. part="more": the rest, behind "More details".
+     part="quick": the essentials, shown first. part="more": the rest, in expert mode (lib/mode.js).
      Choices follow EAWS and the benchmark (O-33 to O-37, docs/sources/report-form-benchmark.md).
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>

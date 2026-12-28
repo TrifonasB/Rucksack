@@ -20,6 +20,7 @@ import { pendingMedia, uploadMedia } from '../lib/media.js'
 import { terrainAt } from '../lib/terrain.js'
 import { needsConsent, profile, session } from '../lib/supabase.js'
 import { lang, t } from '../lib/i18n.js'
+import { setReportMode } from '../lib/mode.js'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -75,6 +76,13 @@ async function fillAuto() {
   } catch {
     autoState.value = 'failed'
   }
+}
+
+// Simple or expert: this report, and the mode new reports open in. Values entered in expert mode
+// stay in the draft when switching back; they are hidden, not deleted.
+function setMode(expert) {
+  draft.value.detailed = expert
+  setReportMode(expert ? 'expert' : 'simple')
 }
 
 function overrideValue(key, ev) {
@@ -149,6 +157,12 @@ async function remove() {
           <Icon name="pit" size="18" />{{ t('pitTests') }}</button>
       </div>
 
+      <!-- Simple or expert mode; the choice is remembered for the next report -->
+      <div class="seg-mini r-mode" role="radiogroup" :aria-label="t('reportModeLabel')">
+        <button type="button" role="radio" :aria-checked="!draft.detailed" :class="{ on: !draft.detailed }" @click="setMode(false)">{{ t('modeSimple') }}</button>
+        <button type="button" role="radio" :aria-checked="draft.detailed" :class="{ on: draft.detailed }" @click="setMode(true)">{{ t('modeExpert') }}</button>
+      </div>
+
       <MediaBar :draft="draft" :readonly="sent" />
 
       <!-- Quick report: the essentials -->
@@ -162,11 +176,7 @@ async function remove() {
         <textarea class="r-input r-text" v-model="draft.notes" :placeholder="t('notesHint')"></textarea>
       </FormSection>
 
-      <!-- The rest, behind "More details" -->
-      <button type="button" :class="['r-more', { open: draft.detailed }]" @click="draft.detailed = !draft.detailed">
-        {{ draft.detailed ? t('fewerDetails') : t('moreDetails') }}<Icon name="more" size="16" />
-      </button>
-
+      <!-- Expert mode: the rest of the record -->
       <template v-if="draft.detailed">
         <ConditionsForm v-if="draft.report === 'conditions'" :draft="draft" part="more" />
         <PitForm v-else :draft="draft" part="more" />

@@ -1,5 +1,5 @@
 <!-- Snow pit & tests (O-18, O-22). part="quick": depth, layers (thickness, hand hardness, marks), tests.
-     part="more": snow temperatures. With "More details" open, layers also take grain, wetness, size and
+     part="more": snow temperatures. In expert mode (lib/mode.js), layers also take grain, wetness, size and
      density, and tests CT / RB / PST and the fracture character. CAAML v6 on send.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
