@@ -106,7 +106,8 @@ function weatherText(w) {
       <!-- Only the parts that were reported get a heading -->
       <template v-if="layers.length">
         <h2 class="obs-h"><Icon name="pit" size="16" />{{ t('layers') }}
-          <small v-if="o.total_depth_cm" class="muted">· {{ t('hs') }} {{ o.total_depth_cm }} cm</small></h2>
+          <small v-if="o.total_depth_cm" class="muted">· {{ t('hs') }} {{ o.total_depth_cm }} cm</small>
+          <small v-else-if="o.pit.snowProfileResults?.rucksackDeepSnow" class="muted">· {{ t('hs') }} > 200 cm</small></h2>
         <PitProfile :layers="layers" :tests="tests" :hs="o.total_depth_cm" />
       </template>
       <p v-else-if="o.total_depth_cm" class="fine">{{ t('hs') }} {{ o.total_depth_cm }} cm</p>

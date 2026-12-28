@@ -3,10 +3,11 @@
      density, and tests CT / RB / PST and the fracture character. CAAML v6 on send.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import PitColumn from './PitColumn.vue'
 import { t } from '../lib/i18n.js'
 import {
-  CT_CODES, ECT_CODES, FRACTURE, GRAINS, HARDNESS, HARDNESS_STEPS, MARKS, NO_FAILURE, NO_TAPS, PST_END, RB_CODES, WETNESS,
+  CT_CODES, ECT_CODES, FRACTURE, HARDNESS, MARKS, NO_FAILURE, NO_TAPS, PST_END, RB_CODES,
   canAddFracture, newFracture, newLayer, newTest, testLabel, testResults,
 } from '../lib/pit.js'
 import FormSection from './FormSection.vue'
@@ -30,8 +31,30 @@ function toggleMark(l, m) {
   if (i >= 0) l.marks.splice(i, 1); else l.marks.push(m)
 }
 
+// 2 m+: the snow depth is not measured; the pit depth is asked instead
+function toggleDeep() {
+  pit.deep = !pit.deep
+  if (pit.deep) pit.hs = null
+}
+
+// Layer boundaries, for picking a fracture depth instead of typing it
+const boundaries = computed(() => {
+  let d = 0
+  const out = []
+  for (const l of pit.layers) { d += l.thickness || 0; if (l.thickness) out.push(d) }
+  return out
+})
+
+// "A test fractured here" from a layer: a new test at that depth, scrolled into view
+const testsBox = ref(null)
+async function addTestAt(depth) {
+  pit.tests.push({ ...newTest('ECT'), depth })
+  await nextTick()
+  testsBox.value?.querySelectorAll('.r-sub')?.[pit.tests.length - 1]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
 const sum = computed(() => ({
-  hs: pit.hs != null ? `${pit.hs} cm` : '',
+  hs: pit.deep ? `2 m+${pit.pitDepth ? ` · ${t('pitDepthShort')} ${pit.pitDepth} cm` : ''}` : pit.hs != null ? `${pit.hs} cm` : '',
   layers: pit.layers.length ? `${pit.layers.length} · Σ ${layerSum.value} cm` : '',
   tests: pit.tests.flatMap(testResults).map(testLabel).filter((x) => x && !x.startsWith('?')).join(' · '),
   temps: pit.temps.length ? String(pit.temps.length) : '',
@@ -47,11 +70,23 @@ const sum = computed(() => ({
         @change="pit.siteName = $event.target.value.trim() || null" />
     </FormSection>
 
-    <FormSection icon="ruler" :title="t('hs')" :summary="sum.hs">
-      <input class="r-input" type="number" inputmode="numeric" min="0" :value="pit.hs ?? ''" @change="num(pit, 'hs', $event)" />
+    <!-- Snow depth: required for every pit. Over 2 m, how deep the pit was dug instead. -->
+    <FormSection icon="ruler" :title="`${t('hs')} · ${t('required')}`" :summary="sum.hs">
+      <div class="r-hs">
+        <input class="r-input" type="number" inputmode="numeric" min="1" max="2000" :disabled="pit.deep" :aria-label="t('hs')"
+          :value="pit.deep ? '' : (pit.hs ?? '')" :placeholder="pit.deep ? '> 200' : ''" @change="num(pit, 'hs', $event)" />
+        <button type="button" :class="['opt', { on: pit.deep }]" @click="toggleDeep">2 m+</button>
+      </div>
+      <label v-if="pit.deep" class="r-field"><span>{{ t('pitDepthQ') }}</span>
+        <input class="r-input" type="number" inputmode="numeric" min="1" :value="pit.pitDepth ?? ''" @change="num(pit, 'pitDepth', $event)" /></label>
     </FormSection>
 
-    <FormSection icon="pit" :title="t('layers')" :summary="sum.layers">
+    <!-- Expert mode: the layer-first column (O-41) -->
+    <FormSection v-if="draft.detailed" icon="pit" :title="t('layers')" :summary="sum.layers">
+      <PitColumn :pit="pit" @add-test="addTestAt" />
+    </FormSection>
+
+    <FormSection v-else icon="pit" :title="t('layers')" :summary="sum.layers">
       <p v-if="pit.hs && layerSum" class="r-label"><span class="r-right">Σ {{ layerSum }} / {{ pit.hs }} cm</span></p>
 
       <div v-for="(l, i) in pit.layers" :key="i" class="r-sub">
@@ -62,47 +97,20 @@ const sum = computed(() => ({
         </div>
         <label class="r-field"><span>{{ t('thickness') }}</span>
           <input class="r-input" type="number" inputmode="numeric" min="0" :value="l.thickness ?? ''" @change="num(l, 'thickness', $event)" /></label>
-        <p class="r-label">{{ t('hardness') }}<span v-if="draft.detailed" class="r-right fine">{{ t('hardSteps') }}</span></p>
+        <p class="r-label">{{ t('hardness') }}</p>
         <div class="opts opts-6">
-          <button v-for="h in (draft.detailed ? HARDNESS_STEPS : HARDNESS)" :key="h" type="button" :class="['opt', { on: l.hardness === h }]"
+          <button v-for="h in HARDNESS" :key="h" type="button" :class="['opt', { on: l.hardness === h }]"
             @click="pick(l, 'hardness', h)">{{ h }}</button>
         </div>
         <div class="opts r-gap">
           <button v-for="m in MARKS" :key="m" type="button" :class="['opt', { on: l.marks.includes(m) }]"
             @click="toggleMark(l, m)">{{ t(`m_${m}`) }}</button>
         </div>
-        <template v-if="draft.detailed">
-          <p class="r-label">{{ t('grain') }}</p>
-          <div class="opts opts-5">
-            <button v-for="g in GRAINS" :key="g" type="button" :class="['opt', { on: l.grain === g }]"
-              @click="pick(l, 'grain', g)">{{ g }}</button>
-          </div>
-          <template v-if="l.grain">
-            <p class="r-label">{{ t('grainSecondary') }}</p>
-            <div class="opts opts-5">
-              <button v-for="g in GRAINS.filter((x) => x !== l.grain)" :key="g" type="button" :class="['opt', { on: l.grain2 === g }]"
-                @click="pick(l, 'grain2', g)">{{ g }}</button>
-            </div>
-          </template>
-          <p class="r-label">{{ t('wetness') }}</p>
-          <div class="opts opts-5">
-            <button v-for="w in WETNESS" :key="w" type="button" :class="['opt', { on: l.wetness === w }]"
-              @click="pick(l, 'wetness', w)">{{ w }}</button>
-          </div>
-          <div class="r-row r-row-3">
-            <label class="r-field"><span>{{ t('grainSizeAvg') }}</span>
-              <input class="r-input" type="number" inputmode="decimal" min="0" step="0.25" :value="l.grainSize ?? ''" @change="num(l, 'grainSize', $event)" /></label>
-            <label class="r-field"><span>{{ t('grainSizeMax') }}</span>
-              <input class="r-input" type="number" inputmode="decimal" min="0" step="0.25" :value="l.grainSizeMax ?? ''" @change="num(l, 'grainSizeMax', $event)" /></label>
-            <label class="r-field"><span>{{ t('density') }}</span>
-              <input class="r-input" type="number" inputmode="numeric" :value="l.density ?? ''" @change="num(l, 'density', $event)" /></label>
-          </div>
-        </template>
       </div>
       <button type="button" class="r-add" @click="pit.layers.push(newLayer())"><Icon name="plus" size="16" />{{ t('addLayerShort') }}</button>
     </FormSection>
 
-    <FormSection icon="test" :title="t('tests')" :summary="sum.tests">
+    <FormSection icon="test" :title="t('tests')" :summary="sum.tests"><div ref="testsBox">
       <div v-for="(x, i) in pit.tests" :key="i" class="r-sub">
         <div v-if="TEST_TYPES.length > 1 || pit.tests.length > 1" class="r-sub-head">
           <div v-if="TEST_TYPES.length > 1" class="opts opts-4 r-grow">
@@ -127,6 +135,10 @@ const sum = computed(() => ({
             <input class="r-input" type="number" inputmode="numeric" :value="x.column ?? ''" @change="num(x, 'column', $event)" /></label>
           <label class="r-field"><span>{{ t('depthCm') }}</span>
             <input class="r-input" type="number" inputmode="numeric" min="0" :value="x.depth ?? ''" @change="num(x, 'depth', $event)" /></label>
+        </div>
+        <!-- The depth picked from the layer boundaries; typing stays possible for one in between -->
+        <div v-if="boundaries.length && !NO_FAILURE.includes(x.code)" class="r-bounds">
+          <button v-for="b in boundaries" :key="b" type="button" :class="['opt', { on: x.depth === b }]" @click="x.depth = b">{{ b }}</button>
         </div>
         <template v-if="draft.detailed && (x.type === 'CT' || x.type === 'ECT')">
           <p class="r-label">{{ t('fracture') }}</p>
@@ -154,6 +166,9 @@ const sum = computed(() => ({
               <label class="r-field"><span>{{ t('depthCm') }}</span>
                 <input class="r-input" type="number" inputmode="numeric" min="0" :value="f.depth ?? ''" @change="num(f, 'depth', $event)" /></label>
             </div>
+            <div v-if="boundaries.length" class="r-bounds">
+              <button v-for="b in boundaries" :key="b" type="button" :class="['opt', { on: f.depth === b }]" @click="f.depth = b">{{ b }}</button>
+            </div>
             <div v-if="draft.detailed && (x.type === 'CT' || x.type === 'ECT')" class="opts opts-5">
               <button v-for="fc in FRACTURE" :key="fc" type="button" :class="['opt', { on: f.fracture === fc }]"
                 @click="pick(f, 'fracture', fc)">{{ fc }}</button>
@@ -165,7 +180,7 @@ const sum = computed(() => ({
         </template>
       </div>
       <button type="button" class="r-add" @click="pit.tests.push(newTest(draft.detailed ? 'CT' : 'ECT'))"><Icon name="plus" size="16" />{{ t('addTest') }}</button>
-    </FormSection>
+    </div></FormSection>
   </template>
 
   <template v-else>

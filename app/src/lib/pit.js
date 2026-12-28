@@ -28,6 +28,7 @@ export function newLayer() {
   return {
     thickness: null, hardness: null, marks: [], grain: null, grain2: null, grainSize: null, grainSizeMax: null,
     wetness: null, density: null,
+    tempTop: null, // snow temperature at the top of the layer, °C (expert column, O-41)
   }
 }
 
@@ -78,6 +79,18 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect })
     depth += l.thickness
     return layer
   })
+  // Temperatures: those taken at layer tops in the column, and the separate list (every 10 cm, say).
+  // At the same depth the separate list wins.
+  const temps = new Map()
+  let top = 0
+  for (const l of pit.layers) {
+    if (l.thickness > 0 && l.tempTop != null) temps.set(top, l.tempTop)
+    top += l.thickness > 0 ? l.thickness : 0
+  }
+  for (const x of pit.temps) if (x.depth != null && x.t != null) temps.set(x.depth, x.t)
+  const tempObs = [...temps].sort((a, b) => a[0] - b[0]).map(([d, v]) => ({ depth: d, snowTemp: v }))
+  // Snow deeper than 2 m: the snow depth is not measured; the profile reaches the pit's depth
+  const hs = pit.deep ? undefined : (pit.hs ?? undefined)
   return {
     caamlVersion: '6.0.3', // the published XSD; XML export in caaml.js
     profileType: 'SnowProfile',
@@ -85,12 +98,11 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect })
     locRef: { name: pit.siteName?.trim() || undefined, lat, lon, elevation, slopeAngle: slope, aspect },
     snowProfileResults: {
       measurementComponents: { uomLength: 'cm', uomTemp: 'degC', uomDensity: 'kgm-3' },
-      profileDepth: pit.hs ?? depth,
-      hS: pit.hs ?? undefined,
+      profileDepth: pit.deep ? (pit.pitDepth ?? depth) : (pit.hs ?? depth),
+      hS: hs,
+      rucksackDeepSnow: pit.deep || undefined, // HS over 2 m, not measured
       stratProfile: { layers },
-      tempProfile: pit.temps.length
-        ? { obs: pit.temps.filter((x) => x.depth != null && x.t != null).map((x) => ({ depth: x.depth, snowTemp: x.t })) }
-        : undefined,
+      tempProfile: tempObs.length ? { obs: tempObs } : undefined,
       stbTests: pit.tests.flatMap((t, i) => testResults(t).map((r) => ({ ...r, set: i + 1 })))
         .filter((t) => t.code || t.type === 'PST').map((t) => ({
         type: { ECT: 'ExtColumnTest', CT: 'ComprTest', RB: 'RBlockTest', PST: 'PropSawTest' }[t.type],

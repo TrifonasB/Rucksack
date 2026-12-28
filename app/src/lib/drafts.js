@@ -20,7 +20,7 @@ export function newDraft() {
     noAvalanches: null, // true = looked and saw none (O-33)
     assessment: {}, // expert opinion { danger, problems, stability }, verified observers only (O-34)
     penetration: {}, // { foot_cm, ski_cm }
-    pit: { hs: null, layers: [], tests: [], temps: [] },
+    pit: { hs: null, deep: false, pitDepth: null, layers: [], tests: [], temps: [] }, // deep: HS over 2 m (O-41)
     media: [], // [{ id, kind: 'photo'|'video'|'audio', mime, bytes, name }]
     signs: [], // 'none' alone = looked and saw none (O-33)
     newSnowCm: null,

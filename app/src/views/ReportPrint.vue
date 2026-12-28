@@ -64,6 +64,9 @@ async function downloadPng() {
 
 const title = computed(() => (o.value?.kind === 'pit' ? t('pitTests') : t('conditions')))
 const r = computed(() => o.value?.pit?.snowProfileResults || {})
+// Snow depth, or "> 200 cm" for snow over 2 m (the pit's depth is then the profile depth)
+const hsText = computed(() => (o.value?.total_depth_cm != null ? `${o.value.total_depth_cm} cm`
+  : r.value.rucksackDeepSnow ? `> 200 cm · ${t('pitDepthShort')} ${r.value.profileDepth} cm` : ''))
 const siteName = computed(() => o.value?.pit?.locRef?.name || '')
 const sets = computed(() => testSets(tests.value))
 const water = computed(() => waterEquivalent(layers.value))
@@ -122,7 +125,7 @@ const tiles = computed(() => {
   if (!x) return []
   const w = x.weather || {}, p = x.penetration || {}, a = x.assessment || {}
   return [
-    ['HS', x.pit && x.total_depth_cm != null && `${x.total_depth_cm} cm`],
+    ['HS', x.pit && hsText.value],
     [lab('newSnow'), x.new_snow_cm != null && `${x.new_snow_cm} cm`],
     [`${lab('penetration')} · ${t('foot')}`, p.foot_cm != null && `${p.foot_cm} cm`],
     [`${lab('penetration')} · ${t('ski')}`, p.ski_cm != null && `${p.ski_cm} cm`],
@@ -233,7 +236,7 @@ function back() { if (window.history.length > 1) router.back(); else router.push
           <template v-if="terrainText"><dt>{{ t('terrainLabel') }}</dt><dd>{{ terrainText }}</dd></template>
         </dl>
         <dl>
-          <template v-if="o.pit && o.total_depth_cm != null"><dt>HS</dt><dd>{{ o.total_depth_cm }} cm</dd></template>
+          <template v-if="o.pit && hsText"><dt>HS</dt><dd>{{ hsText }}</dd></template>
           <template v-if="water"><dt>{{ t('swe') }}</dt><dd>{{ water.swe }} mm · Ø ρ {{ water.density }} kg/m³</dd></template>
           <template v-for="w in weatherRows" :key="w[0]"><dt>{{ w[0] }}</dt><dd>{{ w[1] }}</dd></template>
         </dl>

@@ -213,6 +213,13 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
   - No leaderboard.
   - **Empty map:** when the last 7 days have no reports, the map widens to 30 days, then the season, and says so. A period the observer picks is never widened.
   - CAAML v6 has no schema for field observations, so observations use our own JSON.
+- **O-41 Layer-first pit in expert mode (author, 2026-12-28).** Mockups: the "Snow pit form: layer-first mockups" design canvas.
+  - **Snow depth is required for every pit**, in both modes: no test without a pit. "2 m+" replaces it for deep snow and asks how deep the pit was dug; the profile then reaches that depth and HS is stored as unknown (`rucksackDeepSnow`, `total_depth_cm` null, shown as "> 200 cm").
+  - **Expert mode builds the pit as one column** (`PitColumn.vue`): a strip to scale beside the list of layers, built from the surface down ("Next layer from 95 cm"), with the undescribed rest shown hatched. Tapping a layer opens its editor in place: thickness, hardness with in-between steps, grain types, sizes, density, wetness, the temperature at its top, marks; split and delete.
+  - **The weak layer is never asked**: test fractures sit between the layers they fractured at, and the layer below is marked "fractured". "A test fractured here" from a layer adds a test at its depth.
+  - **Fracture depths are picked** from the layer boundaries (both modes, once layers exist); typing stays possible for a depth in between.
+  - Temperatures at layer tops go into the CAAML temperature profile with the separate list (every 10 cm); at the same depth the separate list wins.
+  - Simple mode keeps the layer cards (thickness, six hardness classes, marks) and ECT only.
 - **O-30 — Warn before any free tier runs out (agreed 2026-12-02).** No service may start charging unnoticed.
   - Services that can bill get their own billing alert, set by the author in their dashboard. Today that is only Cloudflare R2, once it is switched on.
   - A weekly GitHub Actions job (`usage-watch`) checks Supabase's database, file storage and monthly users against the free plan. It fails at 70%, which emails the author.

@@ -94,6 +94,9 @@ async function send() {
   if (!session.value) { message.value = { kind: 'err', text: t('needSignIn') }; return }
   if (needsConsent.value) { router.push('/consent'); return }
   if (!draft.value.location) { message.value = { kind: 'err', text: t('needLocation') }; return }
+  // A pit always has its snow depth, or 2 m+ with the depth dug (O-41)
+  const p = draft.value.pit
+  if (draft.value.report === 'pit' && !(p.deep ? p.pitDepth > 0 : p.hs > 0)) { message.value = { kind: 'err', text: t('needHs') }; return }
   if (!navigator.onLine) { message.value = { kind: 'err', text: t('offline') }; return }
   busy.value = true
   try {

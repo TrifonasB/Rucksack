@@ -86,7 +86,7 @@ export async function submitDraft(d) {
     const caaml = toCaaml(d.pit, {
       observedAt: row.observed_at, lat: d.location.lat, lon: d.location.lon, elevation, slope, aspect,
     })
-    const pitRow = { observation_id: obsId, caaml, total_depth_cm: d.pit.hs ?? caaml.snowProfileResults.profileDepth ?? null }
+    const pitRow = { observation_id: obsId, caaml, total_depth_cm: d.pit.deep ? null : (d.pit.hs ?? caaml.snowProfileResults.profileDepth ?? null) } // 2 m+: not measured
     const p = await supabase.from('pits').upsert(pitRow, { onConflict: 'observation_id' })
     if (p.error) throw p.error
   }
