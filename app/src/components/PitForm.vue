@@ -8,8 +8,9 @@ import PitColumn from './PitColumn.vue'
 import { t } from '../lib/i18n.js'
 import {
   CT_CODES, ECT_CODES, FRACTURE, HARDNESS, MARKS, NO_FAILURE, NO_TAPS, PST_END, RB_CODES,
-  canAddFracture, newFracture, newLayer, newTest, testLabel, testResults,
+  canAddFracture, hardnessHint, newFracture, newLayer, newTest, testLabel, testResults,
 } from '../lib/pit.js'
+import { hardnessIndex } from '../lib/profile.js'
 import FormSection from './FormSection.vue'
 import WeatherSection from './WeatherSection.vue'
 import Icon from './Icon.vue'
@@ -32,6 +33,7 @@ function toggleMark(l, m) {
 }
 
 // 2 m+: the snow depth is not measured; the pit depth is asked instead
+function stepHs(by) { pit.hs = Math.max(5, (pit.hs ?? (by > 0 ? 95 : 105)) + by) }
 function toggleDeep() {
   pit.deep = !pit.deep
   if (pit.deep) pit.hs = null
@@ -71,14 +73,30 @@ const sum = computed(() => ({
     </FormSection>
 
     <!-- Snow depth: required for every pit. Over 2 m, how deep the pit was dug instead. -->
-    <FormSection icon="ruler" :title="`${t('hs')} · ${t('required')}`" :summary="sum.hs">
-      <div class="r-hs">
-        <input class="r-input" type="number" inputmode="numeric" min="1" max="2000" :disabled="pit.deep" :aria-label="t('hs')"
-          :value="pit.deep ? '' : (pit.hs ?? '')" :placeholder="pit.deep ? '> 200' : ''" @change="num(pit, 'hs', $event)" />
+    <FormSection icon="ruler" :title="t('hsLong')" :summary="sum.hs || t('requiredTag')">
+      <p class="hs-hint"><span class="hs-req">{{ t('requiredTag') }}</span>{{ t('hsHint') }}</p>
+      <div class="hs-stepper">
+        <button type="button" class="hs-step" :aria-label="t('hsLess')" :disabled="pit.deep" @click="stepHs(-5)">−</button>
+        <label :class="['hs-val', { off: pit.deep }]">
+          <input type="number" inputmode="numeric" min="1" max="2000" :aria-label="t('hsLong')" :disabled="pit.deep"
+            :value="pit.deep ? '' : (pit.hs ?? '')" :placeholder="pit.deep ? '> 200' : '–'" @change="num(pit, 'hs', $event)" />
+          <span>cm</span>
+        </label>
+        <button type="button" class="hs-step" :aria-label="t('hsMore')" :disabled="pit.deep" @click="stepHs(5)">+</button>
+      </div>
+      <div class="opts opts-4 hs-picks">
+        <button v-for="v in [50, 100, 150]" :key="v" type="button" :class="['opt', { on: !pit.deep && pit.hs === v }]"
+          @click="pit.deep = false; pit.hs = v">{{ v }}</button>
         <button type="button" :class="['opt', { on: pit.deep }]" @click="toggleDeep">2 m+</button>
       </div>
-      <label v-if="pit.deep" class="r-field"><span>{{ t('pitDepthQ') }}</span>
-        <input class="r-input" type="number" inputmode="numeric" min="1" :value="pit.pitDepth ?? ''" @change="num(pit, 'pitDepth', $event)" /></label>
+      <div v-if="pit.deep" class="hs-deep">
+        <span class="hs-deep-h">{{ t('with2m') }}</span>
+        <label for="pit-depth">{{ t('pitDepthQ').replace(/\s*\([^)]*\)$/, '') }}</label>
+        <div class="hs-deep-row">
+          <input id="pit-depth" class="r-input" type="number" inputmode="numeric" min="1" :value="pit.pitDepth ?? ''" @change="num(pit, 'pitDepth', $event)" />
+          <span class="fine">{{ t('pitDepthNote') }}</span>
+        </div>
+      </div>
     </FormSection>
 
     <!-- Expert mode: the layer-first column (O-41) -->
@@ -106,6 +124,7 @@ const sum = computed(() => ({
           <button v-for="m in MARKS" :key="m" type="button" :class="['opt', { on: l.marks.includes(m) }]"
             @click="toggleMark(l, m)">{{ t(`m_${m}`) }}</button>
         </div>
+        <p v-if="hardnessHint(l, hardnessIndex)" class="hh-note">{{ t(hardnessHint(l, hardnessIndex)) }}</p>
       </div>
       <button type="button" class="r-add" @click="pit.layers.push(newLayer())"><Icon name="plus" size="16" />{{ t('addLayerShort') }}</button>
     </FormSection>

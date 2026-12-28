@@ -3,7 +3,8 @@
 // Works on the stored row shape (published_observations / observations_review); a draft is turned
 // into that shape first (draftAsRow).
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
-import { toCaaml } from './pit.js'
+import { hardnessHint, toCaaml } from './pit.js'
+import { hardnessIndex } from './profile.js'
 
 const finalValue = (d, k) => d.override?.[k] ?? d.auto?.[k] ?? null
 
@@ -77,6 +78,9 @@ function pitIssues(o, out) {
     const g = l.grainSize
     if (g?.avg != null && g.avgMax != null && g.avgMax < g.avg) out.push({ key: 'k_sizeOrder', level: 'warn', detail: `${at}: ${g.avg} > ${g.avgMax} mm` })
     if (g?.avg != null && g.avg > 20) out.push({ key: 'k_sizeLarge', level: 'note', detail: `${at}: ${g.avg} mm` })
+    // Ice and crusts are hard (pit.js hardnessHint)
+    const hint = hardnessHint({ hardness: l.hardness, grain: l.grainFormPrimary, marks: l.rucksackMarks }, hardnessIndex)
+    if (hint) out.push({ key: hint === 'hh_ice' ? 'k_iceSoft' : 'k_crustSoft', level: 'note', detail: `${at}: ${l.grainFormPrimary || ''} ${l.hardness}`.trim() })
   }
 }
 

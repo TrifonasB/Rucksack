@@ -457,8 +457,29 @@ a.acct-row { text-decoration: none; }
 .r-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px;
   background: rgba(255, 204, 51, .1); color: var(--text); font-size: var(--fs-sm); }
 .r-note .icon { color: var(--accent); margin-top: 1px; }
-.r-hs { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: stretch; }
-.r-hs .opt { padding: 0 16px; }
+/* Snow depth (O-41): a big stepper, quick picks and the 2 m+ case */
+.hs-hint { margin: 0 0 10px; font-size: var(--fs-sm); color: var(--muted); }
+.hs-req { display: inline-block; margin-right: 8px; padding: 1px 6px; border-radius: 6px; background: var(--accent); color: var(--accent-text);
+  font-size: var(--fs-2xs); font-weight: 700; }
+.hs-stepper { display: flex; align-items: center; gap: 10px; }
+.hs-step { width: 56px; height: 56px; flex-shrink: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--text); font-size: 26px; cursor: pointer; }
+.hs-step:disabled { opacity: .4; cursor: default; }
+.hs-val { flex: 1; height: 72px; box-sizing: border-box; border-radius: 14px; border: 2px solid var(--accent); background: var(--panel);
+  display: flex; align-items: baseline; justify-content: center; gap: 6px; padding-top: 8px; }
+.hs-val.off { border-color: var(--line); }
+.hs-val input { width: 120px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 40px; font-weight: 700;
+  text-align: right; padding: 0; -moz-appearance: textfield; }
+.hs-val input::-webkit-inner-spin-button, .hs-val input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.hs-val span { font-size: 18px; color: var(--muted); }
+.hs-picks { margin-top: 10px; }
+.hs-picks .opt { min-height: 46px; font-size: var(--fs-md); }
+.hs-deep { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
+.hs-deep-h { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.hs-deep label { font-size: var(--fs-sm); font-weight: 600; }
+.hs-deep-row { display: flex; align-items: center; gap: 8px; }
+.hs-deep-row .r-input { width: 96px; flex-shrink: 0; }
+.hh-note { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--accent); }
 .r-bounds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .r-bounds .opt { min-width: 48px; }
 .r-mode { display: flex; }

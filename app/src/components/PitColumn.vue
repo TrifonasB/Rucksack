@@ -1,12 +1,14 @@
 <!-- Expert pit form, layer first (O-41): the pit as one column built from the surface down. A strip
      drawn to scale beside a list of layers; tap a layer to edit it in place (thickness, hardness,
-     grain, size, density, wetness, temperature at its top, marks). Test fractures sit between the
+     grain, size, density, wetness, temperature at its top). The simple marks (crust, ice, facets,
+     wet) are not offered here: grain type and wetness say the same; marks from a simple-mode draft
+     are kept and still shown. Test fractures sit between the
      layers they fractured at, so the weak layer is never asked: it is where a test fractured.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed, ref } from 'vue'
 import { t } from '../lib/i18n.js'
-import { GRAINS, HARDNESS_STEPS, MARKS, WETNESS, newLayer, testResults } from '../lib/pit.js'
+import { GRAINS, HARDNESS_STEPS, WETNESS, hardnessHint, newLayer, testResults } from '../lib/pit.js'
 import { GRAIN, grainBase, hardnessIndex } from '../lib/profile.js'
 import Icon from './Icon.vue'
 
@@ -60,10 +62,6 @@ const stripFracs = computed(() => [...new Set(fractures.value.map((f) => f.depth
 
 function num(obj, key, ev) { obj[key] = ev.target.value === '' ? null : Number(ev.target.value) }
 function pick(obj, key, value) { obj[key] = obj[key] === value ? null : value }
-function toggleMark(l, m) {
-  const i = l.marks.indexOf(m)
-  if (i >= 0) l.marks.splice(i, 1); else l.marks.push(m)
-}
 function step(l, by) { l.thickness = Math.max(1, (l.thickness || 0) + by) }
 
 function addLayer() {
@@ -121,9 +119,18 @@ function remove(i) {
               <span class="fine">{{ t('pcEndsAt') }} {{ r.bottom }}</span>
             </div>
 
-            <p class="r-label">{{ t('hardness') }}</p>
-            <div class="opts opts-6">
-              <button v-for="h in HARDNESS_STEPS" :key="h" type="button" :class="['opt', { on: r.l.hardness === h }]" @click="pick(r.l, 'hardness', h)">{{ h }}</button>
+            <!-- Hand hardness as a slider over the eleven steps, F (soft) to I (hard) -->
+            <div class="pc-hard">
+              <div class="pc-hard-top">
+                <label class="r-label" :for="`hard-${r.i}`">{{ t('hardness') }}</label>
+                <b class="pc-hard-val">{{ r.l.hardness || '–' }}</b>
+                <button v-if="r.l.hardness" type="button" class="icon-btn" :aria-label="t('hardClear')" @click="r.l.hardness = null"><Icon name="close" size="16" /></button>
+              </div>
+              <input :id="`hard-${r.i}`" type="range" min="0" max="10" step="1" :class="['pc-range', { unset: !HARDNESS_STEPS.includes(r.l.hardness) }]"
+                :value="Math.max(0, HARDNESS_STEPS.indexOf(r.l.hardness))" :aria-valuetext="r.l.hardness || '–'"
+                @input="r.l.hardness = HARDNESS_STEPS[$event.target.value]" @click="r.l.hardness = HARDNESS_STEPS[$event.target.value]" />
+              <div class="pc-ticks" aria-hidden="true"><span v-for="h in ['F', '4F', '1F', 'P', 'K', 'I']" :key="h">{{ h }}</span></div>
+              <p v-if="hardnessHint(r.l, hardnessIndex)" class="hh-note">{{ t(hardnessHint(r.l, hardnessIndex)) }}</p>
             </div>
 
             <p class="r-label">{{ t('grain') }}</p>
@@ -153,10 +160,6 @@ function remove(i) {
 
             <label class="r-field"><span>{{ t('pcTempTop') }}</span>
               <input class="r-input pc-temp" type="number" inputmode="decimal" step="0.1" max="0" :value="r.l.tempTop ?? ''" @change="num(r.l, 'tempTop', $event)" /></label>
-
-            <div class="opts r-gap">
-              <button v-for="m in MARKS" :key="m" type="button" :class="['opt', { on: r.l.marks.includes(m) }]" @click="toggleMark(r.l, m)">{{ t(`m_${m}`) }}</button>
-            </div>
 
             <div class="pc-tests">
               <span v-if="fracsIn(r).length" class="pc-tests-at">{{ t('pcFracturedHere') }}: {{ fracText(fracsIn(r)) }}</span>
@@ -214,6 +217,13 @@ function remove(i) {
 .pc-step { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer; }
 .pc-num { width: 72px; text-align: center; }
 .pc-temp { max-width: 120px; }
+.pc-hard { margin-top: 10px; }
+.pc-hard-top { display: flex; align-items: center; gap: 8px; }
+.pc-hard-top .r-label { margin: 0; }
+.pc-hard-val { margin-left: auto; font-size: var(--fs-lg); min-width: 52px; text-align: right; }
+.pc-range { width: 100%; height: 40px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
+.pc-range.unset { opacity: .45; }
+.pc-ticks { display: flex; justify-content: space-between; padding: 0 4px; font-size: var(--fs-xs); color: var(--muted); }
 .pc-tests { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
 .pc-tests-at { font-size: var(--fs-sm); color: var(--accent); font-weight: 600; }
 .pc-actions { display: flex; gap: 8px; margin-top: 12px; }

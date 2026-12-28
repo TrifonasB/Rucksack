@@ -165,6 +165,19 @@ export function caamlScore(t) {
   }
 }
 
+// Ice and crusts are hard: an ice layer is usually K–I, a melt-freeze crust 1F–K (a wet, rotting
+// crust can soften). A soft hardness on one is most likely a slip; the form says so, and the
+// report check notes it, but the observer's value stands.
+export function hardnessHint(l, hardIndex) {
+  const hi = hardIndex(l.hardness)
+  if (hi == null) return null
+  const ice = l.grain === 'IF' || (!l.grain && (l.marks || []).includes('ice'))
+  const crust = l.grain === 'MFcr' || (!l.grain && (l.marks || []).includes('crust'))
+  if (ice && hi < 5) return 'hh_ice'
+  if (crust && hi < 3) return 'hh_crust'
+  return null
+}
+
 // A simple mark implies a grain class only for ice; crust / facets stay as marks unless the
 // observer chose a grain type in the detailed form.
 function markGrain(l) {

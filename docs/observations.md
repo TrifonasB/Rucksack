@@ -220,6 +220,9 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
   - **Fracture depths are picked** from the layer boundaries (both modes, once layers exist); typing stays possible for a depth in between.
   - Temperatures at layer tops go into the CAAML temperature profile with the separate list (every 10 cm); at the same depth the separate list wins.
   - Simple mode keeps the layer cards (thickness, six hardness classes, marks) and ECT only.
+  - The snow depth uses the mockup's design: a big −/+ stepper, quick picks 50 / 100 / 150 / 2 m+, and the 2 m+ box. Expert hardness is a slider over the eleven steps (F to I).
+  - **Soft crusts and ice:** allowed but questioned. Ice is usually K–I and a melt-freeze crust 1F–K (a wet, rotting crust softens); an ice layer softer than K or a crust softer than 1F gets a line under the hardness and a note in the report check (`k_iceSoft`, `k_crustSoft`). A thin crust inside soft snow is its own thin layer.
+  - **Hardness and character are both recorded**: hardness is the resistance, the grain type (or simple mark) what the snow is; neither follows from the other. Expert mode drops the simple marks, since grain type (MFcr, IF, FC) and wetness (W) record the same; simple mode keeps them. Marks already in a draft are kept.
 - **O-30 — Warn before any free tier runs out (agreed 2026-12-02).** No service may start charging unnoticed.
   - Services that can bill get their own billing alert, set by the author in their dashboard. Today that is only Cloudflare R2, once it is switched on.
   - A weekly GitHub Actions job (`usage-watch`) checks Supabase's database, file storage and monthly users against the free plan. It fails at 70%, which emails the author.
