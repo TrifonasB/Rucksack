@@ -102,7 +102,7 @@ const weatherRows = computed(() => {
     [t('sky'), w.sky && t(w.sky)],
     [t('precip'), w.precip && [t(w.precip), w.precipIntensity && t(w.precipIntensity)].filter(Boolean).join(', ')],
     [t('windSpeed'), w.wind && [t(w.wind), w.windDir && `${t('windDir').toLowerCase()} ${w.windDir}`].filter(Boolean).join(', ')],
-    [t('airTemp'), w.airTemp != null && `${w.airTemp} °C`],
+    [t('airTemp').replace(/\s*\([^)]*\)$/, ''), w.airTemp != null && `${w.airTemp} °C`],
   ].filter((x) => x[1])
 })
 const opinionRows = computed(() => {
@@ -314,12 +314,15 @@ function back() { if (window.history.length > 1) router.back(); else router.push
 .paper-who span { color: #5b6b7a; }
 .paper h2 { font-size: 15px; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #c9d2da; }
 .paper h3 { font-size: 14px; margin: 12px 0 4px; }
-.meta-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0;
+.meta-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0;
   border: 1px solid #c9d2da; border-radius: 4px; background: #f7f9fa; font-size: 12.5px; line-height: 1.35; }
-.meta-cols dl { margin: 0; padding: 5px 9px; display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; align-content: start; }
+/* The same label width in every column, so labels and values line up across the three */
+.meta-cols dl { margin: 0; padding: 5px 9px; display: grid; grid-template-columns: 92px 1fr; gap: 1px 8px; align-content: start; align-items: baseline; }
 .meta-cols dl + dl { border-left: 1px solid #c9d2da; }
 .meta-cols dl:empty { display: none; }
-.meta-cols dt { font-weight: 600; color: #5b6b7a; font-size: 11px; padding-top: 1px; }
+@media (max-width: 760px) { .meta-cols dl + dl { border-left: 0; border-top: 1px solid #c9d2da; } }
+.meta-cols dt { font-weight: 600; color: #5b6b7a; font-size: 11px; }
+.meta-cols dt, .meta-cols dd { line-height: 17px; } /* one row height in every column */
 .meta-cols dd { margin: 0; min-width: 0; }
 .meta-cols small { color: #5b6b7a; }
 .simple-meta { margin: 0 0 12px; color: #33414e; }
