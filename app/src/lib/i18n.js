@@ -294,6 +294,7 @@ const T = {
   noReportsWidened: ['Καμία αναφορά τις τελευταίες 7 ημέρες — δείχνει:', 'No reports in the last 7 days — showing:'],
   noReportsSeason: ['Καμία αναφορά αυτή τη σεζόν.', 'No reports this season.'],
   snowProfile: ['Προφίλ χιονιού', 'Snow profile'],
+  terrainLabel: ['Πεδίο', 'Terrain'],
   exportBtn: ['Εξαγωγή', 'Export'], shareBtn: ['Κοινοποίηση', 'Share'], linkCopied: ['Ο σύνδεσμος αντιγράφηκε', 'Link copied'],
   exp_json: ['Δεδομένα (JSON)', 'Data (JSON)'], exp_caaml: ['Χιονοτομή (CAAML v6)', 'Snow pit (CAAML v6)'], exp_png: ['Προφίλ ως εικόνα (PNG)', 'Profile as image (PNG)'],
   exp_pdf: ['Εκτύπωση ή PDF', 'Print or PDF'],

@@ -80,9 +80,9 @@ function weatherText(w) {
       <span v-if="o.blur_location">~1 km</span>
     </div>
     <div class="report-meta rv-meta">
-      <span><Icon name="elevation" size="12" />{{ o.elevation_m ?? '–' }} m</span>
-      <span><Icon name="slope" size="12" />{{ o.slope_deg ?? '–' }}°</span>
-      <span><Icon name="compass" size="12" />{{ aspectName(o.aspect_deg) }}</span>
+      <span v-if="o.elevation_m != null"><Icon name="elevation" size="12" />{{ o.elevation_m }} m</span>
+      <span v-if="o.slope_deg != null"><Icon name="slope" size="12" />{{ o.slope_deg }}°</span>
+      <span v-if="o.aspect_deg != null"><Icon name="compass" size="12" />{{ aspectName(o.aspect_deg) }}</span>
     </div>
 
     <LocationMap v-if="showMap" :draft="mapDraft" readonly />
@@ -103,9 +103,13 @@ function weatherText(w) {
     </ul>
 
     <template v-if="o.pit">
-      <h2 class="obs-h"><Icon name="pit" size="16" />{{ t('layers') }}
-        <small v-if="o.total_depth_cm" class="muted">· {{ t('hs') }} {{ o.total_depth_cm }} cm</small></h2>
-      <PitProfile v-if="layers.length" :layers="layers" :tests="tests" :hs="o.total_depth_cm" />
+      <!-- Only the parts that were reported get a heading -->
+      <template v-if="layers.length">
+        <h2 class="obs-h"><Icon name="pit" size="16" />{{ t('layers') }}
+          <small v-if="o.total_depth_cm" class="muted">· {{ t('hs') }} {{ o.total_depth_cm }} cm</small></h2>
+        <PitProfile :layers="layers" :tests="tests" :hs="o.total_depth_cm" />
+      </template>
+      <p v-else-if="o.total_depth_cm" class="fine">{{ t('hs') }} {{ o.total_depth_cm }} cm</p>
       <template v-if="tests.length">
         <h2 class="obs-h"><Icon name="test" size="16" />{{ t('tests') }}</h2>
         <p v-for="g in testSets(tests)" :key="g.n" class="test-label">{{ g.n }}. {{ g.type }}: {{ g.results.map(shortNotation).join(', ') }}</p>

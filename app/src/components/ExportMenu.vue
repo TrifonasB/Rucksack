@@ -9,16 +9,17 @@ import { downloadFile, exportObservation } from '../lib/report.js'
 import { toCaamlXml } from '../lib/caaml.js'
 
 // up: open above the button, left-aligned (for a button at the bottom of a sheet)
-const props = defineProps({ o: Object, png: Function, pdf: Function, up: Boolean })
+// iconOnly: the download icon alone, as the report page's main button
+const props = defineProps({ o: Object, png: Function, pdf: Function, up: Boolean, iconOnly: Boolean })
 const open = ref(false)
 const box = ref(null)
 
 const base = () => `rucksack-${props.o.observed_at.slice(0, 10)}-${props.o.id.slice(0, 8)}`
 const formats = () => [
+  props.pdf && { key: 'pdf', run: props.pdf },
   { key: 'json', run: () => downloadFile(`${base()}.json`, JSON.stringify(exportObservation(props.o), null, 2), 'application/json') },
   props.o.pit && { key: 'caaml', run: () => downloadFile(`${base()}.caaml`, toCaamlXml(props.o), 'application/xml') },
   props.png && { key: 'png', run: props.png },
-  props.pdf && { key: 'pdf', run: props.pdf },
 ].filter(Boolean)
 
 function pick(f) { open.value = false; f.run() }
@@ -29,8 +30,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside))
 
 <template>
   <div ref="box" class="exp">
-    <button type="button" class="btn-sm" :aria-expanded="open" @click="open = !open">
-      <Icon name="download" size="16" />{{ t('exportBtn') }}</button>
+    <button type="button" :class="['btn-sm', { primary: iconOnly }]" :aria-expanded="open" :title="t('exportBtn')" :aria-label="t('exportBtn')"
+      @click="open = !open"><Icon name="download" size="16" /><template v-if="!iconOnly">{{ t('exportBtn') }}</template></button>
     <ul v-if="open" :class="['exp-menu', { up }]" role="menu">
       <li v-for="f in formats()" :key="f.key"><button type="button" role="menuitem" @click="pick(f)">{{ t(`exp_${f.key}`) }}</button></li>
     </ul>

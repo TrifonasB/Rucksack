@@ -81,6 +81,16 @@ function dateText(iso) {
   return new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
     { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
+// Compact header: 20/12/26 10:00, and elevation · aspect · slope on one line
+function shortDate(iso) {
+  return new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
+    { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')
+}
+const terrainText = computed(() => {
+  const x = o.value
+  return [x.elevation_m != null && `${Math.round(x.elevation_m)} m`, x.aspect_deg != null && aspectName(x.aspect_deg),
+    x.slope_deg != null && `${Math.round(x.slope_deg)}°`].filter(Boolean).join(' · ')
+})
 const signsText = computed(() => {
   const s = o.value?.signs || []
   if (s.includes('none')) return t('none')
@@ -167,8 +177,7 @@ function back() { if (window.history.length > 1) router.back(); else router.push
       </div>
       <span class="tools-end">
         <ShareButton v-if="o" :url="pageLink" :title="shareTitle" />
-        <ExportMenu v-if="o" :o="o" :png="o.pit && layers.length ? downloadPng : null" />
-        <button v-if="o" class="btn-sm primary" :title="t('printSave')" :aria-label="t('printSave')" @click="printIt"><Icon name="print" size="16" /></button>
+        <ExportMenu v-if="o" :o="o" :png="o.pit && layers.length ? downloadPng : null" :pdf="printIt" icon-only />
       </span>
     </div>
 
@@ -188,7 +197,7 @@ function back() { if (window.history.length > 1) router.back(); else router.push
         <p class="simple-meta">
           <router-link v-if="o.nickname" :to="`/observer/${encodeURIComponent(o.nickname)}`">{{ o.nickname }}</router-link>
           <template v-else>{{ t('noNickname') }}</template><template v-if="o.verified_observer"> ✓</template>
-          · {{ dateText(o.observed_at) }}<template v-if="placeLine"> · {{ placeLine }}</template>
+          · {{ shortDate(o.observed_at) }}<template v-if="placeLine"> · {{ placeLine }}</template>
         </p>
         <div v-if="tiles.length" class="tiles">
           <div v-for="x in tiles" :key="x[0]" class="tile"><span>{{ x[0] }}</span><b>{{ x[1] }}</b></div>
@@ -211,22 +220,20 @@ function back() { if (window.history.length > 1) router.back(); else router.push
            who and when · where · snow and weather -->
       <section class="meta-cols">
         <dl>
-          <dt>{{ t('observer') }}</dt><dd><router-link v-if="o.nickname" :to="`/observer/${encodeURIComponent(o.nickname)}`">{{ o.nickname }}</router-link><template v-else>{{ t('noNickname') }}</template><template v-if="o.verified_observer"> · {{ t('verifiedObserver') }}</template></dd>
-          <dt>{{ t('observedAt') }}</dt><dd>{{ dateText(o.observed_at) }}</dd>
+          <dt>{{ t('observer') }}</dt><dd><router-link v-if="o.nickname" :to="`/observer/${encodeURIComponent(o.nickname)}`">{{ o.nickname }}</router-link><template v-else>{{ t('noNickname') }}</template><template v-if="o.verified_observer"> ✓</template></dd>
+          <dt>{{ t('observedAt') }}</dt><dd>{{ shortDate(o.observed_at) }}</dd>
           <template v-if="o.assessment?.stability"><dt>{{ t('stability') }}</dt><dd>{{ t(`stab_${o.assessment.stability}`) }}</dd></template>
           <template v-if="o.assessment?.danger"><dt>{{ t('dangerLevel') }}</dt><dd>{{ o.assessment.danger }}</dd></template>
         </dl>
         <dl>
-          <template v-if="siteName"><dt>{{ t('placeLabel') }}</dt><dd>{{ siteName }}</dd></template>
-          <template v-if="rangeName"><dt>{{ t('rangeLabel') }}</dt><dd>{{ rangeName }}</dd></template>
-          <dt>{{ t('latLon') }}</dt><dd>{{ Number(o.lat).toFixed(o.blur_location ? 2 : 5) }}° / {{ Number(o.lon).toFixed(o.blur_location ? 2 : 5) }}°
-            <small v-if="precision">({{ precision }})</small>
+          <template v-if="siteName || rangeName"><dt>{{ t('placeLabel') }}</dt><dd>{{ [siteName, rangeName].filter(Boolean).join(', ') }}</dd></template>
+          <dt>{{ t('latLon') }}</dt><dd>{{ Number(o.lat).toFixed(o.blur_location ? 2 : 4) }}, {{ Number(o.lon).toFixed(o.blur_location ? 2 : 4) }}
+            <small v-if="precision">{{ precision }}</small>
             <a class="no-print-link" :href="mapLink" target="_blank" rel="noopener">OSM</a></dd>
-          <dt>{{ t('elev') }}</dt><dd>{{ o.elevation_m != null ? `${Math.round(o.elevation_m)} m` : '–' }}</dd>
-          <dt>{{ t('aspectPick') }} · {{ t('slopeLabel') }}</dt><dd>{{ aspectName(o.aspect_deg) }} · {{ o.slope_deg != null ? `${Math.round(o.slope_deg)}°` : '–' }}</dd>
+          <template v-if="terrainText"><dt>{{ t('terrainLabel') }}</dt><dd>{{ terrainText }}</dd></template>
         </dl>
         <dl>
-          <template v-if="o.pit"><dt>HS</dt><dd>{{ o.total_depth_cm != null ? `${o.total_depth_cm} cm` : '–' }}</dd></template>
+          <template v-if="o.pit && o.total_depth_cm != null"><dt>HS</dt><dd>{{ o.total_depth_cm }} cm</dd></template>
           <template v-if="water"><dt>{{ t('swe') }}</dt><dd>{{ water.swe }} mm · Ø ρ {{ water.density }} kg/m³</dd></template>
           <template v-for="w in weatherRows" :key="w[0]"><dt>{{ w[0] }}</dt><dd>{{ w[1] }}</dd></template>
         </dl>
@@ -291,7 +298,7 @@ function back() { if (window.history.length > 1) router.back(); else router.push
   --bg: #fff; --panel: #f3f5f7; --text: #15202b; --muted: #5b6b7a; --line: #9aa7b3; --accent: #d89b00; --accent-text: #111; --danger: #c62828;
   color: #15202b; }
 .paper-tools .btn-sm:not(.primary) { background: #fff; }
-.paper-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+.paper-tools { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; justify-content: space-between;
   max-width: 820px; margin: 0 auto 12px; }
 .paper {
   --line: #c9d2da;
@@ -307,11 +314,12 @@ function back() { if (window.history.length > 1) router.back(); else router.push
 .paper-who span { color: #5b6b7a; }
 .paper h2 { font-size: 15px; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #c9d2da; }
 .paper h3 { font-size: 14px; margin: 12px 0 4px; }
-.meta-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0;
-  border: 1px solid #c9d2da; border-radius: 4px; background: #f7f9fa; }
-.meta-cols dl { margin: 0; padding: 8px 12px; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-content: start; }
+.meta-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0;
+  border: 1px solid #c9d2da; border-radius: 4px; background: #f7f9fa; font-size: 12.5px; line-height: 1.35; }
+.meta-cols dl { margin: 0; padding: 5px 9px; display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; align-content: start; }
 .meta-cols dl + dl { border-left: 1px solid #c9d2da; }
-.meta-cols dt { font-weight: 600; color: #33414e; font-size: 12px; padding-top: 1px; }
+.meta-cols dl:empty { display: none; }
+.meta-cols dt { font-weight: 600; color: #5b6b7a; font-size: 11px; padding-top: 1px; }
 .meta-cols dd { margin: 0; min-width: 0; }
 .meta-cols small { color: #5b6b7a; }
 .simple-meta { margin: 0 0 12px; color: #33414e; }
