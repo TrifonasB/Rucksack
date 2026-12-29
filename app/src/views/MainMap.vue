@@ -145,6 +145,8 @@ function filterSummary() {
 }
 const rgbCss = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
 const anyOverlay = () => ov.value.filter.on
+// The filter is drawn from zoom 9: the chip's tap zooms in to it
+const zoomToFilter = () => map?.easeTo({ zoom: 9 })
 
 // Ranges (O-27, O-28) and the range panel (O-25): no rating yet, recent observations in the range
 const observations = ref([])
@@ -397,9 +399,21 @@ async function newReport() {
           <span v-if="draftCount" class="count">{{ draftCount }}</span>
         </button>
       </div>
-      <div class="chips">
+      <div class="chips chips-right">
         <button class="chip chip-map" @click="sheet = sheet === 'layers' ? null : 'layers'" :aria-label="t('mapLayers')">
           <Icon name="layers" /></button>
+        <!-- The terrain filter, when on: a small chip under the layers button, out of the way of the
+             map. Its colour dots are the aspects shown. Zoomed out (the filter is drawn from zoom 9)
+             it is faded, with no text, and a tap zooms in -->
+        <button v-if="anyOverlay()" type="button" :class="['chip', 'chip-map', 'filter-chip', { far: zoom < 9 }]"
+          :aria-label="`${t('terrainFilter')}: ${zoom < 9 ? t('ovZoomIn') : filterSummary()}`" :title="zoom < 9 ? t('ovZoomIn') : filterSummary()"
+          @click="zoom < 9 ? zoomToFilter() : (sheet = 'layers')">
+          <Icon name="filter" size="16" />
+          <i v-if="ov.filter.slope === 'flat'" class="fc-dot" :style="{ background: rgbCss(FLAT_RGB) }"></i>
+          <span v-else-if="ov.filter.aspects.length && ov.filter.aspects.length < 8" class="fc-dots">
+            <i v-for="a in legendAspects" :key="a.name" class="fc-dot" :style="{ background: rgbCss(a.color) }"></i></span>
+          <span class="fc-text">{{ slopeText(ov.filter.slope) }}</span>
+        </button>
       </div>
     </div>
 
@@ -474,18 +488,6 @@ async function newReport() {
       <p class="hint">{{ t('ovNote') }}</p>
     </div>
 
-    <div v-if="anyOverlay() && !sheet" class="legend">
-      <p v-if="zoom < 9" class="legend-zoom">{{ t('ovZoomIn') }}</p>
-      <div class="legend-row">
-        <span class="legend-item"><Icon name="filter" size="14" />
-          <template v-if="ov.filter.slope === 'flat'"><i :style="{ background: rgbCss(FLAT_RGB) }"></i></template>
-          <template v-else-if="ov.filter.aspects.length && ov.filter.aspects.length < 8">
-            <span v-for="a in legendAspects" :key="a.name" class="legend-asp"><i :style="{ background: rgbCss(a.color) }"></i>{{ a.name }}</span>
-          </template>
-          <span>{{ filterSummary() }}</span>
-        </span>
-      </div>
-    </div>
     <div v-if="sheet === 'range' && range" class="sheet">
       <h1>{{ rangeName(range, lang) }}</h1>
       <p class="hint">{{ t('summitApprox') }} {{ range.properties.summit_m }} m · {{ range.properties.area_km2 }} km²</p>

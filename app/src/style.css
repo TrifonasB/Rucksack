@@ -225,15 +225,15 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .seg-mini button + button { border-left: 1px solid var(--line); }
 .seg-mini button.on { background: var(--accent); color: var(--accent-text); font-weight: 700; }
 
-/* Filter legend on the map (O-24) */
-.legend { position: absolute; z-index: 1000; left: 10px; right: 56px; bottom: max(84px, calc(env(safe-area-inset-bottom) + 70px));
-  background: rgba(11, 29, 46, .88); border-radius: 12px; padding: 6px 10px; font-size: var(--fs-xs); }
-.legend-row { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 3px 0; }
-.legend-item { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.legend-item i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
-.legend-item .icon { color: var(--muted); }
-.legend-asp { display: inline-flex; align-items: center; gap: 3px; }
-.legend-zoom { margin: 2px 0; color: var(--accent); }
+/* Terrain filter on the map (O-24): a chip under the layers button, no legend over the map
+   (2026-12-30); the aspects shown as dots */
+.map-top .chips-right { flex-direction: column; align-items: flex-end; }
+.filter-chip { display: inline-flex; align-items: center; gap: 6px; border-color: var(--accent) !important; color: var(--accent);
+  font-size: var(--fs-xs); font-weight: 600; }
+.filter-chip.far { opacity: .55; }
+.fc-dots { display: inline-flex; gap: 2px; }
+.fc-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.fc-text { color: var(--text); white-space: nowrap; }
 
 /* Pins: conditions = circle, pit = square; red = signs of instability or avalanches (O-20) */
 .pin { width: 22px; height: 22px; border: 3px solid #0b1d2e; background: #ffcc33; box-shadow: 0 0 0 2px rgba(255,255,255,.8); }
@@ -554,9 +554,10 @@ a.acct-row { text-decoration: none; }
    reach of the thumb, with a shadow so it reads as floating over the page */
 main.bare { padding-top: 8px; padding-bottom: 80px; }
 .float-back { position: fixed; z-index: 20; bottom: calc(16px + env(safe-area-inset-bottom)); left: max(16px, calc(50% - 304px));
-  width: 52px; height: 52px; border-radius: 50%; color: var(--text); background: var(--panel);
-  border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
-.float-back:hover { background: var(--bg); }
+  width: 52px; height: 52px; border-radius: 50%; color: var(--accent-text); background: var(--accent);
+  border: 0; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); } /* yellow, like the map's new-report button */
+.float-back:hover { background: var(--accent); filter: brightness(1.05); }
+.float-back:active { transform: scale(.97); }
 .meta-box .locmap { margin-top: 0; border-radius: 12px; }
 .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; margin: 6px 0 8px; }
 .meta-grid > .meta-wide { grid-column: span 3; display: flex; justify-content: space-between; gap: 10px; }
