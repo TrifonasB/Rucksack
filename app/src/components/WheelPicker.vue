@@ -17,10 +17,12 @@ const props = defineProps({
   min: Number,
   max: Number,
   unit: { type: String, default: '' },
+  item: { type: Number, default: 52 }, // px per value (narrower: more values in view)
+  fling: { type: Number, default: 160 }, // how far a flick runs on (ms of its speed): more for long wheels
 })
 const emit = defineEmits(['update:modelValue'])
 
-const ITEM = 52 // px per value
+const ITEM = props.item // px per value
 const track = ref(null)
 const input = ref(null)
 const width = ref(0)
@@ -85,7 +87,7 @@ function up() {
     // a flick runs on a little, in proportion to its speed, then snaps to a value
     const a = samples[0], b = samples.at(-1)
     const v = b && a && b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0 // px per ms
-    choose(Math.round((offset.value - v * 160) / ITEM))
+    choose(Math.round((offset.value - v * props.fling) / ITEM))
   }
 }
 // A tap (a click, so a phone opens its keyboard): on the centre to type, at the side to pick
@@ -171,7 +173,8 @@ onBeforeUnmount(() => seen?.disconnect())
     :aria-valuenow="modelValue ?? undefined" :aria-valuetext="modelValue == null ? '–' : `${modelValue}${unit ? ' ' + unit : ''}`"
     @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="cancel" @click="tap" @wheel="wheel" @keydown.self="wheelKeys">
     <div :class="['wp-strip', { animate }]" :style="{ transform: `translateX(${stripX}px)` }" aria-hidden="true">
-      <span v-for="(v, i) in list" :key="v" :class="['wp-item', { on: i === centre && modelValue != null, c: i === centre }]" :style="itemStyle(i)">{{ v }}</span>
+      <span v-for="(v, i) in list" :key="v" :class="['wp-item', { on: i === centre && modelValue != null, c: i === centre }]"
+        :style="{ ...itemStyle(i), width: `${ITEM}px` }">{{ v }}</span>
     </div>
     <div class="wp-frame">
       <input ref="input" class="wp-input" type="text" inputmode="numeric" enterkeyhint="done" :aria-label="label"

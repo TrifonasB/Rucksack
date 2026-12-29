@@ -11,7 +11,7 @@ import { t } from '../lib/i18n.js'
 import { GRAINS, HARDNESS_STEPS, MARKS, WETNESS, hardnessHint, newLayer, testResults } from '../lib/pit.js'
 import { GRAIN, grainBase, hardnessIndex } from '../lib/profile.js'
 import Icon from './Icon.vue'
-import { vHold } from '../lib/hold.js' // − / + repeat while held
+import WheelPicker from './WheelPicker.vue'
 
 const props = defineProps({ pit: Object, expert: Boolean })
 const pit = props.pit
@@ -110,15 +110,16 @@ function toggleMark(l, m) {
 }
 // The most a layer can be: what the snow depth leaves after all the other layers
 const maxThick = (l) => (limit.value ? Math.max(1, limit.value - (described.value - (l.thickness || 0))) : Infinity)
-const atMax = (l) => (l.thickness || 0) >= maxThick(l)
-function step(l, by) { l.thickness = Math.min(maxThick(l), Math.max(1, (l.thickness || 0) + by)) }
-// The depth where the layer ends, as read on the ruler; the thickness follows (at least 1 cm, and
-// never past the snow depth)
-function setBottom(r, ev) {
-  const v = ev.target.value === '' ? null : Math.round(Number(ev.target.value))
+// The depth where the layer ends, as read on the ruler, picked on a wheel of 1 cm steps from just
+// under the layer's top down to the snow depth (2 m+: 150 cm past the deepest of top and bottom, so
+// the wheel grows as it is turned). The thickness follows, at least 1 cm, never past the snow depth.
+function bottomValues(r) {
+  const end = limit.value ? r.top + maxThick(r.l) : Math.max(r.top, r.bottom) + 150
+  return Array.from({ length: Math.max(1, end - r.top) }, (_, k) => r.top + 1 + k)
+}
+function setBottom(r, v) {
   if (v == null || Number.isNaN(v)) { r.l.thickness = null; return }
-  r.l.thickness = Math.min(maxThick(r.l), Math.max(1, v - r.top))
-  ev.target.value = r.top + r.l.thickness // shown as kept: start + 1 at least, the snow depth at most
+  r.l.thickness = Math.min(maxThick(r.l), Math.max(1, Math.round(v) - r.top))
 }
 // The last layer can reach the snow depth (or the pit's depth) in one tap
 const toLimit = (r) => limit.value && r.i === pit.layers.length - 1 && limit.value > r.top && r.bottom !== limit.value
@@ -194,26 +195,16 @@ function remove(i) {
           </div>
 
           <div v-if="editing === r.i" class="pc-edit">
-            <!-- Depths: from (the layer above's bottom, read only) to the bottom, typed as read on the
-                 probe or ruler, with − / +; the thickness follows, apart on the right -->
+            <!-- Depths: the bottom, as read on the probe or ruler, on a wheel (a flick turns many cm, a
+                 tap on the centre types); the top is on the layer's line above. The thickness follows,
+                 apart on the right -->
             <div class="pc-depths">
              <div class="pc-span">
-              <div class="pc-dcol">
-                <span class="pc-cap">{{ t('pcFrom') }}</span>
-                <span class="pc-box pc-box-ro" :aria-label="`${t('pcFrom')} ${r.top} cm`"><b>{{ r.top }}</b><small>cm</small></span>
-              </div>
-              <span class="pc-to" aria-hidden="true"><span class="pc-to-word">{{ t('pcTo') }}</span><span class="pc-to-arrow">→</span></span>
-              <div class="pc-dcol">
+              <div class="pc-dcol pc-wcol">
                 <span class="pc-cap pc-cap-edit">{{ t('pcBottomCap') }}</span>
-                <div class="pc-stepper" role="group" :aria-label="t('pcEndsAtLabel')">
-                  <button type="button" class="pc-step" :aria-label="t('pcThinner')" :disabled="(r.l.thickness || 0) <= 1" v-hold="() => step(r.l, -1)">−</button>
-                  <label class="pc-box pc-box-edit">
-                    <input type="number" inputmode="numeric" :min="r.top + 1" :max="limit ?? undefined" :aria-label="t('pcEndsAtLabel')"
-                      :value="r.l.thickness ? r.bottom : ''" placeholder="–" @change="setBottom(r, $event)" />
-                    <small>cm</small>
-                  </label>
-                  <button type="button" class="pc-step" :aria-label="t('pcThicker')" :disabled="atMax(r.l)" v-hold="() => step(r.l, 1)">+</button>
-                </div>
+                <WheelPicker class="pc-wheel" :model-value="r.l.thickness ? r.bottom : null" :values="bottomValues(r)"
+                  :min="r.top + 1" :max="limit ?? undefined" unit="cm" :item="44" :fling="420" :label="t('pcEndsAtLabel')"
+                  @update:model-value="(v) => setBottom(r, v)" />
               </div>
              </div>
               <div class="pc-dcol pc-thk">
@@ -344,57 +335,29 @@ function remove(i) {
 .pc-frac::after { width: 12px; }
 /* The open layer's editor: a line under its header, and room above the first fields */
 .pc-edit { padding: 10px 8px; border-top: 1px solid var(--line); }
-/* Open layer, depths: [from] to [− bottom +] | thickness. Each part has its caption above it.
-   The box you type in has the accent border; the read-only one is dimmed, without a fill. */
-/* The thickness is anchored on the right behind its divider; from, to and the bottom share the rest of
-   the width, spread out with readable space between them (never less than the fixed minimum gaps) */
+/* Open layer, depths: [bottom wheel] | thickness, each with its caption above it. The wheel takes
+   the width (up to 320 px); the thickness is anchored on the right behind its divider. */
 .pc-depths { display: flex; align-items: flex-end; gap: 0; padding: 4px 2px 2px 0; }
-.pc-span { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 4px; padding-right: 12px; }
+.pc-span { flex: 1; min-width: 0; display: flex; align-items: flex-end; padding-right: 12px; }
 .pc-dcol { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; } /* fixed space caption → value */
 .pc-cap { font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; }
 .pc-cap-edit { color: var(--accent); font-weight: 600; }
-/* "to" sits in an 80 px slot (about 30 px of space each side of the word), narrower only when the
-   row has no room, never less than 6 px each side */
-.pc-to { height: 40px; display: flex; align-items: center; justify-content: center; padding: 0 6px; flex: 0 1 80px; font-size: var(--fs-xs); color: var(--muted); }
-.pc-stepper { display: flex; align-items: center; gap: 3px; }
-.pc-step { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
-.pc-step:disabled { opacity: .35; cursor: default; }
-/* A number with its unit in one box, centred; the same size for "from" and the bottom */
-.pc-box { width: 50px; height: 40px; border-radius: 10px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 3px; }
-.pc-box b { font-size: var(--fs-md); }
-.pc-box small, .pc-thk-val small { font-size: var(--fs-2xs); color: var(--muted); }
-.pc-box-ro { border: 1px dashed var(--line); color: var(--muted); }
-.pc-box-ro b { color: var(--muted); font-weight: 600; }
-.pc-box-edit { border: 1.5px solid var(--accent); background: var(--panel); cursor: text; }
-.pc-box-edit input { width: 3ch; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-md);
-  font-weight: 700; text-align: right; padding: 0; line-height: 1; -moz-appearance: textfield; appearance: textfield; }
-.pc-box-edit input::-webkit-outer-spin-button, .pc-box-edit input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.pc-box-edit input::placeholder { color: var(--muted); font-weight: 400; }
+.pc-wcol { flex: 1 1 auto; max-width: 320px; min-width: 0; align-items: stretch; }
+.pc-wcol .pc-cap { text-align: center; }
+.pc-wheel { height: 44px; margin-top: 0; }
+.pc-thk-val small { font-size: var(--fs-2xs); color: var(--muted); }
 /* The thickness apart on the far right, behind a divider: the result, not an input */
 .pc-thk { padding-left: 12px; border-left: 1px solid var(--line); flex-shrink: 0; }
-.pc-thk-val { height: 40px; display: flex; align-items: center; gap: 3px; }
+.pc-thk-val { height: 44px; display: flex; align-items: center; gap: 3px; }
 .pc-thk-val b { font-size: var(--fs-md); color: var(--text); }
-.pc-to-arrow { display: none; }
-/* Phones under 420 px (iPhone SE / mini, most Androids at 360–393): a little smaller, so the whole
-   row fits with the page and section margins; "to" becomes an arrow */
+/* Phones under 420 px (iPhone SE / mini, most Androids at 360–393): a narrower column strip */
 @media (max-width: 420px) {
   .pc { gap: 8px; }
   .pc-strip { width: 30px; }
-  .pc-span { gap: 2px; padding-right: 6px; }
-  .pc-stepper { gap: 2px; }
-  .pc-step { width: 35px; }
-  .pc-box { width: 44px; }
-  .pc-to-word { display: none; }
-  .pc-to-arrow { display: inline; font-size: var(--fs-sm); }
-  .pc-thk { padding-left: 6px; }
+  .pc-span { padding-right: 8px; }
+  .pc-thk { padding-left: 8px; }
 }
-/* Wider screens: roomier controls */
 @media (min-width: 480px) {
-  .pc-stepper { gap: 6px; }
-  .pc-step { width: 46px; height: 44px; }
-  .pc-box { width: 62px; height: 44px; }
-  .pc-to, .pc-thk-val { height: 44px; }
   .pc-span { padding-right: 16px; }
   .pc-thk { padding-left: 16px; }
 }
