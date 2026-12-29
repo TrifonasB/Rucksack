@@ -44,7 +44,15 @@ MAP = {
     "M6": ("persistent_weak_layers",), "A22": ("persistent_weak_layers",),
     "M7": ("persistent_weak_layers", "wet_snow"), "M7a": ("persistent_weak_layers", "wet_snow"),
     "M14": ("wet_snow", "gliding_snow"),
+    # off-the-shelf comparison (fixed 2026-12-29; eu_round.py docstring)
+    "AVnap": ("new_snow", "wind_slab"), "AVpap": ("persistent_weak_layers",),
+    "AVdap": ("persistent_weak_layers",), "AVwap": ("wet_snow", "gliding_snow"),
+    "P77": ("new_snow", "wind_slab", "persistent_weak_layers"), "LWCi": ("wet_snow", "gliding_snow"),
 }
+# headline sets compared under the same final rule (any setup flags the region-day)
+COMPARE = {"Ours (frozen variant I)": None,  # = HEADLINE_BASE + the chosen M3
+           "AVAPRO as shipped (any problem)": ("AVnap", "AVpap", "AVdap", "AVwap"),
+           "Literature indices (P77 or LWCi)": ("P77", "LWCi")}
 OLD = ("M1", "M3", "M7")  # test 6 versions, shown for comparison only
 M3_VERSIONS = ("M3a", "M3c", "M3b")  # order = simplest first (method: tie-break)
 SET_BASE = ("M1d", "M2", "M5", "M5r", "M6", "M7a", "M14", "A22")  # + the chosen M3 version
@@ -224,6 +232,20 @@ def report(seasons: list[int], out: str, m3: str | None = None) -> int:
               f"- Level 1: **{l1:.0f} %** ({sum(lo1)}/{len(lo1)}).",
               f"- Pass (≥ 80 %, level 1 at most half): {'yes' if h >= 80 and l1 <= h / 2 else 'no'}.",
               f"- Region-setup-days per danger level: {dict(sorted(by.items(), key=lambda x: (x[0] is None, x[0] or 0)))}."]
+    if any(f.get("AVnap") or f.get("P77") for _lv, f, _key in rows):  # the comparison run's files
+        lines += ["", "## Off-the-shelf comparison (fixed 2026-12-29), same final rule", "",
+                  "Level 3+ / level 4+ / level 1 region-days flagged; pass = ≥ 90 %, ≥ 98 %, ≤ ⅔ of level 3+.", "",
+                  "| Headline set | Pooled | Pass | " + " | ".join(f"{s}-{(s + 1) % 100:02d}" for s in seasons) + " |",
+                  "|---|---|---|" + "---|" * len(seasons)]
+        for label, ks in COMPARE.items():
+            ks = ks or sset
+            fp = final_headline(rows, ks)
+            per = []
+            for s in seasons:
+                fs = final_headline([r for r in rows if r[2][0] == s], ks)
+                per.append(f"{fs['h3']:.0f} / {fs['h4']:.0f} / {fs['l1']:.0f}{' ✓' if fs['pass'] else ''}")
+            lines.append(f"| {label}: {', '.join(ks)} | {fp['h3']:.1f} / {fp['h4']:.1f} / {fp['l1']:.1f} % | "
+                         f"{'yes' if fp['pass'] else 'no'} | " + " | ".join(per) + " |")
     setups = sorted({n for s in seasons for n, *_r in variants(s)})
     if len(setups) > 1:  # the same score split by model setup (a breakdown, not a new choice)
         lines += ["", "## Per setup (hit rate / guard; headline level 3+ / level 1)", "",

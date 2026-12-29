@@ -25,6 +25,13 @@ bulletin was read). Reads no bulletin: scoring is in eu_score.py.
     M7a  test 6's M7 and, during the day, the crust or the layer just above it holds >= 1 % water.
   "Dry" and "held liquid water" use 0.1 % by volume, to keep numerical traces out (an
   implementation value, set before any bulletin was read; "wet" stays test 6's 1 %).
+  Off-the-shelf comparison (docs/model-testing.md, "Off-the-shelf comparison", fixed 2026-12-29
+  before any of it was scored; published settings, nothing tuned on our data):
+    AVnap / AVpap / AVdap / AVwap  AWSOME's AVAPRO (snowpacktools), template thresholds as shipped,
+         station mode: non-persistent slab, persistent, deep persistent and wet-snow problem.
+    P77  any layer with punstable >= 0.77 (Mayer et al. 2022), no grain-type condition, at 09:00.
+    LWCi Mitterer et al. (ISSW 2013) LWC index, mean liquid water of the whole snowpack / 3 %
+         by volume, >= 1 (completely wetted, the paper's maximum-instability value), at 12:00 UTC.
 
 Usage:  .venv/Scripts/python trial/eu_round.py --season 2021 [--workers 6] [--signals-only]
 """
@@ -234,6 +241,65 @@ def tmax_by_day(data: dict) -> dict:
     return out
 
 
+AVAPRO_INI = os.path.join(ROOT, "vendor", "awsome", "snowpacktools", "snowpacktools", "avapro",
+                          "config-files", "avapro_template.ini")
+
+
+def avapro_flags(pro: str, smet: str, season: int, work: str) -> dict:
+    """AVAPRO as shipped (template thresholds), per day: {iso day: {AVnap, AVpap, AVdap, AVwap}}.
+    Station mode, as in vardousia_avapro.py. An AVAPRO failure leaves the slope without flags."""
+    import configparser
+    import contextlib
+    import io
+
+    import pandas as pd
+    from snowpacktools.avapro import find_aps, post_process_aps
+    start, end = asg.span(season)
+    cfg = configparser.ConfigParser()
+    cfg.read(AVAPRO_INI)
+    a = cfg["AVAPRO"]
+    a["SNP_DIR"], a["OUTPUT_DIR"] = os.path.dirname(pro), work
+    a["DATE_OPERA"], a["initilization_type"] = end, "station"
+    a["season_start"] = (date.fromisoformat(start) + timedelta(days=1)).isoformat()
+    a["season_end"] = end
+    os.makedirs(work, exist_ok=True)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            _m, df, _meta = find_aps.find_aps(cfg, pro, smet)
+            df = post_process_aps.assign_aps(df, cfg)
+    except Exception as e:  # noqa: BLE001 - report and go on, as the runner does
+        print(f"AVAPRO failed on {os.path.basename(pro)}: {type(e).__name__}: {e}", flush=True)
+        return {}
+
+    def one(r, col):
+        try:
+            return bool(r.get(col) == 1)
+        except (TypeError, ValueError):
+            return False
+    out = {}
+    for _i, r in df.iterrows():
+        d = pd.to_datetime(r["dy"]).date().isoformat()
+        out[d] = {"AVnap": one(r, "napex_sele"), "AVpap": one(r, "papex_sele"),
+                  "AVdap": one(r, "dapex_isrel_red"), "AVwap": one(r, "wapex_sele")}
+    return out
+
+
+def p77(p) -> bool:
+    """Mayer et al. (2022): any layer with punstable >= 0.77, whatever its grain type."""
+    _h, _g, pu = asg.score(p)
+    return bool(np.any(np.isfinite(pu) & (np.asarray(pu, dtype=float) >= 0.77)))
+
+
+def lwc_index(p) -> float | None:
+    """Mitterer et al. (2013): thickness-weighted mean liquid water of the whole snowpack / 3 % vol."""
+    h = np.asarray(p.get("height", []), dtype=float) if p else np.array([])
+    lwc = p.get("lwc") if p else None
+    if h.size == 0 or lwc is None:
+        return None
+    thick = np.diff(np.concatenate(([0.0], h)))
+    return float(np.sum(thick * np.asarray(lwc, dtype=float)) / h[-1] / 3.0) if h[-1] > 0 else None
+
+
 def signals(p: dict, season: int, only: str | None = None) -> None:
     start, end = asg.span(season)
     days = [date.fromisoformat(start) + timedelta(days=k) for k in range(2, 300)]
@@ -254,6 +320,9 @@ def signals(p: dict, season: int, only: str | None = None) -> None:
             if not os.path.exists(pro):
                 continue
             profs = snowpro.read_pro(pro, res="1h")[0]
+            smet_out = os.path.join(base, "output", f"{sid}.smet")
+            av = avapro_flags(pro, smet_out, season, os.path.join(base, "avapro", sid)) \
+                if os.path.exists(smet_out) else {}
             per_day = {}
             for d in days:
                 when = datetime(d.year, d.month, d.day, 9)
@@ -270,6 +339,12 @@ def signals(p: dict, season: int, only: str | None = None) -> None:
                                     and today >= sum(prev) / 3 + WARM_K)
                     s["M3a"] = bool(s["M3"] and all(
                         not per_day.get((d - timedelta(days=k)).isoformat(), {}).get("M3") for k in (1, 2, 3)))
+                    # off-the-shelf comparison (fixed 2026-12-29)
+                    s["P77"] = p77(profs[when])
+                    li = lwc_index(profs.get(when.replace(hour=12)))
+                    s["LWCi"] = bool(li is not None and li >= 1.0)
+                s.update(av.get(d.isoformat(), {"AVnap": False, "AVpap": False, "AVdap": False, "AVwap": False}
+                                if s.get("snow") else {}))
                 per_day[d.isoformat()] = s
             result[sid] = per_day
             del profs
@@ -291,6 +366,8 @@ def prune(p: dict, season: int, name: str) -> None:
             path = os.path.join(out, sid + ext)
             if os.path.exists(path):
                 os.remove(path)
+    import shutil
+    shutil.rmtree(os.path.join(case_dir(p, season, name), "avapro"), ignore_errors=True)  # AVAPRO work files
 
 
 def job(p: dict, season: int, signals_only: bool, keep_profiles: bool, per_slope: bool = False) -> str:

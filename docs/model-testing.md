@@ -789,6 +789,22 @@ The rounds 1-3 headline, for reference: 79 % / 42 % (fails). Per setup (level 3+
 
 **Verdict.** On unseen data the conservative headline misses 12 % of level-3+ region-days (allowed: 10 %) and 2 % of level-4+ days, while flagging 59 % of level-1 days. It is close on all three rules but does not pass, so **the European phase ends without a model fit to give a "danger can't be ruled out" headline on its own.** What holds across all five seasons: no single signal passes; M5 (and M5r) is the only signal that fires clearly more on its days every season; a missed level-3+ day is rarely silent in every setup, but catching nearly all of them costs a flag on more than half of the quiet days. Not done here, by the rules: no re-tuning on this season. Next, as separately labelled follow-ups: the slope-by-slope rerun of 2021-25 (runner check above), and the Greek 2026-27 application, where the headline can be used only as a prompt to look, not as a danger rating.
 
+### Off-the-shelf comparison method (fixed 2026-12-29, before any of it is scored)
+
+**Question** (user, 2026-12-29): were our hand-picked rules the weak point? Score rules taken as published, with nothing tuned on our data, next to ours, under the same final headline rule.
+
+**This is a comparison on seen data, not a test.** All five seasons (2021-26) have been opened. The rules below come from the literature and AWSOME, with their published settings, so there is nothing to fit; the rule list, settings and mappings are fixed here before anything is scored and are not changed after. A rule that does better becomes a candidate for a real test on unseen data (the 2026-27 EAWS season and the Greek field labels), not a pass.
+
+**Rules** ([`trial/eu_round.py`](../trial/eu_round.py) docstring; EAWS problems they are scored against in brackets):
+- **AVAPRO as shipped** (AWSOME snowpacktools; Reuter et al. 2022, Monti & Schweizer 2013, Mayer et al. 2022): `avapro_template.ini` unchanged, station mode, as in test 2. Daily flags: non-persistent slab `AVnap` (new snow, wind slab), persistent `AVpap` and deep persistent `AVdap` (persistent weak layers), wet snow `AVwap` (wet snow, gliding snow).
+- **`P77`**: any layer with punstable ≥ 0.77 (Mayer et al. 2022), without our persistent-grain condition, at 09:00 UTC (new snow, wind slab, persistent weak layers).
+- **`LWCi`**: Mitterer et al. (ISSW 2013) LWC index, the thickness-weighted mean liquid water of the whole snowpack divided by 3 % by volume, ≥ 1 (completely wetted, which the paper names the time of maximum instability; it gives no lower onset value), at 12:00 UTC (wet snow, gliding snow).
+- Not included: SK38 / RTA on their own (no published cut-off we could confirm; AVAPRO uses RTA internally) and the Swiss danger-level random forest (Pérez-Guillén et al. 2022; needs its trained model and Swiss-style inputs, to be checked separately).
+
+**Headline sets**, each under the final rule (a region-day is flagged when any rule of the set fires on any slope-point in any setup; pass = level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+): (a) ours, frozen variant I; (b) AVAPRO, any of its four problems; (c) `P77` or `LWCi`. Per-signal hit / guard / aspect numbers as for our signals.
+
+**Runner:** all five seasons rerun **slope by slope** (`--per-slope`, the runner check above) into `runs/eu/model-perslope`, keeping the stored combined-runner results. This is also the planned slope-by-slope rerun: our frozen set (a) is rescored on it next to its stored scores. Profiles are deleted region by region once the signals are written. Scored once with `eu_score.py --season 2021 2022 2023 2024 2025 --m3 M3c`, pooled and per season.
+
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
 **Why.** The diagnostics above suggest two reasons test 7b's drift fires so little. The user chose both changes (2026-12-03). **This is a post-hoc test on the same 15 bulletins** that motivated it: a pass is provisional and must be confirmed on new labels (comparison regions, D-24, or the 2026-27 season).
