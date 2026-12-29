@@ -546,6 +546,7 @@ a.acct-row { text-decoration: none; }
 .meta-line .meta-warn { color: var(--danger); }
 .gps-help { margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--danger); font-size: var(--fs-sm); }
 .gps-help p { margin: 0 0 6px; }
+.gps-why { font-family: ui-monospace, monospace; font-size: var(--fs-2xs); color: var(--muted); word-break: break-word; }
 .gps-help ol { margin: 0 0 10px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
 .meta-chev { flex-shrink: 0; color: var(--muted); transition: transform .15s; transform: rotate(90deg); }
 .meta-box.open .meta-chev { transform: rotate(-90deg); }

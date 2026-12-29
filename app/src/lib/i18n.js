@@ -116,15 +116,15 @@ const T = {
     'Come back here and tap "Try again".',
   ]],
   gpsHelp_android: [[
+    'Ρυθμίσεις του κινητού → Εφαρμογές → Chrome → Άδειες → Τοποθεσία → «Να επιτρέπεται μόνο κατά τη χρήση», με «Ακριβής τοποθεσία» ενεργή. Χωρίς αυτό κανένας ιστότοπος δεν παίρνει θέση.',
+    'Στο Chrome: ⋮ → Ρυθμίσεις → Ρυθμίσεις ιστότοπου → Τοποθεσία. Αν το trifonasb.github.io είναι στα «Αποκλεισμένα», πατήστε το → Να επιτρέπεται (ή «Διαγραφή και επαναφορά»).',
     'Ενεργοποιήστε την τοποθεσία του κινητού (γρήγορες ρυθμίσεις).',
-    'Στο Chrome: το εικονίδιο αριστερά της διεύθυνσης → Άδειες → Τοποθεσία → Να επιτρέπεται. Ή ⋮ → Ρυθμίσεις → Ρυθμίσεις ιστότοπου → Τοποθεσία.',
-    'Αν η εφαρμογή είναι εγκατεστημένη, η άδεια είναι στις ρυθμίσεις ιστότοπου του Chrome.',
-    'Επιστρέψτε εδώ και πατήστε «Δοκιμή ξανά».',
+    'Επιστρέψτε εδώ και πατήστε «Δοκιμή ξανά». Αν δεν λειτουργεί, στείλτε τη γραμμή κάτω από τα βήματα.',
   ], [
+    'Phone Settings → Apps → Chrome → Permissions → Location → "Allow only while using the app", with "Use precise location" on. Without it no site gets a position.',
+    'In Chrome: ⋮ → Settings → Site settings → Location. If trifonasb.github.io is under "Blocked", tap it → Allow (or "Clear & reset").',
     'Turn on the phone\'s location (quick settings).',
-    'In Chrome: the icon left of the address → Permissions → Location → Allow. Or ⋮ → Settings → Site settings → Location.',
-    'If the app is installed, the permission is in Chrome\'s site settings.',
-    'Come back here and tap "Try again".',
+    'Come back here and tap "Try again". If it still fails, send the line under these steps.',
   ]],
   gpsHelp_other: [[
     'Το εικονίδιο αριστερά της διεύθυνσης (ή οι ρυθμίσεις ιστότοπου του browser) → Τοποθεσία → Να επιτρέπεται.',
