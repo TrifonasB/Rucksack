@@ -167,7 +167,7 @@ onBeforeUnmount(() => seen?.disconnect())
 </script>
 
 <template>
-  <div ref="track" :class="['wp', { typing, empty: modelValue == null }]" role="spinbutton" tabindex="0" :aria-label="label"
+  <div ref="track" :class="['wp', { typing, 'wp-unset': modelValue == null }]" role="spinbutton" tabindex="0" :aria-label="label"
     :aria-valuenow="modelValue ?? undefined" :aria-valuetext="modelValue == null ? '–' : `${modelValue}${unit ? ' ' + unit : ''}`"
     @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="cancel" @click="tap" @wheel="wheel" @keydown.self="wheelKeys">
     <div :class="['wp-strip', { animate }]" :style="{ transform: `translateX(${stripX}px)` }" aria-hidden="true">
@@ -195,8 +195,9 @@ onBeforeUnmount(() => seen?.disconnect())
 .wp-item.on { color: var(--accent); font-weight: 700; font-size: var(--fs-lg); }
 .wp.typing .wp-item.on { opacity: 0 !important; }
 /* Nothing picked yet: the frame shows a dash, not the value under it (an untouched wheel is not 0) */
-.wp.empty:not(.typing) .wp-item.c { opacity: 0 !important; }
-.wp.empty .wp-frame { border-style: dashed; border-color: var(--muted); }
+/* Not "empty": the app's global .empty (an empty-list block, 48 px padding) would make the wheel tall */
+.wp.wp-unset:not(.typing) .wp-item.c { opacity: 0 !important; }
+.wp.wp-unset .wp-frame { border-style: dashed; border-color: var(--muted); }
 /* Fade at both ends */
 .wp::before, .wp::after { content: ''; position: absolute; top: 0; bottom: 0; width: 22%; pointer-events: none; z-index: 1; }
 .wp::before { left: 0; background: linear-gradient(to right, var(--bg), transparent); }

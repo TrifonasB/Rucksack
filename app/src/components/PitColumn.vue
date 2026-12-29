@@ -349,12 +349,13 @@ function remove(i) {
 /* The thickness is anchored on the right behind its divider; from, to and the bottom share the rest of
    the width, spread out with readable space between them (never less than the fixed minimum gaps) */
 .pc-depths { display: flex; align-items: flex-end; gap: 0; padding: 4px 2px 2px 0; }
-.pc-span { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 4px; padding-right: 12px; }
+.pc-span { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 4px; padding-right: 12px; }
 .pc-dcol { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; } /* fixed space caption → value */
 .pc-cap { font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; }
 .pc-cap-edit { color: var(--accent); font-weight: 600; }
-/* "to" keeps a fixed space on both sides at every width, so From and Bottom never touch it */
-.pc-to { height: 40px; display: flex; align-items: center; padding: 0 6px; flex-shrink: 0; font-size: var(--fs-xs); color: var(--muted); }
+/* "to" sits in an 80 px slot (about 30 px of space each side of the word), narrower only when the
+   row has no room, never less than 6 px each side */
+.pc-to { height: 40px; display: flex; align-items: center; justify-content: center; padding: 0 6px; flex: 0 1 80px; font-size: var(--fs-xs); color: var(--muted); }
 .pc-stepper { display: flex; align-items: center; gap: 3px; }
 .pc-step { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer;
   display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
@@ -390,7 +391,6 @@ function remove(i) {
 }
 /* Wider screens: roomier controls */
 @media (min-width: 480px) {
-  .pc-to { padding: 0 8px; }
   .pc-stepper { gap: 6px; }
   .pc-step { width: 46px; height: 44px; }
   .pc-box { width: 62px; height: 44px; }
