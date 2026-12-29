@@ -108,18 +108,30 @@ function toggleMark(l, m) {
   const i = l.marks.indexOf(m)
   if (i >= 0) l.marks.splice(i, 1); else l.marks.push(m)
 }
-// The most a layer can be: what the snow depth leaves after all the other layers
-const maxThick = (l) => (limit.value ? Math.max(1, limit.value - (described.value - (l.thickness || 0))) : Infinity)
-// The depth where the layer ends, as read on the ruler, picked on a wheel of 1 cm steps from just
-// under the layer's top down to the snow depth (2 m+: 150 cm past the deepest of top and bottom, so
-// the wheel grows as it is turned). The thickness follows, at least 1 cm, never past the snow depth.
+// The depth where the layer ends, as read on the ruler, picked on a wheel of 1 cm steps. A layer's
+// bottom is the border it shares with the next layer, so moving it changes both thicknesses and
+// leaves the next layer's bottom where it is. When the next layer is down to 1 cm, the border pushes
+// it on, and its bottom pushes the one below, and so on. Moving up, the next layer grows.
+// The deepest a border can go: the snow depth, less 1 cm for each described layer below it
+// (2 m+: 150 cm past the deepest of top and bottom, so the wheel grows as it is turned).
+const below = (r) => pit.layers.slice(r.i + 1).filter((l) => l.thickness).length
+const maxBottom = (r) => (limit.value ? Math.max(r.top + 1, limit.value - below(r)) : Math.max(r.top, r.bottom) + 150)
 function bottomValues(r) {
-  const end = limit.value ? r.top + maxThick(r.l) : Math.max(r.top, r.bottom) + 150
-  return Array.from({ length: Math.max(1, end - r.top) }, (_, k) => r.top + 1 + k)
+  return Array.from({ length: Math.max(1, maxBottom(r) - r.top) }, (_, k) => r.top + 1 + k)
 }
 function setBottom(r, v) {
   if (v == null || Number.isNaN(v)) { r.l.thickness = null; return }
-  r.l.thickness = Math.min(maxThick(r.l), Math.max(1, Math.round(v) - r.top))
+  const b = Math.min(maxBottom(r), Math.max(r.top + 1, Math.round(v)))
+  let old = r.top + (r.l.thickness || 0) // each layer's bottom before the move, going down
+  let prev = b // the border above the layer being fitted, after the move
+  r.l.thickness = b - r.top
+  for (const l of pit.layers.slice(r.i + 1)) {
+    if (!l.thickness) continue // a layer with no thickness yet stays without one
+    old += l.thickness
+    const bottom = Math.max(old, prev + 1) // stays put, unless pushed: never thinner than 1 cm
+    l.thickness = bottom - prev
+    prev = bottom
+  }
 }
 // The last layer can reach the snow depth (or the pit's depth) in one tap
 const toLimit = (r) => limit.value && r.i === pit.layers.length - 1 && limit.value > r.top && r.bottom !== limit.value
