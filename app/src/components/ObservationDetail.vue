@@ -108,14 +108,15 @@ function weatherText(w) {
         <h2 class="obs-h"><Icon name="pit" size="16" />{{ t('layers') }}
           <small v-if="o.total_depth_cm" class="muted">· {{ t('hs') }} {{ o.total_depth_cm }} cm</small>
           <small v-else-if="o.pit.snowProfileResults?.rucksackDeepSnow" class="muted">· {{ t('hs') }} > 200 cm</small></h2>
-        <PitProfile :layers="layers" :tests="tests" :hs="o.total_depth_cm" />
+        <PitProfile :layers="layers" :tests="tests" :temps="temps" :hs="o.total_depth_cm" />
       </template>
       <p v-else-if="o.total_depth_cm" class="fine">{{ t('hs') }} {{ o.total_depth_cm }} cm</p>
       <template v-if="tests.length">
         <h2 class="obs-h"><Icon name="test" size="16" />{{ t('tests') }}</h2>
         <p v-for="g in testSets(tests)" :key="g.n" class="test-label">{{ g.n }}. {{ g.type }}: {{ g.results.map(shortNotation).join(', ') }}</p>
       </template>
-      <template v-if="temps.length">
+      <!-- With layers the temperatures are drawn in the chart; without, listed -->
+      <template v-if="temps.length && !layers.length">
         <h2 class="obs-h"><Icon name="thermo" size="16" />{{ t('temps') }}</h2>
         <p class="fine">{{ temps.map((x) => `${x.depth} cm: ${x.snowTemp} °C`).join(' · ') }}</p>
       </template>
