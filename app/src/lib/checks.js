@@ -88,9 +88,11 @@ function conditionsIssues(o, out) {
   const w = o.weather || {}
   if (w.precip && w.sky === 'sky_clear') out.push({ key: 'k_precipClear', level: 'warn' })
   if (w.airTemp != null && (w.airTemp < -40 || w.airTemp > 25)) out.push({ key: 'k_airTemp', level: 'warn', detail: `${w.airTemp} °C` })
-  if (o.signs?.includes('rain_on_snow') && w.airTemp != null && w.airTemp < -3) out.push({ key: 'k_rainCold', level: 'warn', detail: `${w.airTemp} °C` })
+  // Rain is weather since O-42 (precipitation rain or mixed); older reports have it as a sign
+  const raining = w.precip === 'p_rain' || w.precip === 'p_mixed' || o.signs?.includes('rain_on_snow')
+  if (raining && w.airTemp != null && w.airTemp < -3) out.push({ key: 'k_rainCold', level: 'warn', detail: `${w.airTemp} °C` })
   if (o.surface?.includes('wet') && w.airTemp != null && w.airTemp < -5) out.push({ key: 'k_wetSurfaceCold', level: 'note', detail: `${w.airTemp} °C` })
-  if (o.new_snow_cm != null && o.new_snow_cm > 0 && w.precip === 'rain' && w.airTemp != null && w.airTemp > 5) {
+  if (o.new_snow_cm != null && o.new_snow_cm > 0 && w.precip === 'p_rain' && w.airTemp != null && w.airTemp > 5) {
     out.push({ key: 'k_snowWarmRain', level: 'note' })
   }
   for (const a of o.avalanches || []) {

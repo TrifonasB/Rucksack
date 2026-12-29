@@ -1,13 +1,15 @@
-<!-- Conditions / weather report (O-22). Records what was seen, not judgements (O-16).
-     part="quick": the essentials, shown first. part="more": the rest, in expert mode (lib/mode.js).
-     Choices follow EAWS and the benchmark (O-33 to O-37, docs/sources/report-form-benchmark.md).
+<!-- Observations report (O-22, O-42): weather, snow, how the snow behaves and avalanches seen. Records
+     what was seen, not judgements (O-16). Only what gets used: simple mode is four one-tap
+     questions; expert mode follows the standard classes (EAWS, benchmark O-33 to O-37) without the
+     ones of little use (ski penetration, precipitation intensity, cloud cover).
+     part="quick": signs, weather, new snow, surface. part="more" (expert): foot penetration, avalanches.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed, ref } from 'vue'
 import { t } from '../lib/i18n.js'
 import {
-  AV_MOISTURE, AV_SIZES, AV_TYPES, AV_WHEN, DIRS, PEOPLE, SIGNS, SURFACES, TRIGGERS,
-  newAvalanche, sawNoSigns, setNoAvalanches, setNoSigns, toggleBlowing, toggleSign,
+  AV_MOISTURE, AV_SIZES, AV_TYPES, AV_WHEN, DIRS, PEOPLE, SIGNS, SIGNS_SIMPLE, SURFACES, SURFACES_SIMPLE, TRIGGERS,
+  newAvalanche, sawNoSigns, setNoAvalanches, setNoSigns, toggleSign,
 } from '../lib/report.js'
 import FormSection from './FormSection.vue'
 import WeatherSection from './WeatherSection.vue'
@@ -19,6 +21,8 @@ const d = props.draft
 // Nothing ticked = not reported; "Saw none" = looked and saw none (O-33).
 // Drafts from older versions are upgraded when the report opens (Report.vue).
 const SNOW = [0, 5, 10, 20, 30, 50]
+const signs = computed(() => (d.detailed ? SIGNS : SIGNS_SIMPLE))
+const surfaces = computed(() => (d.detailed ? SURFACES : SURFACES_SIMPLE))
 
 function toggle(list, value) {
   const i = list.indexOf(value)
@@ -47,11 +51,10 @@ function togglePeople(a) { a.people = a.people ? null : { caught: null, buried: 
 // One-line summaries for the section headers
 const list = (arr) => arr.map((x) => t(x)).join(', ')
 const sum = computed(() => ({
-  signs: sawNoSigns(d) ? t('none') : [...d.signs.map((x) => t(x)), ...(d.windTransport ? [t('blowingSnow')] : [])].join(', '),
+  signs: sawNoSigns(d) ? t('none') : list(d.signs),
   snow: d.newSnowCm == null ? '' : `${d.newSnowCm} cm`,
   surface: list(d.surface),
-  pen: [d.penetration.foot_cm, d.penetration.ski_cm].some((x) => x != null)
-    ? [d.penetration.foot_cm != null && `${t('foot')} ${d.penetration.foot_cm}`, d.penetration.ski_cm != null && `${t('ski')} ${d.penetration.ski_cm}`].filter(Boolean).join(' · ') : '',
+  pen: d.penetration.foot_cm != null ? `${d.penetration.foot_cm} cm` : '',
   av: d.noAvalanches ? t('none') : d.avalanches.length ? String(d.avalanches.reduce((s, a) => s + (a.count || 1), 0)) : '',
 }))
 </script>
@@ -60,14 +63,14 @@ const sum = computed(() => ({
   <template v-if="part === 'quick'">
     <FormSection icon="alert" :title="t('signs')" :summary="sum.signs">
       <div class="opts">
-        <button v-for="s in SIGNS" :key="s" type="button" :class="['opt', { on: d.signs.includes(s) }]"
+        <button v-for="s in signs" :key="s" type="button" :class="['opt', { on: d.signs.includes(s) }]"
           @click="toggleSign(d, s)">{{ t(s) }}</button>
-        <button type="button" :class="['opt', { on: d.windTransport === true }]"
-          @click="toggleBlowing(d)">{{ t('blowingSnow') }}</button>
         <button type="button" :class="['opt', 'opt-none', { on: sawNoSigns(d) }]"
           @click="setNoSigns(d, !sawNoSigns(d))">{{ t('none') }}</button>
       </div>
     </FormSection>
+
+    <WeatherSection :draft="d" />
 
     <FormSection icon="snow" :title="t('newSnow')" :summary="sum.snow">
       <div class="opts opts-6">
@@ -81,23 +84,17 @@ const sum = computed(() => ({
 
     <FormSection icon="pit" :title="t('surface')" :summary="sum.surface">
       <div class="opts">
-        <button v-for="s in SURFACES" :key="s" type="button" :class="['opt', { on: d.surface.includes(s) }]"
+        <button v-for="s in surfaces" :key="s" type="button" :class="['opt', { on: d.surface.includes(s) }]"
           @click="toggle(d.surface, s)">{{ t(s) }}</button>
       </div>
-      <p v-if="d.surface.includes('other')" class="fine">{{ t('otherInNotes') }}</p>
     </FormSection>
   </template>
 
   <template v-else>
-    <WeatherSection :draft="d" />
-
-    <FormSection icon="boot" :title="t('penetration')" :summary="sum.pen" :open="false">
-      <div class="r-row">
-        <label class="r-field"><span>{{ t('foot') }}</span>
-          <input class="r-input" type="number" inputmode="numeric" :value="d.penetration.foot_cm ?? ''" @change="num(d.penetration, 'foot_cm', $event)" /></label>
-        <label class="r-field"><span>{{ t('ski') }}</span>
-          <input class="r-input" type="number" inputmode="numeric" :value="d.penetration.ski_cm ?? ''" @change="num(d.penetration, 'ski_cm', $event)" /></label>
-      </div>
+    <!-- Foot penetration only: ski penetration depends on the skis, so it compares badly -->
+    <FormSection icon="boot" :title="t('penetrationFoot')" :summary="sum.pen" :open="false">
+      <input class="r-input" type="number" inputmode="numeric" min="0" :aria-label="t('penetrationFoot')"
+        :value="d.penetration.foot_cm ?? ''" @change="num(d.penetration, 'foot_cm', $event)" />
     </FormSection>
 
     <FormSection icon="avalanche" :title="t('avalanchesSeen')" :summary="sum.av" :open="false">
@@ -136,7 +133,7 @@ const sum = computed(() => ({
           <p class="fine">EAWS · avalanche.report</p>
         </details>
         <p class="r-label">{{ t('avType') }}</p>
-        <div class="opts">
+        <div class="opts opts-4">
           <button v-for="s in AV_TYPES" :key="s" type="button" :class="['opt', { on: a.type === s }]"
             @click="pick(a, 'type', s)">{{ t(s) }}</button>
         </div>
@@ -146,11 +143,9 @@ const sum = computed(() => ({
             @click="pick(a, 'moisture', s)">{{ t(`m2_${s}`) }}</button>
         </div>
         <p class="r-label">{{ t('trigger') }}</p>
-        <div class="opts">
+        <div class="opts opts-4">
           <button v-for="s in TRIGGERS" :key="s" type="button" :class="['opt', { on: a.trigger === s }]"
             @click="pick(a, 'trigger', s)">{{ t(s) }}</button>
-          <button v-if="a.trigger && a.trigger !== 't_natural'" type="button" :class="['opt', { on: a.remote }]"
-            @click="a.remote = a.remote ? null : true">{{ t('remote') }}</button>
         </div>
         <p class="r-label">{{ t('aspectsPick') }}</p>
         <div class="opts opts-8">

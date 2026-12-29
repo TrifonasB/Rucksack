@@ -3,7 +3,11 @@
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
 
 // Signs of instability. 'none' = looked and saw none (O-33); an empty list = not reported.
-export const SIGNS = ['whumpf', 'cracks', 'recent_avalanches', 'glide_cracks', 'rain_on_snow']
+// Simple mode asks the three anyone recognises; expert adds glide cracks and remote triggering
+// (O-42). 'rain_on_snow' is no longer asked (rain is in the weather) but stays valid for old rows.
+export const SIGNS_SIMPLE = ['whumpf', 'cracks', 'recent_avalanches']
+export const SIGNS = [...SIGNS_SIMPLE, 'glide_cracks', 'remote_trigger']
+export const SURFACES_SIMPLE = ['powder', 'wind_affected', 'crust', 'wet', 'ice']
 export const SURFACES = ['powder', 'wind_affected', 'crust', 'surface_hoar', 'near_surface_facets', 'graupel', 'wet', 'ice', 'other']
 export const SKY = ['sky_clear', 'sky_partly', 'sky_overcast', 'sky_fog']
 export const PRECIP = ['p_snow', 'p_graupel', 'p_mixed', 'p_rain']
@@ -24,6 +28,7 @@ export const DANGER = [1, 2, 3, 4, 5]
 export const PROBLEMS = ['new_snow', 'wind_slab', 'persistent_weak_layers', 'wet_snow', 'gliding_snow', 'cornices', 'no_distinct_avalanche_problem']
 export const STABILITY = ['good', 'fair', 'poor', 'very_poor']
 
+// remote: asked until 2026-12-29, now a sign of instability (O-42); kept on older entries
 export function newAvalanche() {
   return {
     count: 1, size: null, type: null, moisture: null, trigger: null, remote: null,
@@ -57,30 +62,40 @@ export function upgradeDraft(d) {
   if (!d.assessment) d.assessment = {}
 }
 
-// "Saw none" is exclusive with the signs it denies (O-33).
+// "Saw none" is exclusive with the signs it denies (O-33). Blowing snow is weather now (O-42),
+// so "saw none" no longer answers it.
 export function sawNoSigns(d) { return d.signs.includes('none') }
 export function setNoSigns(d, on) {
   if (on) {
     d.signs.splice(0, d.signs.length, 'none')
-    d.windTransport = false
     if (d.noAvalanches == null && !d.avalanches.length) d.noAvalanches = true
   } else {
     d.signs.splice(0, d.signs.length)
-    if (d.windTransport === false) d.windTransport = null
   }
 }
 export function toggleSign(d, value) {
   const n = d.signs.indexOf('none')
-  if (n >= 0) { d.signs.splice(n, 1); if (d.windTransport === false) d.windTransport = null }
+  if (n >= 0) d.signs.splice(n, 1)
   const i = d.signs.indexOf(value)
   if (i >= 0) d.signs.splice(i, 1); else d.signs.push(value)
   if (value === 'recent_avalanches' && i < 0) d.noAvalanches = null
 }
-export function toggleBlowing(d) {
-  const n = d.signs.indexOf('none')
-  if (n >= 0) d.signs.splice(n, 1)
-  d.windTransport = d.windTransport ? null : true
+export function toggleBlowing(d) { d.windTransport = d.windTransport ? null : true }
+
+// "Weather now" (simple mode, O-42): five chips written onto the expert fields, so both modes
+// store the same thing. Snowing and raining together are mixed precipitation.
+const SNOWING = ['p_snow', 'p_graupel', 'p_mixed'], RAINING = ['p_rain', 'p_mixed']
+export const isSnowing = (w) => SNOWING.includes(w.precip)
+export const isRaining = (w) => RAINING.includes(w.precip)
+export function togglePrecip(w, which) {
+  const snow = which === 'snow' ? !isSnowing(w) : isSnowing(w)
+  const rain = which === 'rain' ? !isRaining(w) : isRaining(w)
+  w.precip = snow && rain ? 'p_mixed' : snow ? (w.precip === 'p_graupel' ? 'p_graupel' : 'p_snow') : rain ? 'p_rain' : null
 }
+export const isStrongWind = (w) => w.wind === 'w_strong' || w.wind === 'w_extreme'
+export function toggleStrongWind(w) { w.wind = isStrongWind(w) ? null : 'w_strong' }
+export const isFog = (w) => w.sky === 'sky_fog'
+export function toggleFog(w) { w.sky = isFog(w) ? null : 'sky_fog' }
 export function setNoAvalanches(d, on) {
   d.noAvalanches = on ? true : null
   if (on) {
@@ -141,6 +156,7 @@ export function exportObservation(o) {
     weather: Object.keys(w).length ? {
       sky: strip(sky), precipitation: strip(w.precip), intensity: strip(w.precipIntensity),
       wind: strip(w.wind), wind_from: w.windDir ?? null, air_temp_c: w.airTemp ?? null,
+      rain_snow_line_m: w.snowLine ?? null,
     } : null,
     penetration_cm: o.penetration ?? null,
     avalanches: o.no_avalanches ? { none_observed: true, observed: [] } : {

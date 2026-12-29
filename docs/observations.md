@@ -213,6 +213,21 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
   - No leaderboard.
   - **Empty map:** when the last 7 days have no reports, the map widens to 30 days, then the season, and says so. A period the observer picks is never widened.
   - CAAML v6 has no schema for field observations, so observations use our own JSON.
+- **O-42 Two reports, only the data that gets used (author, 2026-12-29).**
+  - **Observations** (was "Conditions / weather"): weather, snow, how the snow behaves, avalanches seen. **Snow profile** (was "Snow pit & tests"): layers and tests. Labels only; stored kinds and codes are unchanged.
+  - **Observations, simple:** four one-tap questions.
+    - Signs: whumpf, shooting cracks, fresh avalanches, saw none.
+    - Weather now: snowing, raining, strong wind, blowing snow, fog. The chips are written onto the expert fields (precipitation, wind class, blowing snow, fog).
+    - New snow (24 h).
+    - Surface: powder, wind-packed, crust, wet, ice.
+  - **Observations, expert:** the standard classes, without those of little use.
+    - Signs add glide cracks and **remote triggering** (moved from the avalanche trigger; migration 0009).
+    - Weather: precipitation type, wind class and (when windy) direction, blowing snow, fog, air temperature, and the **rain / snow line (m)**, the value forecasts miss most in the Greek mountains.
+    - **Dropped:** precipitation intensity, cloud cover (only fog is kept), ski penetration (it depends on the skis); rain on snow as a sign (rain is in the weather). Older values are kept and exported.
+    - Surface: the full list. Foot penetration. Avalanches seen as before.
+  - **Snow profile:** no weather section; only the air temperature (the top of the temperature profile). After a profile is sent, "Add observations from this place" opens an Observations report with its time and place.
+  - Expert time and position corrections are one "Time and place" section.
+  - Open: the weather is not yet filled from Open-Meteo (O-15 planned it); the observed-versus-forecast comparison (O-16) needs it first.
 - **O-41 Layer-first pit in expert mode (author, 2026-12-28).** Mockups: the "Snow pit form: layer-first mockups" design canvas.
   - **Snow depth is required for every pit**, in both modes: no test without a pit. "2 m+" replaces it for deep snow and asks how deep the pit was dug; the profile then reaches that depth and HS is stored as unknown (`rucksackDeepSnow`, `total_depth_cm` null, shown as "> 200 cm").
   - **Expert mode builds the pit as one column** (`PitColumn.vue`): a strip to scale beside the list of layers, built from the surface down ("Next layer from 95 cm"), with the undescribed rest shown hatched. Tapping a layer opens its editor in place: thickness, hardness with in-between steps, grain types, sizes, density, wetness, the temperature at its top; delete. Layers are reordered by dragging the handle on each row (↑ / ↓ with a keyboard): a layer missed on the way down is added at the bottom and dragged into place, and the depths follow. (A "split in two" button was tried first and dropped, 2026-12-28.)

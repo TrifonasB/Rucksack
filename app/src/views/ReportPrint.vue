@@ -106,6 +106,7 @@ const weatherRows = computed(() => {
     [t('precip'), w.precip && [t(w.precip), w.precipIntensity && t(w.precipIntensity)].filter(Boolean).join(', ')],
     [t('windSpeed'), w.wind && [t(w.wind), w.windDir && `${t('windDir').toLowerCase()} ${w.windDir}`].filter(Boolean).join(', ')],
     [t('airTemp').replace(/\s*\([^)]*\)$/, ''), w.airTemp != null && `${w.airTemp} °C`],
+    [t('snowLine').replace(/\s*\([^)]*\)$/, ''), w.snowLine != null && `${w.snowLine} m`],
   ].filter((x) => x[1])
 })
 const opinionRows = computed(() => {
@@ -132,6 +133,7 @@ const tiles = computed(() => {
     [t('swe'), water.value && `${water.value.swe} mm`],
     [t('meanDensity'), water.value && `${water.value.density} kg/m³`],
     [lab('airTemp'), w.airTemp != null && `${w.airTemp} °C`],
+    [lab('snowLine'), w.snowLine != null && `${w.snowLine} m`],
     [t('sky'), w.sky && t(w.sky)],
     [t('precip'), w.precip && [t(w.precip), w.precipIntensity && t(w.precipIntensity)].filter(Boolean).join(', ')],
     [t('windSpeed'), w.wind && [t(w.wind), w.windDir].filter(Boolean).join(' · ')],

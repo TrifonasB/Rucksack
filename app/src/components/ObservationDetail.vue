@@ -53,7 +53,8 @@ function when(iso) {
 function weatherText(w) {
   if (!w) return ''
   return [[w.sky, w.precip, w.precipIntensity, w.wind].filter(Boolean).map(t).join(', '),
-    w.windDir, w.airTemp != null ? `${w.airTemp} °C` : null].filter(Boolean).join(' · ')
+    w.windDir, w.airTemp != null ? `${w.airTemp} °C` : null,
+    w.snowLine != null ? `${t('snowLineShort')} ${w.snowLine} m` : null].filter(Boolean).join(' · ')
 }
 </script>
 

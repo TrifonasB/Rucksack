@@ -50,7 +50,11 @@ const posText = computed(() => {
   return [el != null && `${el} m`, sl != null && `${sl}°`].filter(Boolean).join(' · ')
 })
 
-onMounted(async () => {
+onMounted(load)
+// Another report opened in this screen (e.g. "Add observations from this place")
+watch(() => props.id, () => { message.value = null; confirmDelete.value = false; load() })
+
+async function load() {
   const d = await loadDraft(props.id)
   if (!d) return router.replace('/')
   // Drafts saved by an earlier version lack the newer fields.
@@ -58,7 +62,17 @@ onMounted(async () => {
   if (!draft.value.report || draft.value.report === 'quick') draft.value.report = 'conditions'
   upgradeDraft(draft.value) // older drafts: today's choices and avalanche shape (local copy only)
   if (draft.value.location && !Object.keys(draft.value.auto).length && !sent.value) fillAuto()
-})
+}
+
+// After a snow profile: an Observations report from the same place and time (O-42), so the weather
+// and what was seen around the pit are one tap away
+async function observeHere() {
+  const p = draft.value
+  const nd = { ...newDraft(), report: 'conditions', detailed: p.detailed, observedAt: p.observedAt,
+    location: p.location && { ...p.location }, auto: { ...p.auto }, override: { ...p.override }, blur: p.blur }
+  await saveDraft(nd)
+  router.push(`/report/${nd.id}`)
+}
 
 watch(draft, (d) => { if (d) saveDraft(d) }, { deep: true })
 
@@ -184,11 +198,10 @@ async function remove() {
         <ConditionsForm v-if="draft.report === 'conditions'" :draft="draft" part="more" />
         <PitForm v-else :draft="draft" part="more" />
 
-        <FormSection icon="clock" :title="t('when')" :summary="whenText" :open="false">
-          <input class="r-input" type="datetime-local" v-model="observedLocal" />
-        </FormSection>
-
-        <FormSection icon="pin" :title="t('positionDetails')" :summary="posText" :open="false">
+        <!-- Time and place corrections, in one section -->
+        <FormSection icon="clock" :title="t('timePlace')" :summary="[whenText, posText].filter(Boolean).join(' · ')" :open="false">
+          <label class="r-field"><span>{{ t('when') }}</span>
+            <input class="r-input" type="datetime-local" v-model="observedLocal" /></label>
           <div class="r-row r-row-3">
             <label class="r-field"><span>{{ t('elevation') }}</span>
               <input class="r-input" type="number" inputmode="numeric" :placeholder="draft.auto.elevation_m ?? ''"
@@ -221,6 +234,8 @@ async function remove() {
     <div class="r-actions">
       <button v-if="!sent" class="btn-sm primary r-send" :disabled="busy" @click="send">
         <Icon name="send" size="16" />{{ busy ? t('sending') : t('send') }}</button>
+      <button v-if="sent && draft.report === 'pit'" class="btn-sm primary r-send" @click="observeHere">
+        <Icon name="plus" size="16" />{{ t('observeHere') }}</button>
       <div class="r-actions-row">
         <button v-if="!sent" class="btn-sm" @click="leave"><Icon name="drafts" size="16" />{{ t('finishLater') }}</button>
         <button :class="['btn-sm', 'danger', { armed: confirmDelete }]" @click="remove">

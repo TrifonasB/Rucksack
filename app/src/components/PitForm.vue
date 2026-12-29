@@ -13,7 +13,6 @@ import {
 } from '../lib/pit.js'
 import { hardnessIndex } from '../lib/profile.js'
 import FormSection from './FormSection.vue'
-import WeatherSection from './WeatherSection.vue'
 import Icon from './Icon.vue'
 
 const props = defineProps({ draft: Object, part: { type: String, default: 'quick' } })
@@ -225,7 +224,12 @@ const sum = computed(() => ({
   </template>
 
   <template v-else>
-    <WeatherSection :draft="draft" />
+    <!-- The weather is the Observations report's (O-42); a profile keeps only the air temperature,
+         the top of its temperature profile -->
+    <FormSection icon="thermo" :title="t('airTemp')" :summary="draft.weather.airTemp != null ? `${draft.weather.airTemp} °C` : ''" :open="false">
+      <input class="r-input" type="number" inputmode="decimal" step="0.5" :aria-label="t('airTemp')"
+        :value="draft.weather.airTemp ?? ''" @change="num(draft.weather, 'airTemp', $event)" />
+    </FormSection>
 
     <!-- Temperatures are entered inside the layers (O-41); this list is for readings with no layer
          around them: before any layer is described, or below the described ones -->
