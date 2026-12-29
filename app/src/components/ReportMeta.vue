@@ -30,7 +30,12 @@ const observedLocal = computed({
   set: (v) => { if (v) d.observedAt = new Date(v).toISOString() },
 })
 const whenText = computed(() => new Date(d.observedAt).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
-  { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))
+  { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
+// The closed line's date: dd/mm/yy HH:mm, 24 hours, the same in both languages
+const shortWhen = computed(() => {
+  const x = new Date(d.observedAt), p = (n) => String(n).padStart(2, '0')
+  return `${p(x.getDate())}/${p(x.getMonth() + 1)}/${p(x.getFullYear() % 100)} ${p(x.getHours())}:${p(x.getMinutes())}`
+})
 
 // The region is never stored: it is read from the position, as the map and the reports do (O-27)
 const ranges = ref(null)
@@ -55,15 +60,16 @@ watch(() => props.readonly, (r) => { if (r) editing.value = false })
   <section :class="['meta-box', { open }]" :aria-label="t('timePlace')">
     <!-- Closed: one short line with everything; tap to open the map, the details and Edit -->
     <button type="button" class="meta-head" :aria-expanded="open" @click="open = !open">
+      <!-- Range · elevation · slope · aspect · dd/mm/yy HH:mm (24 h) -->
       <span class="meta-line">
-        <b>{{ whenText }}</b>
-        <span>{{ draft.siteName || region || '…' }}</span>
         <span v-if="!draft.location">{{ t('locating') }}</span>
         <template v-else>
+          <b>{{ region ?? '…' }}</b>
           <span :class="{ edited: isOverride('elevation_m') }">{{ value('elevation_m') != null ? `${value('elevation_m')} m` : '…' }}</span>
           <span :class="{ edited: isOverride('slope_deg') }">{{ value('slope_deg') != null ? `${value('slope_deg')}°` : '…' }}</span>
           <span :class="{ edited: isOverride('aspect_deg') }">{{ aspectName(value('aspect_deg')) }}</span>
         </template>
+        <span>{{ shortWhen }}</span>
       </span>
       <Icon name="chevron" size="18" class="meta-chev" />
     </button>
