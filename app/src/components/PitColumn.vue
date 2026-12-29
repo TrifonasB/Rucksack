@@ -201,7 +201,7 @@ function remove(i) {
                 <span class="pc-cap">{{ t('pcFrom') }}</span>
                 <span class="pc-box pc-box-ro" :aria-label="`${t('pcFrom')} ${r.top} cm`"><b>{{ r.top }}</b><small>cm</small></span>
               </div>
-              <span class="pc-to" aria-hidden="true">{{ t('pcTo') }}</span>
+              <span class="pc-to" aria-hidden="true"><span class="pc-to-word">{{ t('pcTo') }}</span><span class="pc-to-arrow">→</span></span>
               <div class="pc-dcol">
                 <span class="pc-cap pc-cap-edit">{{ t('pcBottomCap') }}</span>
                 <div class="pc-stepper" role="group" :aria-label="t('pcEndsAtLabel')">
@@ -341,21 +341,21 @@ function remove(i) {
 .pc-frac::before { flex: 1; }
 .pc-frac::after { width: 12px; }
 /* The open layer's editor: a line under its header, and room above the first fields */
-.pc-edit { padding: 10px 10px 10px; border-top: 1px solid var(--line); }
+.pc-edit { padding: 10px 8px; border-top: 1px solid var(--line); }
 /* Open layer, depths: [from] to [− bottom +] | thickness. Each part has its caption above it.
    The box you type in has the accent border; the read-only one is dimmed, without a fill. */
-/* Spread across the width: from, to, bottom, thickness evenly spaced, nothing squeezed at the left */
-.pc-depths { display: flex; align-items: flex-end; justify-content: space-between; gap: 4px; padding: 4px 2px 2px; }
+/* From, to and the bottom close together; the thickness apart behind its divider, with room on its right */
+.pc-depths { display: flex; align-items: flex-end; gap: 4px; padding: 4px 6px 2px 0; }
 .pc-dcol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .pc-cap { font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; }
 .pc-cap-edit { color: var(--accent); font-weight: 600; }
 .pc-to { height: 40px; display: flex; align-items: center; font-size: var(--fs-xs); color: var(--muted); }
-.pc-stepper { display: flex; align-items: center; gap: 4px; }
-.pc-step { width: 34px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer;
+.pc-stepper { display: flex; align-items: center; gap: 3px; }
+.pc-step { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer;
   display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
 .pc-step:disabled { opacity: .35; cursor: default; }
 /* A number with its unit in one box, centred; the same size for "from" and the bottom */
-.pc-box { width: 56px; height: 40px; border-radius: 10px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 3px; }
+.pc-box { width: 50px; height: 40px; border-radius: 10px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 3px; }
 .pc-box b { font-size: var(--fs-md); }
 .pc-box small, .pc-thk-val small { font-size: var(--fs-2xs); color: var(--muted); }
 .pc-box-ro { border: 1px dashed var(--line); color: var(--muted); }
@@ -366,9 +366,23 @@ function remove(i) {
 .pc-box-edit input::-webkit-outer-spin-button, .pc-box-edit input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .pc-box-edit input::placeholder { color: var(--muted); font-weight: 400; }
 /* The thickness apart on the far right, behind a divider: the result, not an input */
-.pc-thk { padding-left: 10px; border-left: 1px solid var(--line); flex-shrink: 0; }
+.pc-thk { margin-left: auto; padding-left: 9px; border-left: 1px solid var(--line); flex-shrink: 0; }
 .pc-thk-val { height: 40px; display: flex; align-items: center; gap: 3px; }
 .pc-thk-val b { font-size: var(--fs-md); color: var(--text); }
+.pc-to-arrow { display: none; }
+/* Phones under 420 px (iPhone SE / mini, most Androids at 360–393): a little smaller, so the whole
+   row fits with the page and section margins; "to" becomes an arrow */
+@media (max-width: 420px) {
+  .pc { gap: 8px; }
+  .pc-strip { width: 30px; }
+  .pc-depths { gap: 3px; padding-right: 2px; }
+  .pc-stepper { gap: 2px; }
+  .pc-step { width: 36px; }
+  .pc-box { width: 46px; }
+  .pc-to-word { display: none; }
+  .pc-to-arrow { display: inline; font-size: var(--fs-sm); }
+  .pc-thk { padding-left: 7px; }
+}
 .pc-tolimit { display: block; margin: 8px 0 2px; min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed var(--line);
   background: transparent; color: var(--accent); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
 .pc-temp-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 6px; }
