@@ -64,8 +64,9 @@ const boundaries = computed(() => {
   for (const l of pit.layers) { d += l.thickness || 0; if (l.thickness) out.push(d) }
   return [...new Set(out)]
 })
-// A fracture lies inside the pit: no deeper than the snow depth, or than the pit dug in snow over 2 m
-const depthLimit = computed(() => (pit.deep ? pit.pitDepth : pit.hs) || null)
+// A fracture lies inside the pit: no deeper than the snow depth; over 2 m, than the layers described
+// (the pit's depth is their sum, O-43)
+const depthLimit = computed(() => (pit.deep ? layerSum.value : pit.hs) || null)
 // The depth wheel: the layer changes, or every 5 cm down to that depth before any layer; never past it
 const depthValues = computed(() => {
   const lim = depthLimit.value
@@ -78,10 +79,10 @@ const depthValues = computed(() => {
 const tempsOutside = computed(() => (pit.temps || []).filter((x) => x.depth == null || !layerSum.value || x.depth > layerSum.value))
 // Snow readings outside the layers: while no layer is described, or below the described ones
 const showSnowTemps = computed(() => tempsOutside.value.length > 0 || !layerSum.value
-  || layerSum.value < ((pit.deep ? pit.pitDepth : pit.hs) || Infinity))
+  || layerSum.value < ((pit.deep ? null : pit.hs) || Infinity))
 
 const sum = computed(() => ({
-  hs: pit.deep ? `2 m+${pit.pitDepth ? ` · ${t('pitDepthShort')} ${pit.pitDepth} cm` : ''}` : pit.hs != null ? `${pit.hs} cm` : '',
+  hs: pit.deep ? `2 m+${layerSum.value ? ` · ${t('pitDepthShort')} ${layerSum.value} cm` : ''}` : pit.hs != null ? `${pit.hs} cm` : '',
   layers: pit.layers.length ? `${pit.layers.length} · Σ ${layerSum.value} cm` : '',
   // Only tests with a result: a picked type alone is not repeated in the header
   tests: pit.tests.flatMap(testResults).filter((x) => x.code).map(testLabel).filter((x) => x && !x.startsWith('?')).join(' · '),
@@ -99,7 +100,8 @@ const sum = computed(() => ({
 
     <!-- The place name is in the Time and place box (ReportMeta, O-43) -->
 
-    <!-- Snow depth: required for every pit. Over 2 m, how deep the pit was dug instead. -->
+    <!-- Snow depth (HS): the total snow, required for every pit; "2 m+" when deeper than can be
+         measured. The pit's depth is not asked: it is the sum of the layers (O-43). -->
     <FormSection icon="ruler" :title="t('hsLong')" :summary="sum.hs || t('requiredTag')">
       <p class="hs-hint"><span class="hs-req">{{ t('requiredTag') }}</span>{{ t('hsHint') }}</p>
       <div class="hs-stepper">
@@ -117,14 +119,7 @@ const sum = computed(() => ({
           @click="pit.deep = false; pit.hs = v">{{ v }}</button>
         <button type="button" :class="['opt', { on: pit.deep }]" @click="toggleDeep">2 m+</button>
       </div>
-      <div v-if="pit.deep" class="hs-deep">
-        <span class="hs-deep-h">{{ t('with2m') }}</span>
-        <label for="pit-depth">{{ t('pitDepthQ').replace(/\s*\([^)]*\)$/, '') }}</label>
-        <div class="hs-deep-row">
-          <input id="pit-depth" class="r-input" type="number" inputmode="numeric" min="1" :value="pit.pitDepth ?? ''" @change="num(pit, 'pitDepth', $event)" />
-          <span class="fine">{{ t('pitDepthNote') }}</span>
-        </div>
-      </div>
+      <p v-if="pit.deep" class="fine hs-deep-note">{{ t('deepNote') }}</p>
     </FormSection>
 
     <!-- The layer-first column (O-41), in both modes (O-43): Simple hides grain type, wetness,

@@ -480,11 +480,7 @@ a.acct-row { text-decoration: none; }
 /* Taps and depth on a wheel (WheelPicker) */
 .r-wheel { margin-top: 10px; }
 .r-wheel .r-label { display: block; margin: 0; }
-.hs-deep { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
-.hs-deep-h { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.hs-deep label { font-size: var(--fs-sm); font-weight: 600; }
-.hs-deep-row { display: flex; align-items: center; gap: 8px; }
-.hs-deep-row .r-input { width: 96px; flex-shrink: 0; }
+.hs-deep-note { margin: 10px 0 0; }
 /* Values filled from the forecast (O-42): dashed until the observer confirms or changes them */
 .opt.on.fc { background: transparent; color: var(--accent); border: 1.5px dashed var(--accent); }
 .r-input.fc { border-style: dashed; color: var(--muted); }

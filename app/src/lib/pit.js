@@ -92,7 +92,8 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect, s
   }
   for (const x of pit.temps || []) if (x.depth != null && x.t != null) temps.set(x.depth, x.t)
   const tempObs = [...temps].sort((a, b) => a[0] - b[0]).map(([d, v]) => ({ depth: d, snowTemp: v }))
-  // Snow deeper than 2 m: the snow depth is not measured; the profile reaches the pit's depth
+  // HS is the total snow depth, measured (not over 2 m: not measured). The pit's depth is the sum of
+  // the layers described (O-43); a pit with no layers yet reaches the snow depth.
   const hs = pit.deep ? undefined : (pit.hs ?? undefined)
   return {
     caamlVersion: '6.0.3', // the published XSD; XML export in caaml.js
@@ -102,7 +103,7 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect, s
     locRef: { name: (siteName ?? pit.siteName)?.trim() || undefined, lat, lon, elevation, slopeAngle: slope, aspect },
     snowProfileResults: {
       measurementComponents: { uomLength: 'cm', uomTemp: 'degC', uomDensity: 'kgm-3' },
-      profileDepth: pit.deep ? (pit.pitDepth ?? depth) : (pit.hs ?? depth),
+      profileDepth: depth || hs,
       hS: hs,
       rucksackDeepSnow: pit.deep || undefined, // HS over 2 m, not measured
       stratProfile: { layers },

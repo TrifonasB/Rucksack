@@ -123,9 +123,12 @@ async function send() {
   if (!session.value) { message.value = { kind: 'err', text: t('needSignIn') }; return }
   if (needsConsent.value) { router.push('/consent'); return }
   if (!draft.value.location) { message.value = { kind: 'err', text: t('needLocation') }; return }
-  // A pit always has its snow depth, or 2 m+ with the depth dug (O-41)
+  // A pit always has its snow depth, or 2 m+ (O-41)
   const p = draft.value.pit
-  if (draft.value.report === 'pit' && !(p.deep ? p.pitDepth > 0 : p.hs > 0)) { message.value = { kind: 'err', text: t('needHs') }; return }
+  // Over 2 m the pit's depth is the layers' sum (O-43), so at least one layer is needed
+  const layerSum = p.layers.reduce((s, l) => s + (l.thickness || 0), 0)
+  if (draft.value.report === 'pit' && !p.deep && !(p.hs > 0)) { message.value = { kind: 'err', text: t('needHs') }; return }
+  if (draft.value.report === 'pit' && p.deep && !layerSum) { message.value = { kind: 'err', text: t('needLayersDeep') }; return }
   if (!navigator.onLine) { message.value = { kind: 'err', text: t('offline') }; return }
   busy.value = true
   try {
