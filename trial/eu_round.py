@@ -365,7 +365,9 @@ def archive(p: dict, season: int, name: str) -> None:
         return
     for sid, *_x in stations(p):
         pro = os.path.join(out, sid + ".pro")
-        if os.path.exists(pro):
+        if os.path.exists(pro) and os.path.exists(pro + ".gz"):  # unpacked from the archive: just drop it
+            os.remove(pro)
+        elif os.path.exists(pro):
             with open(pro, "rb") as src, gzip.open(pro + ".gz.tmp", "wb", compresslevel=6) as dst:
                 shutil.copyfileobj(src, dst)
             os.replace(pro + ".gz.tmp", pro + ".gz")
