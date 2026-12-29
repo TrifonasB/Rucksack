@@ -119,12 +119,36 @@ const T = {
     'Ρυθμίσεις του κινητού → Εφαρμογές → Chrome → Άδειες → Τοποθεσία → «Να επιτρέπεται μόνο κατά τη χρήση», με «Ακριβής τοποθεσία» ενεργή. Χωρίς αυτό κανένας ιστότοπος δεν παίρνει θέση.',
     'Στο Chrome: ⋮ → Ρυθμίσεις → Ρυθμίσεις ιστότοπου → Τοποθεσία. Αν το trifonasb.github.io είναι στα «Αποκλεισμένα», πατήστε το → Να επιτρέπεται (ή «Διαγραφή και επαναφορά»).',
     'Ενεργοποιήστε την τοποθεσία του κινητού (γρήγορες ρυθμίσεις).',
-    'Επιστρέψτε εδώ και πατήστε «Δοκιμή ξανά». Αν δεν λειτουργεί, στείλτε τη γραμμή κάτω από τα βήματα.',
+    'Επιστρέψτε εδώ και πατήστε «Δοκιμή ξανά».',
   ], [
     'Phone Settings → Apps → Chrome → Permissions → Location → "Allow only while using the app", with "Use precise location" on. Without it no site gets a position.',
     'In Chrome: ⋮ → Settings → Site settings → Location. If trifonasb.github.io is under "Blocked", tap it → Allow (or "Clear & reset").',
     'Turn on the phone\'s location (quick settings).',
-    'Come back here and tap "Try again". If it still fails, send the line under these steps.',
+    'Come back here and tap "Try again".',
+  ]],
+  // The app installed on the phone (opened from its icon)
+  // Installed from Chrome, the app shares Chrome's permission for the site: it is changed in Chrome
+  gpsHelp_android_app: [[
+    'Η άδεια είναι στο Chrome, όχι στην εφαρμογή. Ανοίξτε το Chrome → ⋮ → Ρυθμίσεις → Ρυθμίσεις ιστότοπου → Τοποθεσία.',
+    'Βρείτε το trifonasb.github.io (στα «Αποκλεισμένα» ή στο «Όλοι οι ιστότοποι») → Να επιτρέπεται, ή «Διαγραφή και επαναφορά».',
+    'Ρυθμίσεις του κινητού → Εφαρμογές → Chrome → Άδειες → Τοποθεσία → «Να επιτρέπεται μόνο κατά τη χρήση», με «Ακριβής τοποθεσία» ενεργή.',
+    'Αν δεν βρίσκεται: ανοίξτε το trifonasb.github.io/Rucksack στο Chrome και επιτρέψτε τη θέση όταν ρωτήσει.',
+    'Κλείστε εντελώς την εφαρμογή, ανοίξτε την ξανά και πατήστε «Δοκιμή ξανά».',
+  ], [
+    'The permission is in Chrome, not in the app. Open Chrome → ⋮ → Settings → Site settings → Location.',
+    'Find trifonasb.github.io (under "Blocked" or "All sites") → Allow, or "Clear & reset".',
+    'Phone Settings → Apps → Chrome → Permissions → Location → "Allow only while using the app", with "Use precise location" on.',
+    'If it is not listed: open trifonasb.github.io/Rucksack in Chrome and allow location when it asks.',
+    'Close the app completely, open it again and tap "Try again".',
+  ]],
+  gpsHelp_ios_app: [[
+    'Ρυθμίσεις του iPhone → Απόρρητο και ασφάλεια → Υπηρεσίες τοποθεσίας: ενεργές.',
+    'Στην ίδια λίστα: «Ιστότοποι Safari» → «Κατά τη χρήση» (οι εφαρμογές από την αρχική οθόνη χρησιμοποιούν τη ρύθμιση του Safari), με «Ακριβής τοποθεσία» ενεργή.',
+    'Κλείστε εντελώς την εφαρμογή, ανοίξτε την ξανά και πατήστε «Δοκιμή ξανά».',
+  ], [
+    'iPhone Settings → Privacy & Security → Location Services: on.',
+    'In the same list: "Safari Websites" → "While Using the App" (apps added to the home screen use Safari\'s setting), with "Precise Location" on.',
+    'Close the app completely, open it again and tap "Try again".',
   ]],
   gpsHelp_other: [[
     'Το εικονίδιο αριστερά της διεύθυνσης (ή οι ρυθμίσεις ιστότοπου του browser) → Τοποθεσία → Να επιτρέπεται.',

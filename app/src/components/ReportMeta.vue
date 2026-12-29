@@ -91,12 +91,10 @@ watch(() => props.readonly, (r) => { if (r) editing.value = false })
     <div v-if="!readonly && !draft.location && gps.state.value === 'denied'" class="gps-help">
       <p><b>{{ t('gpsHelpTitle') }}</b></p>
       <ol><li v-for="(s, k) in t(`gpsHelp_${phoneKind()}`)" :key="k">{{ s }}</li></ol>
-      <p v-if="gps.why.value" class="gps-why">{{ gps.why.value }}</p>
       <button type="button" class="btn-sm primary" @click="gps.start()"><Icon name="target" size="16" />{{ t('gpsRetry') }}</button>
     </div>
-    <!-- No GPS for another reason (no signal, timed out): what the phone said, and try again -->
+    <!-- No GPS for another reason (no signal, timed out): try again -->
     <div v-else-if="!readonly && !draft.location && gps.state.value === 'error'" class="gps-help">
-      <p v-if="gps.why.value" class="gps-why">{{ gps.why.value }}</p>
       <button type="button" class="btn-sm primary" @click="gps.start()"><Icon name="target" size="16" />{{ t('gpsRetry') }}</button>
     </div>
     <LocationMap :draft="draft" :readonly="readonly" :gps="gps" @moved="emit('moved')" />

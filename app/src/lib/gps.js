@@ -27,15 +27,17 @@ export async function onLocationAllowed(cb) {
   } catch { /* no Permissions API: the "try again" button does it */ }
 }
 
-// Which steps to show for allowing location again
-export const phoneKind = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other')
+// Which steps to show for allowing location again: by phone, and whether the app is installed (opened
+// from its icon, no address bar) or opened in the browser
+const installed = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
+export function phoneKind() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const kind = ios ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other'
+  return kind !== 'other' && installed() ? `${kind}_app` : kind
+}
 
 export function gpsTracker(draft, onFix) {
   const state = ref('idle')
-  // Why it failed, as the phone says it: the browser's permission state and the error code and
-  // message, shown in the report so a blocked site can be told from a blocked browser
-  const why = ref('')
   let watchId = null
   let timer = null
 
@@ -50,19 +52,15 @@ export function gpsTracker(draft, onFix) {
     state.value = 'fix'
     if (accuracy <= 15) stop()
   }
-  async function fail(e) {
+  function fail(e) {
     if (state.value === 'fix') return
     state.value = e?.code === 1 ? 'denied' : 'error'
-    let perm = '?'
-    try { perm = (await navigator.permissions?.query({ name: 'geolocation' }))?.state ?? '?' } catch { /* no Permissions API */ }
-    why.value = `permission: ${perm} · error ${e?.code ?? '?'}${e?.message ? `: ${e.message}` : ''}`
   }
 
   function start() {
     stop()
-    if (!('geolocation' in navigator)) { state.value = 'error'; why.value = 'no geolocation in this browser'; return }
+    if (!('geolocation' in navigator)) { state.value = 'error'; return }
     state.value = 'waiting'
-    why.value = ''
     navigator.geolocation.getCurrentPosition(fix, () => {}, { enableHighAccuracy: false, maximumAge: 120000, timeout: 15000 })
     watchId = navigator.geolocation.watchPosition(fix, fail, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 })
     timer = setTimeout(() => { stop(); if (state.value === 'waiting') state.value = 'error' }, 90000)
@@ -71,5 +69,5 @@ export function gpsTracker(draft, onFix) {
     clearTimeout(timer)
     if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null }
   }
-  return { state, why, start, stop }
+  return { state, start, stop }
 }
