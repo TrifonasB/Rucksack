@@ -1,0 +1,94 @@
+<!-- Time and place of a report (O-43): one box above both reports, the same in Simple and Expert
+     mode. Everything is filled in automatically (time = now, position = GPS, region from the range
+     outlines, elevation / slope / aspect from the elevation model) and can be corrected: the
+     position on the map, the rest under "Edit". The region follows the position.
+     Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
+<script setup>
+import { computed, ref, watch } from 'vue'
+import LocationMap from './LocationMap.vue'
+import Icon from './Icon.vue'
+import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
+import { aspectName } from '../lib/terrain.js'
+import { lang, t } from '../lib/i18n.js'
+
+const props = defineProps({ draft: Object, readonly: Boolean, autoState: String })
+const emit = defineEmits(['moved'])
+const d = props.draft
+const editing = ref(false)
+
+const value = (k) => d.override[k] ?? d.auto[k] ?? null
+const isOverride = (k) => d.override[k] != null
+
+const observedLocal = computed({
+  get: () => {
+    const x = new Date(d.observedAt)
+    return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  },
+  set: (v) => { if (v) d.observedAt = new Date(v).toISOString() },
+})
+const whenText = computed(() => new Date(d.observedAt).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
+  { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))
+
+// The region is never stored: it is read from the position, as the map and the reports do (O-27)
+const ranges = ref(null)
+loadRanges().then((fc) => { ranges.value = fc.features }).catch(() => { ranges.value = [] })
+const region = computed(() => {
+  if (!d.location || !ranges.value) return null
+  const f = ranges.value.find((r) => inRange(r, d.location.lat, d.location.lon))
+  return f ? rangeName(f, lang.value) : t('outsideRanges')
+})
+
+function setOverride(k, ev) {
+  const v = ev.target.value
+  d.override[k] = v === '' ? null : Number(v)
+}
+function resetAuto() { for (const k of ['elevation_m', 'slope_deg', 'aspect_deg']) d.override[k] = null }
+
+const anyOverride = computed(() => ['elevation_m', 'slope_deg', 'aspect_deg'].some(isOverride))
+watch(() => props.readonly, (r) => { if (r) editing.value = false })
+</script>
+
+<template>
+  <section class="meta-box" :aria-label="t('timePlace')">
+    <LocationMap :draft="draft" :readonly="readonly" @moved="emit('moved')" />
+
+    <dl class="meta-grid">
+      <div class="meta-wide"><dt><Icon name="clock" size="14" />{{ t('when') }}</dt><dd>{{ whenText }}</dd></div>
+      <div class="meta-wide"><dt><Icon name="pin" size="14" />{{ t('region') }}</dt><dd>{{ region ?? '…' }}</dd></div>
+      <div><dt>{{ t('elevShort') }}</dt>
+        <dd :class="{ edited: isOverride('elevation_m') }">{{ value('elevation_m') != null ? `${value('elevation_m')} m` : '…' }}</dd></div>
+      <div><dt>{{ t('slopeShort') }}</dt>
+        <dd :class="{ edited: isOverride('slope_deg') }">{{ value('slope_deg') != null ? `${value('slope_deg')}°` : '…' }}</dd></div>
+      <div><dt>{{ t('aspectShort') }}</dt>
+        <dd :class="{ edited: isOverride('aspect_deg') }">{{ d.location ? aspectName(value('aspect_deg')) : '…' }}</dd></div>
+      <div v-if="draft.report === 'pit' && draft.pit.siteName" class="meta-wide"><dt><Icon name="tag" size="14" />{{ t('placeLabel') }}</dt><dd>{{ draft.pit.siteName }}</dd></div>
+    </dl>
+    <p v-if="autoState === 'failed'" class="fine">{{ t('autoFailed') }}</p>
+
+    <button v-if="!readonly" type="button" class="btn-sm meta-edit" :aria-expanded="editing" @click="editing = !editing">
+      <Icon :name="editing ? 'close' : 'edit'" size="16" />{{ editing ? t('metaDone') : t('metaEdit') }}</button>
+
+    <div v-if="editing" class="meta-form">
+      <label class="r-field"><span>{{ t('when') }}</span>
+        <input class="r-input" type="datetime-local" v-model="observedLocal" /></label>
+      <label v-if="draft.report === 'pit'" class="r-field"><span>{{ t('siteName') }}</span>
+        <input class="r-input" type="text" maxlength="80" :placeholder="t('siteNameHint')" :value="draft.pit.siteName ?? ''"
+          @change="draft.pit.siteName = $event.target.value.trim() || null" /></label>
+      <div class="r-row r-row-3">
+        <label class="r-field"><span>{{ t('elevation') }}</span>
+          <input class="r-input" type="number" inputmode="numeric" :placeholder="draft.auto.elevation_m ?? ''"
+            :value="draft.override.elevation_m ?? ''" @change="setOverride('elevation_m', $event)" /></label>
+        <label class="r-field"><span>{{ t('slope') }}</span>
+          <input class="r-input" type="number" inputmode="numeric" min="0" max="90" :placeholder="draft.auto.slope_deg ?? ''"
+            :value="draft.override.slope_deg ?? ''" @change="setOverride('slope_deg', $event)" /></label>
+        <label class="r-field"><span>{{ t('aspectShort') }} (°)</span>
+          <input class="r-input" type="number" inputmode="numeric" min="0" max="359" :placeholder="draft.auto.aspect_deg ?? ''"
+            :value="draft.override.aspect_deg ?? ''" @change="setOverride('aspect_deg', $event)" /></label>
+      </div>
+      <p class="fine">{{ t('metaAutoNote') }}</p>
+      <button v-if="anyOverride" type="button" class="btn-sm" @click="resetAuto"><Icon name="target" size="16" />{{ t('metaReset') }}</button>
+      <label class="consent-row acct-row r-check"><input type="checkbox" class="tick" v-model="draft.blur" />
+        <span class="acct-row-text">{{ t('blur') }}</span></label>
+    </div>
+  </section>
+</template>

@@ -4,7 +4,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import LocationMap from '../components/LocationMap.vue'
+import ReportMeta from '../components/ReportMeta.vue'
 import MediaBar from '../components/MediaBar.vue'
 import ConditionsForm from '../components/ConditionsForm.vue'
 import PitForm from '../components/PitForm.vue'
@@ -20,7 +20,7 @@ import { pendingMedia, uploadMedia } from '../lib/media.js'
 import { terrainAt } from '../lib/terrain.js'
 import { applyForecast, forecastAt } from '../lib/forecast.js'
 import { needsConsent, profile, session } from '../lib/supabase.js'
-import { lang, t } from '../lib/i18n.js'
+import { t } from '../lib/i18n.js'
 import { setReportMode } from '../lib/mode.js'
 
 const props = defineProps({ id: String })
@@ -35,22 +35,6 @@ let autoTimer = null
 const sent = computed(() => draft.value?.status === 'submitted')
 // Checked as the observer types, on the phone (O-39)
 const check = computed(() => checkReport(draftAsRow(draft.value)))
-const observedLocal = computed({
-  get: () => {
-    const d = new Date(draft.value.observedAt)
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-  },
-  set: (v) => { draft.value.observedAt = new Date(v).toISOString() },
-})
-
-const whenText = computed(() => new Date(draft.value.observedAt).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
-  { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))
-const posText = computed(() => {
-  const a = draft.value.auto, o = draft.value.override
-  const el = o.elevation_m ?? a.elevation_m, sl = o.slope_deg ?? a.slope_deg
-  return [el != null && `${el} m`, sl != null && `${sl}°`].filter(Boolean).join(' · ')
-})
-
 onMounted(load)
 // Another report opened in this screen (e.g. "Add observations from this place")
 watch(() => props.id, () => { message.value = null; confirmDelete.value = false; load() })
@@ -109,8 +93,9 @@ async function fillForecast() {
     applyForecast(d, f)
   } catch { /* offline or the service is down: nothing filled */ }
 }
+// A corrected time or elevation changes the forecast (the temperature is for the elevation)
 let timeTimer = null
-watch(() => draft.value?.observedAt, (now, before) => {
+watch(() => draft.value && [draft.value.observedAt, draft.value.override.elevation_m].join('|'), (now, before) => {
   if (!before || !now || now === before) return
   clearTimeout(timeTimer)
   timeTimer = setTimeout(fillForecast, 800)
@@ -121,10 +106,6 @@ watch(() => draft.value?.observedAt, (now, before) => {
 function setMode(expert) {
   draft.value.detailed = expert
   setReportMode(expert ? 'expert' : 'simple')
-}
-
-function overrideValue(key, ev) {
-  draft.value.override[key] = ev.target.value === '' ? null : Number(ev.target.value)
 }
 
 async function send() {
@@ -184,8 +165,8 @@ async function remove() {
   <div v-if="draft" class="report">
     <p v-if="sent" class="r-banner ok"><Icon name="check" size="16" />{{ t('sentOk') }}</p>
 
-    <LocationMap :draft="draft" :readonly="sent" @moved="onMoved" />
-    <p class="fine" v-if="autoState === 'failed'">{{ t('autoFailed') }}</p>
+    <!-- Time and place: one box above both reports, filled in automatically, correctable (O-43) -->
+    <ReportMeta :draft="draft" :readonly="sent" :auto-state="autoState" @moved="onMoved" />
 
     <fieldset :disabled="sent" class="plain r-stack">
       <!-- Report type -->
@@ -221,26 +202,6 @@ async function remove() {
       <template v-if="draft.detailed">
         <ConditionsForm v-if="draft.report === 'conditions'" :draft="draft" part="more" />
         <PitForm v-else :draft="draft" part="more" />
-
-        <!-- Time and place corrections, in one section -->
-        <FormSection icon="clock" :title="t('timePlace')" :summary="[whenText, posText].filter(Boolean).join(' · ')" :open="false">
-          <label class="r-field"><span>{{ t('when') }}</span>
-            <input class="r-input" type="datetime-local" v-model="observedLocal" /></label>
-          <div class="r-row r-row-3">
-            <label class="r-field"><span>{{ t('elevation') }}</span>
-              <input class="r-input" type="number" inputmode="numeric" :placeholder="draft.auto.elevation_m ?? ''"
-                :value="draft.override.elevation_m ?? ''" @change="overrideValue('elevation_m', $event)" /></label>
-            <label class="r-field"><span>{{ t('slope') }}</span>
-              <input class="r-input" type="number" inputmode="numeric" :placeholder="draft.auto.slope_deg ?? ''"
-                :value="draft.override.slope_deg ?? ''" @change="overrideValue('slope_deg', $event)" /></label>
-            <label class="r-field"><span>{{ t('aspect') }}</span>
-              <input class="r-input" type="number" inputmode="numeric" :placeholder="draft.auto.aspect_deg ?? ''"
-                :value="draft.override.aspect_deg ?? ''" @change="overrideValue('aspect_deg', $event)" /></label>
-          </div>
-          <p class="fine">{{ t('autoFrom') }} Copernicus GLO-90 (Open-Meteo)</p>
-          <label class="consent-row acct-row r-check"><input type="checkbox" class="tick" v-model="draft.blur" />
-            <span class="acct-row-text">{{ t('blur') }}</span></label>
-        </FormSection>
       </template>
     </fieldset>
 

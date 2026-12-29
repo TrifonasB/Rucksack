@@ -88,10 +88,7 @@ const sum = computed(() => ({
   <template v-if="part === 'quick'">
     <p class="r-note"><Icon name="alert" size="16" />{{ t('safety') }}</p>
 
-    <FormSection icon="pin" :title="t('siteName')" :summary="pit.siteName || ''" :open="!!pit.siteName">
-      <input class="r-input" type="text" maxlength="80" :placeholder="t('siteNameHint')" :value="pit.siteName ?? ''"
-        @change="pit.siteName = $event.target.value.trim() || null" />
-    </FormSection>
+    <!-- The place name is in the Time and place box (ReportMeta, O-43) -->
 
     <!-- Snow depth: required for every pit. Over 2 m, how deep the pit was dug instead. -->
     <FormSection icon="ruler" :title="t('hsLong')" :summary="sum.hs || t('requiredTag')">

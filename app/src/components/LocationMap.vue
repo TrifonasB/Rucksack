@@ -183,7 +183,6 @@ watch(expanded, async () => { await nextTick(); map.resize() })
   <div class="loc-line">
     <template v-if="draft.location">
       {{ t('lat') }} {{ draft.location.lat.toFixed(5) }} · {{ t('lon') }} {{ draft.location.lon.toFixed(5) }}
-      · {{ t('elev') }} {{ draft.override.elevation_m ?? draft.auto.elevation_m ?? '…' }} m
       <span class="hint">
         ({{ draft.location.source === 'gps' ? `GPS ±${draft.location.accuracy} m` : t('mapLayers') }})
       </span>

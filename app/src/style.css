@@ -535,4 +535,17 @@ a.acct-row { text-decoration: none; }
 .aspect-key { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 0 0 6px 26px; font-size: var(--fs-2xs); color: var(--muted); }
 .aspect-key span { display: inline-flex; align-items: center; gap: 3px; }
 .aspect-key i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+/* Time and place box above both reports (O-43) */
+.meta-box { background: var(--panel); border-radius: 16px; padding: 8px 10px 10px; margin-bottom: 10px; }
+.meta-box .locmap { margin-top: 0; border-radius: 12px; }
+.meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; margin: 6px 0 8px; }
+.meta-grid > .meta-wide { grid-column: span 3; display: flex; justify-content: space-between; gap: 10px; }
+.meta-grid > .meta-wide dd { text-align: right; }
+.meta-grid dt { display: flex; align-items: center; gap: 5px; font-size: var(--fs-xs); color: var(--muted); }
+.meta-grid dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+.meta-grid dd.edited { color: var(--accent); }
+.meta-edit { width: 100%; justify-content: center; }
+.meta-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.meta-form .btn-sm { align-self: flex-start; }
+.meta-form .r-row { align-items: end; } /* "Προσανατολισμός" wraps: inputs stay in one line */
 .loc-line { font-size: var(--fs-sm); color: var(--muted); margin: 4px 0 8px; }
