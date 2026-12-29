@@ -543,6 +543,7 @@ a.acct-row { text-decoration: none; }
 .meta-line > * + *::before { content: '·'; margin: 0 6px; color: var(--muted); font-weight: 400; }
 .meta-line b { color: var(--text); }
 .meta-line .edited { color: var(--accent); }
+.meta-line .meta-warn { color: var(--danger); }
 .meta-chev { flex-shrink: 0; color: var(--muted); transition: transform .15s; transform: rotate(90deg); }
 .meta-box.open .meta-chev { transform: rotate(-90deg); }
 .meta-body { padding-top: 2px; }

@@ -100,6 +100,7 @@ const T = {
   gpsWaiting: ['Αναζήτηση GPS…', 'Finding GPS…'],
   gpsFix: ['Θέση', 'Position'],
   gpsError: ['Χωρίς GPS — διαλέξτε θέση στον χάρτη μετά.', 'No GPS — pick the position on the map later.'],
+  gpsDenied: ['Η θέση είναι μπλοκαρισμένη — επιτρέψτε την στις ρυθμίσεις του browser ή διαλέξτε στον χάρτη.', 'Location is blocked — allow it in the browser settings, or pick on the map.'],
   accuracy: ['ακρίβεια', 'accuracy'],
   media: ['Αρχεία', 'Media'],
   mediaPending: ['Ανεβαίνουν μαζί με την αναφορά, με δεδομένα κινητής.', 'Uploaded with the report, over mobile data.'],

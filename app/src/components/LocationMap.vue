@@ -12,15 +12,14 @@ import { supabase } from '../lib/supabase.js'
 import { lang, t } from '../lib/i18n.js'
 import Icon from './Icon.vue'
 
-const props = defineProps({ draft: Object, readonly: Boolean })
+// gps: the report's tracker (lib/gps.js, run by ReportMeta): the map only shows the position and
+// lets the observer move it, so GPS works while the map is hidden
+const props = defineProps({ draft: Object, readonly: Boolean, gps: Object })
 const emit = defineEmits(['moved'])
 const mapEl = ref(null)
 const expanded = ref(false)
-const gpsState = ref('idle') // idle | waiting | fix | error
 let map = null
 let marker = null
-let watchId = null
-let stopTimer = null
 
 // Layers, remembered on this phone (the background is shared with the home map)
 const STEEP = 30 // degrees: avalanche terrain starts about here
@@ -47,16 +46,27 @@ onMounted(async () => {
       if (map.getZoom() < 11) { map.easeTo({ center: e.lngLat, zoom: Math.min(map.getZoom() + 4, 13) }); return }
       move(e.lngLat.lat, e.lngLat.lng)
     })
-    if (!loc || loc.source === 'gps') startGps()
   }
+})
+// A new GPS fix (or a position from anywhere else): the pin follows, the map pans to a GPS fix
+watch(() => props.draft.location, (l) => {
+  if (!map || !l) return
+  try { place(l.lat, l.lon, l.source === 'gps') } catch { /* a map with no size yet: placed when shown */ }
 })
 // The map can start hidden (the report's time-and-place box opens closed): it redraws when it gets a size
 let sized = null
 onMounted(() => {
-  sized = new ResizeObserver(() => { if (map && mapEl.value?.clientWidth) map.resize() })
+  let shown = false
+  sized = new ResizeObserver(() => {
+    if (!map || !mapEl.value?.clientWidth) return
+    map.resize()
+    const l = props.draft.location
+    if (!shown && l) { map.jumpTo({ center: [l.lon, l.lat], zoom: Math.max(map.getZoom(), 14) }); place(l.lat, l.lon, false) }
+    shown = true
+  })
   sized.observe(mapEl.value)
 })
-onBeforeUnmount(() => { sized?.disconnect(); stopGps(); if (map) map.remove() })
+onBeforeUnmount(() => { sized?.disconnect(); if (map) map.remove() })
 
 function place(lat, lon, pan = true) {
   if (marker) marker.setLngLat([lon, lat])
@@ -69,38 +79,14 @@ function place(lat, lon, pan = true) {
 
 // The observer moved the position: it now comes from the map, and GPS stops overriding it.
 function move(lat, lon) {
-  stopGps()
+  props.gps?.stop()
   props.draft.location = { lat, lon, accuracy: null, source: 'map' }
-  place(lat, lon, false)
   emit('moved')
-}
-
-function startGps() {
-  if (!('geolocation' in navigator)) { gpsState.value = 'error'; return }
-  gpsState.value = 'waiting'
-  watchId = navigator.geolocation.watchPosition((p) => {
-    const { latitude: lat, longitude: lon, accuracy } = p.coords
-    const cur = props.draft.location
-    if (!cur || cur.source !== 'gps' || accuracy < (cur.accuracy ?? Infinity)) {
-      props.draft.location = { lat, lon, accuracy: Math.round(accuracy), source: 'gps' }
-      place(lat, lon)
-      emit('moved')
-    }
-    gpsState.value = 'fix'
-    if (accuracy <= 15) stopGps()
-  }, () => { if (gpsState.value !== 'fix') gpsState.value = 'error' },
-  { enableHighAccuracy: true, maximumAge: 0, timeout: 60000 })
-  stopTimer = setTimeout(stopGps, 60000)
-}
-
-function stopGps() {
-  clearTimeout(stopTimer)
-  if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null }
 }
 
 function backToGps() {
   props.draft.location = null
-  startGps()
+  props.gps?.start()
 }
 
 // ---------------------------------------------------------------- layers
@@ -193,7 +179,8 @@ watch(expanded, async () => { await nextTick(); map.resize() })
         ({{ draft.location.source === 'gps' ? `GPS ±${draft.location.accuracy} m` : t('mapLayers') }})
       </span>
     </template>
-    <template v-else-if="gpsState === 'error'">{{ t('gpsError') }}</template>
+    <template v-else-if="gps?.state.value === 'denied'">{{ t('gpsDenied') }}</template>
+    <template v-else-if="gps?.state.value === 'error'">{{ t('gpsError') }}</template>
     <template v-else><Icon name="target" size="14" class="inline-icon" /> {{ t('locating') }}</template>
   </div>
   <button v-if="!readonly && draft.location?.source === 'map'" class="btn-sm wide-sm" @click="backToGps">

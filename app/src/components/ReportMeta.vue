@@ -6,8 +6,9 @@
      is the report's, whichever tab is open (draft.siteName).
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import LocationMap from './LocationMap.vue'
+import { gpsTracker } from '../lib/gps.js'
 import Icon from './Icon.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { aspectName } from '../lib/terrain.js'
@@ -18,6 +19,12 @@ const emit = defineEmits(['moved'])
 const d = props.draft
 const editing = ref(false)
 const open = ref(false) // closed by default: the report's own fields start right below
+
+// GPS runs here, not in the map, so it works while the box is closed; its state shows on the line
+const gps = gpsTracker(d, () => emit('moved'))
+onMounted(() => { if (!props.readonly && (!d.location || d.location.source === 'gps')) gps.start() })
+onBeforeUnmount(() => gps.stop())
+watch(() => props.readonly, (r) => { if (r) gps.stop() })
 
 const value = (k) => d.override[k] ?? d.auto[k] ?? null
 const isOverride = (k) => d.override[k] != null
@@ -62,7 +69,8 @@ watch(() => props.readonly, (r) => { if (r) editing.value = false })
     <button type="button" class="meta-head" :aria-expanded="open" @click="open = !open">
       <!-- Range · elevation · slope · aspect · dd/mm/yy HH:mm (24 h) -->
       <span class="meta-line">
-        <span v-if="!draft.location">{{ t('locating') }}</span>
+        <span v-if="!draft.location" :class="{ 'meta-warn': gps.state.value === 'denied' || gps.state.value === 'error' }">{{
+          gps.state.value === 'denied' ? t('gpsDenied') : gps.state.value === 'error' ? t('gpsError') : t('locating') }}</span>
         <template v-else>
           <b>{{ region ?? '…' }}</b>
           <span :class="{ edited: isOverride('elevation_m') }">{{ value('elevation_m') != null ? `${value('elevation_m')} m` : '…' }}</span>
@@ -76,7 +84,7 @@ watch(() => props.readonly, (r) => { if (r) editing.value = false })
 
     <!-- The map stays mounted while closed (it keeps reading GPS), only hidden -->
     <div v-show="open" class="meta-body">
-    <LocationMap :draft="draft" :readonly="readonly" @moved="emit('moved')" />
+    <LocationMap :draft="draft" :readonly="readonly" :gps="gps" @moved="emit('moved')" />
 
     <dl class="meta-grid">
       <div class="meta-wide"><dt><Icon name="clock" size="14" />{{ t('when') }}</dt><dd>{{ whenText }}</dd></div>
