@@ -55,7 +55,7 @@ export function testLabel(t) {
   const at = t.depth != null ? ` @${t.depth}cm↓` : ''
   if (t.type === 'PST') return `PST ${t.cut ?? '?'}/${t.column ?? '?'} ${t.code ?? ''}${at}`.trim()
   const taps = t.taps != null && !NO_TAPS.includes(t.code) ? ` ${t.taps}` : ''
-  const fr = t.fracture ? ` ${t.fracture}` : ''
+  const fr = t.fracture && t.type === 'CT' ? ` ${t.fracture}` : ''
   return `${t.code}${taps}${fr}${at}`
 }
 
@@ -108,7 +108,9 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect })
         type: { ECT: 'ExtColumnTest', CT: 'ComprTest', RB: 'RBlockTest', PST: 'PropSawTest' }[t.type],
         set: t.set, // which test column: results of one column share it
         ...caamlScore(t),
-        fractureCharacter: t.fracture ?? undefined,
+        // Asked for CT only (2026-12-29): ECT's propagation result already says what matters, so an
+        // older draft's ECT fracture character is not sent
+        fractureCharacter: (t.type === 'CT' && t.fracture) || undefined,
         cutLength: t.cut ?? undefined,
         columnLength: t.column ?? undefined,
         depthTop: t.depth ?? undefined,

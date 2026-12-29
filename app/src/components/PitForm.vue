@@ -1,6 +1,6 @@
 <!-- Snow pit & tests (O-18, O-22). part="quick": depth, layers (thickness, hand hardness, marks), tests.
      part="more": snow temperatures. In expert mode (lib/mode.js), layers also take grain, wetness, size and
-     density, and tests CT / RB / PST and the fracture character. CAAML v6 on send.
+     density, and tests CT / RB / PST, and CT the fracture character (not ECT). CAAML v6 on send.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed } from 'vue'
@@ -160,7 +160,7 @@ const sum = computed(() => ({
             <button v-for="b in boundaries" :key="b" type="button" :class="['opt', { on: x.depth === b }]" @click="x.depth = b">{{ b }}</button>
           </div>
         </div>
-        <template v-if="draft.detailed && (x.type === 'CT' || x.type === 'ECT')">
+        <template v-if="draft.detailed && x.type === 'CT'">
           <p class="r-label">{{ t('fracture') }}</p>
           <div class="opts opts-5">
             <button v-for="f in FRACTURE" :key="f" type="button" :class="['opt', { on: x.fracture === f }]"
@@ -192,7 +192,7 @@ const sum = computed(() => ({
                 <button v-for="b in boundaries" :key="b" type="button" :class="['opt', { on: f.depth === b }]" @click="f.depth = b">{{ b }}</button>
               </div>
             </div>
-            <div v-if="draft.detailed && (x.type === 'CT' || x.type === 'ECT')" class="opts opts-5">
+            <div v-if="draft.detailed && x.type === 'CT'" class="opts opts-5">
               <button v-for="fc in FRACTURE" :key="fc" type="button" :class="['opt', { on: f.fracture === fc }]"
                 @click="pick(f, 'fracture', fc)">{{ fc }}</button>
             </div>
