@@ -10,6 +10,7 @@ import { computed, ref } from 'vue'
 import { t } from '../lib/i18n.js'
 import { GRAINS, HARDNESS_STEPS, MARKS, WETNESS, fitTypes, grainFits, hardnessHint, markFits, newLayer, testResults } from '../lib/pit.js'
 import { GRAIN, grainBase, hardnessIndex } from '../lib/profile.js'
+import { testSign } from '../lib/signs.js'
 import Icon from './Icon.vue'
 import WheelPicker from './WheelPicker.vue'
 
@@ -54,7 +55,9 @@ const total = computed(() => Math.max(limit.value || 0, described.value, 1))
 // Every fracture of every test, with the test's number
 const fractures = computed(() => pit.tests.flatMap((x, i) => testResults(x)
   .filter((r) => r.depth != null && r.code && !['ECTX', 'CTN', 'RB7'].includes(r.code))
-  .map((r) => ({ n: i + 1, depth: r.depth, text: `${r.code}${r.taps != null ? r.taps : ''}` }))))
+  .map((r) => ({ n: i + 1, depth: r.depth, text: `${r.code}${r.taps != null ? r.taps : ''}`, sign: testSign(r) }))))
+// The strongest sign of instability among fractures (lib/signs.js): 2 a sign, 1 weaker, 0 none
+const signOf = (fs) => Math.max(0, ...fs.map((f) => f.sign))
 const fracsAt = (d) => fractures.value.filter((f) => f.depth === d)
 const fracsIn = (r) => fractures.value.filter((f) => f.depth >= r.top && f.depth < r.bottom)
 const CIRCLED = (n) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `(${n})`)
@@ -100,7 +103,8 @@ const strip = computed(() => rows.value.map((r) => {
   return { key: r.i, top: (r.top / total.value) * 100, h: ((r.bottom - r.top) / total.value) * 100,
     w: hi == null ? 0 : (hi / 6) * 100, fill: g ? GRAIN[g].c : '#8aa1b5', on: editing.value === r.i }
 }))
-const stripFracs = computed(() => [...new Set(fractures.value.map((f) => f.depth))].map((d) => (Math.min(d, total.value) / total.value) * 100))
+const stripFracs = computed(() => [...new Set(fractures.value.map((f) => f.depth))]
+  .map((d) => ({ y: (Math.min(d, total.value) / total.value) * 100, sign: signOf(fracsAt(d)) })))
 
 function num(obj, key, ev) { obj[key] = ev.target.value === '' ? null : Number(ev.target.value) }
 function pick(obj, key, value) { obj[key] = obj[key] === value ? null : value }
@@ -199,13 +203,13 @@ function remove(i) {
         <i :style="{ width: `${s.w}%`, background: s.fill }"></i>
       </div>
       <div v-if="described < total" class="pc-s pc-rest" :style="{ top: `${(described / total) * 100}%`, height: `${100 - (described / total) * 100}%` }"></div>
-      <b v-for="(y, k) in stripFracs" :key="'f' + k" class="pc-sf" :style="{ top: `${y}%` }"></b>
+      <b v-for="(f, k) in stripFracs" :key="'f' + k" :class="['pc-sf', `sign${f.sign}`]" :style="{ top: `${f.y}%` }"></b>
     </div>
 
     <ol ref="list" class="pc-list">
       <template v-for="r in rows" :key="r.i">
-        <li v-if="r.top > 0 && fracsAt(r.top).length" class="pc-frac"><span>{{ fracText(fracsAt(r.top)) }} · {{ r.top }} cm</span></li>
-        <li :class="['pc-row', { open: editing === r.i, hit: fracsIn(r).length, drag: dragging === r.i }]">
+        <li v-if="r.top > 0 && fracsAt(r.top).length" :class="['pc-frac', `sign${signOf(fracsAt(r.top))}`]"><span>{{ fracText(fracsAt(r.top)) }} · {{ r.top }} cm</span></li>
+        <li :class="['pc-row', { open: editing === r.i, hit: fracsIn(r).length, sign2: signOf(fracsIn(r)) === 2, drag: dragging === r.i }]">
           <div class="pc-top">
             <!-- The layer on one line: tap to open or close -->
             <button type="button" class="pc-head" :aria-expanded="editing === r.i" @click="editing = editing === r.i ? null : r.i">
@@ -314,7 +318,7 @@ function remove(i) {
           </div>
         </li>
       </template>
-      <li v-if="fracsAt(described).length && described > 0" class="pc-frac"><span>{{ fracText(fracsAt(described)) }} · {{ described }} cm</span></li>
+      <li v-if="fracsAt(described).length && described > 0" :class="['pc-frac', `sign${signOf(fracsAt(described))}`]"><span>{{ fracText(fracsAt(described)) }} · {{ described }} cm</span></li>
       <!-- The column has reached the ground (the snow depth): no further layer -->
       <li v-if="limit && described >= limit" class="pc-ground fine">{{ t('pcGround') }} · {{ limit }} cm</li>
       <li v-else>
@@ -339,10 +343,15 @@ function remove(i) {
 .pc-s i { display: block; height: 100%; opacity: .7; }
 .pc-s.on { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pc-rest { background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255, 255, 255, .06) 5px 10px); }
+/* Fractures by sign of instability (lib/signs.js): a sign is a solid red band, a weaker sign the
+   yellow dashed line, no sign a grey dashed line. No text: the drawing marks, it does not declare. */
 .pc-sf { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--accent); }
+.pc-sf.sign0 { border-top-color: var(--muted); opacity: .7; }
+.pc-sf.sign2 { border-top: 4px solid var(--danger); margin-top: -1px; box-shadow: 0 0 0 1px var(--bg); }
 .pc-list { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .pc-row { border-radius: 10px; background: var(--bg); border: 1px solid transparent; }
 .pc-row.hit { border-color: var(--accent); }
+.pc-row.hit.sign2 { border-color: var(--danger); }
 .pc-row.open { border-color: var(--line); }
 .pc-top { display: flex; align-items: stretch; }
 .pc-grip { width: 44px; flex-shrink: 0; border: 0; background: transparent; color: var(--muted); cursor: grab; touch-action: none;
@@ -359,6 +368,10 @@ function remove(i) {
 .pc-frac::before, .pc-frac::after { content: ''; border-top: 2px dashed var(--accent); }
 .pc-frac::before { flex: 1; }
 .pc-frac::after { width: 12px; }
+.pc-frac.sign0 { color: var(--muted); }
+.pc-frac.sign0::before, .pc-frac.sign0::after { border-top-color: var(--muted); }
+.pc-frac.sign2 { color: var(--danger); }
+.pc-frac.sign2::before, .pc-frac.sign2::after { border-top: 3px solid var(--danger); }
 /* The open layer's editor: a line under its header, and room above the first fields */
 .pc-edit { padding: 10px 8px; border-top: 1px solid var(--line); }
 /* Open layer, depths: [bottom wheel] | thickness, each with its caption above it. The wheel takes

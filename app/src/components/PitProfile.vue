@@ -6,6 +6,7 @@
 <script setup>
 import { computed } from 'vue'
 import { t } from '../lib/i18n.js'
+import { signsByDepth } from '../lib/signs.js'
 
 const props = defineProps({ layers: Array, tests: Array, temps: Array, hs: Number })
 
@@ -43,8 +44,10 @@ const bars = computed(() => props.layers.map((l, i) => {
       + (l.grainFormPrimary ? ` · ${l.grainFormPrimary}` : '') + (l.grainSize?.avg ? ` ${l.grainSize.avg} mm` : ''),
   }
 }))
+// Each fracture marked by the strongest sign of instability at its depth (lib/signs.js)
+const signs = computed(() => signsByDepth(props.tests))
 const marks = computed(() => props.tests.filter((x) => x.depthTop != null)
-  .map((x, i) => ({ key: i, y: y(x.depthTop), text: x.notation })))
+  .map((x, i) => ({ key: i, y: y(x.depthTop), text: x.notation, sign: signs.value.get(x.depthTop) ?? 0 })))
 // Snow temperature, as on snow-profile sheets: 0 °C at the right edge of the plot, colder to the
 // left, a line through the readings by depth. Scale at least to −10 °C, in 5 °C steps.
 const temp = computed(() => {
@@ -99,7 +102,7 @@ const ticks = computed(() => {
         </g>
       </g>
       <!-- tests at their fracture depth -->
-      <g v-for="m in marks" :key="'t' + m.key" class="pp-test">
+      <g v-for="m in marks" :key="'t' + m.key" :class="['pp-test', `sign${m.sign}`]">
         <line :x1="LEFT" :x2="LEFT + plotW" :y1="m.y" :y2="m.y" />
         <text :x="LEFT + 4" :y="m.y - 4">{{ m.text }}</text>
       </g>
@@ -121,6 +124,10 @@ const ticks = computed(() => {
 .pp-temp circle { fill: #6ec6ff; stroke: var(--bg, #111); stroke-width: 1.5; }
 .pp-taxis line { stroke: #6ec6ff; stroke-width: 1; }
 .pp-taxis text { fill: #6ec6ff; }
-.pp-test line { stroke: var(--danger); stroke-width: 2; stroke-dasharray: 4 3; }
+/* By sign of instability: a sign solid red, a weaker sign orange dashed (the bars are yellow here),
+   no sign grey dashed */
+.pp-test line { stroke: #ff9f43; stroke-width: 2; stroke-dasharray: 4 3; }
+.pp-test.sign0 line { stroke: var(--muted); }
+.pp-test.sign2 line { stroke: var(--danger); stroke-width: 3; stroke-dasharray: none; }
 .pp-test text { fill: var(--text); font-weight: 600; paint-order: stroke; stroke: var(--bg, #111); stroke-width: 3px; }
 </style>

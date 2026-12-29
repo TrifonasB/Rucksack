@@ -8,6 +8,7 @@
 import { computed } from 'vue'
 import { t } from '../lib/i18n.js'
 import { shortNotation, testSets } from '../lib/pit.js'
+import { signsByDepth } from '../lib/signs.js'
 import { GRAIN, flagLevel, flagsByLayer, grainBase as base, grainOf } from '../lib/profile.js'
 
 const props = defineProps({ layers: Array, tests: Array, temps: Array, hs: Number })
@@ -91,12 +92,16 @@ const temp = computed(() => {
   return { pts: obs.map((o) => ({ x: x(o.snowTemp), y: yDepth(o.depth), tip: `${o.depth} cm: ${o.snowTemp} °C` })), axis }
 })
 
+// The strongest sign of instability at each fracture depth (lib/signs.js): the fracture line is
+// solid red for a sign, yellow dashed for a weaker one, grey dashed for none. No text.
+const signs = computed(() => signsByDepth(props.tests || []))
+
 // Tests at their fracture height, numbered by test column (①, ②, …) as on Lawis sheets. The
 // fracture is marked on the height axis; its label sits in the test column, pushed down where
 // labels would overlap, with a leader back to the fracture line.
 const marks = computed(() => {
   const all = testSets(props.tests).flatMap((g) => g.results.filter((x) => x.depthTop != null)
-    .map((x) => ({ y: yDepth(x.depthTop), text: `${CIRCLED(g.n)} ${shortNotation(x).split('@')[0]}` })))
+    .map((x) => ({ y: yDepth(x.depthTop), sign: signs.value.get(x.depthTop) ?? 0, text: `${CIRCLED(g.n)} ${shortNotation(x).split('@')[0]}` })))
     .sort((a, b) => a.y - b.y)
   let prev = -Infinity
   return all.map((m, i) => {
@@ -178,7 +183,7 @@ const legend = computed(() => [...new Set(rows.value.flatMap((r) => [r.g, r.g2])
       </g>
       <!-- tests -->
       <g v-for="m in marks" :key="'t' + m.key" class="sp-test">
-        <line :x1="HX1" :x2="AX" :y1="m.y" :y2="m.y" class="sp-frac" />
+        <line :x1="m.sign === 2 ? HX0 : HX1" :x2="AX" :y1="m.y" :y2="m.y" :class="['sp-frac', `sign${m.sign}`]" />
         <line :x1="TX1" :x2="TX1 + 8" :y1="m.y" :y2="m.y" />
         <polyline :points="`${TX1 + 8},${m.y} ${TX1 + 12},${m.ly - 4}`" class="sp-lead" />
         <text :x="TX1 + 13" :y="m.ly" class="sp-tlab">{{ m.text }}</text>
@@ -215,6 +220,9 @@ const legend = computed(() => [...new Set(rows.value.flatMap((r) => [r.g, r.g2])
 .sp-taxis text { fill: #c62828 !important; }
 .sp-test line { stroke: #15202b; stroke-width: 1.5; }
 .sp-test .sp-frac { stroke: #e0a800; stroke-width: 4; stroke-dasharray: 6 3; }
+.sp-test .sp-frac.sign0 { stroke: #9aa7b3; stroke-width: 2; }
+/* A sign runs across the whole hardness area, through the layers */
+.sp-test .sp-frac.sign2 { stroke: #c62828; stroke-width: 3; stroke-dasharray: none; }
 .sp-lead { fill: none; stroke: #15202b; stroke-width: 1; }
 .sp-tlab { fill: #15202b; font-size: 11px; }
 .sp-flag { font-weight: 700; }

@@ -7,6 +7,7 @@
 import { computed } from 'vue'
 import { t } from '../lib/i18n.js'
 import { shortNotation, testSets } from '../lib/pit.js'
+import { signsByDepth } from '../lib/signs.js'
 import { GRAIN, grainBase, grainOf, hardnessIndex } from '../lib/profile.js'
 
 const props = defineProps({ layers: Array, tests: Array, temps: Array, hs: Number })
@@ -24,6 +25,8 @@ const nice = (v, step) => Math.max(step, Math.ceil((v * 1.35) / step) * step)
 const temps = computed(() => (props.temps || []).filter((x) => x.depth != null && x.snowTemp != null).sort((a, b) => a.depth - b.depth))
 const placed = computed(() => testSets(props.tests || []).flatMap((g) => g.results.filter((x) => x.depthTop != null)
   .map((x) => ({ d: x.depthTop, n: g.n, text: shortNotation(x).split('@')[0] }))))
+// One line per fracture depth, marked by its strongest sign of instability (lib/signs.js)
+const fracLines = computed(() => [...signsByDepth(props.tests || [])].map(([d, sign]) => ({ d, sign })))
 
 // Each layer's band, with a 1 px gap on each side so neighbouring bars stay apart
 const band = (l) => {
@@ -124,7 +127,7 @@ const CIRCLED = (n) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) 
       </g>
     </g>
     <!-- fracture depths across every panel, on top -->
-    <line v-for="(m, i) in placed" :key="'f' + i" :x1="AXW" :x2="panels.at(-1).x" :y1="y(m.d)" :y2="y(m.d)" class="frac" />
+    <line v-for="(m, i) in fracLines" :key="'f' + i" :x1="AXW" :x2="panels.at(-1).x" :y1="y(m.d)" :y2="y(m.d)" :class="['frac', `sign${m.sign}`]" />
   </svg>
 </template>
 
@@ -141,6 +144,9 @@ const CIRCLED = (n) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) 
 .val.inside { fill: #15202b; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .tline { fill: none; stroke: #c62828; stroke-width: 2; }
 .tdot { fill: #c62828; stroke: #fff; stroke-width: 2; }
+/* By sign of instability: a sign solid red, a weaker sign yellow dashed, no sign grey dashed */
 .frac { stroke: #e0a800; stroke-width: 1.5; stroke-dasharray: 5 3; pointer-events: none; }
+.frac.sign0 { stroke: #9aa7b3; }
+.frac.sign2 { stroke: #c62828; stroke-width: 3; stroke-dasharray: none; }
 .lead { fill: none; stroke: #9aa7b3; }
 </style>
