@@ -485,6 +485,10 @@ a.acct-row { text-decoration: none; }
 .hs-deep label { font-size: var(--fs-sm); font-weight: 600; }
 .hs-deep-row { display: flex; align-items: center; gap: 8px; }
 .hs-deep-row .r-input { width: 96px; flex-shrink: 0; }
+/* Values filled from the forecast (O-42): dashed until the observer confirms or changes them */
+.opt.on.fc { background: transparent; color: var(--accent); border: 1.5px dashed var(--accent); }
+.r-input.fc { border-style: dashed; color: var(--muted); }
+.fc-note { margin: 0 0 8px; }
 .hh-note { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--accent); }
 .r-mode { display: flex; }
 .r-mode button { flex: 1; min-height: 38px; }

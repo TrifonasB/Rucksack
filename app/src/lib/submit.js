@@ -49,7 +49,8 @@ export async function submitDraft(d) {
     new_snow_cm: d.newSnowCm,
     surface: d.surface,
     wind_transport: d.windTransport,
-    weather: compact(d.weather),
+    // fromForecast: the fields still as the forecast filled them, not confirmed by the observer (O-42)
+    weather: compact({ ...d.weather, fromForecast: d.weather.fromForecast?.length ? d.weather.fromForecast : null }),
     avalanches: d.avalanches.length ? d.avalanches.map(cleanAvalanche) : null,
     no_avalanches: d.noAvalanches === true && !d.avalanches.length ? true : null,
     // Expert opinion: only sent by verified observers; the database refuses it from others (O-34)

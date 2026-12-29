@@ -12,6 +12,7 @@ import {
   canAddFracture, hardnessHint, newFracture, newLayer, newTest, testLabel, testResults,
 } from '../lib/pit.js'
 import { hardnessIndex } from '../lib/profile.js'
+import { confirmField, isForecast } from '../lib/forecast.js'
 import FormSection from './FormSection.vue'
 import Icon from './Icon.vue'
 
@@ -227,8 +228,9 @@ const sum = computed(() => ({
     <!-- The weather is the Observations report's (O-42); a profile keeps only the air temperature,
          the top of its temperature profile -->
     <FormSection icon="thermo" :title="t('airTemp')" :summary="draft.weather.airTemp != null ? `${draft.weather.airTemp} °C` : ''" :open="false">
-      <input class="r-input" type="number" inputmode="decimal" step="0.5" :aria-label="t('airTemp')"
-        :value="draft.weather.airTemp ?? ''" @change="num(draft.weather, 'airTemp', $event)" />
+      <input :class="['r-input', { fc: isForecast(draft.weather, 'airTemp') }]" type="number" inputmode="decimal" step="0.5" :aria-label="t('airTemp')"
+        :value="draft.weather.airTemp ?? ''" @change="num(draft.weather, 'airTemp', $event); confirmField(draft.weather, 'airTemp')" />
+      <p v-if="isForecast(draft.weather, 'airTemp')" class="fine fc-note">{{ t('fcNote') }}</p>
     </FormSection>
 
     <!-- Temperatures are entered inside the layers (O-41); this list is for readings with no layer

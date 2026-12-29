@@ -174,6 +174,8 @@ const T = {
   conditions: ['Παρατηρήσεις', 'Observations'],
   pitTests: ['Χιονοτομή', 'Snow profile'],
   weatherNow: ['Καιρός τώρα', 'Weather now'],
+  fcNote: ['Οι διακεκομμένες τιμές είναι από την πρόγνωση (Open-Meteo). Πατήστε για επιβεβαίωση ή αλλαγή.', 'Dashed values are from the forecast (Open-Meteo). Tap to confirm or change.'],
+  fcTag: ['πρόγνωση', 'forecast'],
   wn_snow: ['Χιονίζει', 'Snowing'], wn_rain: ['Βρέχει', 'Raining'], wn_wind: ['Δυνατός άνεμος', 'Strong wind'], wn_fog: ['Ομίχλη', 'Fog'],
   snowLine: ['Όριο βροχής / χιονιού (m)', 'Rain / snow line (m)'], snowLineShort: ['όριο χιονιού', 'snow line'],
   remote_trigger: ['Έκλυση εξ αποστάσεως', 'Remote triggering'],

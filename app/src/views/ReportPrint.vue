@@ -99,14 +99,16 @@ const signsText = computed(() => {
   if (s.includes('none')) return t('none')
   return [...s.map(t), ...(o.value?.wind_transport ? [t('blowingSnow')] : [])].join(', ')
 })
+// A value the observer left as the forecast filled it carries "(forecast)" (O-42)
+const fcw = (w, keys, text) => (text && keys.some((k) => w.fromForecast?.includes(k)) ? `${text} (${t('fcTag')})` : text)
 const weatherRows = computed(() => {
   const w = o.value?.weather || {}
   return [
     [t('sky'), w.sky && t(w.sky)],
-    [t('precip'), w.precip && [t(w.precip), w.precipIntensity && t(w.precipIntensity)].filter(Boolean).join(', ')],
-    [t('windSpeed'), w.wind && [t(w.wind), w.windDir && `${t('windDir').toLowerCase()} ${w.windDir}`].filter(Boolean).join(', ')],
-    [t('airTemp').replace(/\s*\([^)]*\)$/, ''), w.airTemp != null && `${w.airTemp} °C`],
-    [t('snowLine').replace(/\s*\([^)]*\)$/, ''), w.snowLine != null && `${w.snowLine} m`],
+    [t('precip'), fcw(w, ['precip'], w.precip && [t(w.precip), w.precipIntensity && t(w.precipIntensity)].filter(Boolean).join(', '))],
+    [t('windSpeed'), fcw(w, ['wind', 'windDir'], w.wind && [t(w.wind), w.windDir && `${t('windDir').toLowerCase()} ${w.windDir}`].filter(Boolean).join(', '))],
+    [t('airTemp').replace(/\s*\([^)]*\)$/, ''), fcw(w, ['airTemp'], w.airTemp != null && `${w.airTemp} °C`)],
+    [t('snowLine').replace(/\s*\([^)]*\)$/, ''), fcw(w, ['snowLine'], w.snowLine != null && `${w.snowLine} m`)],
   ].filter((x) => x[1])
 })
 const opinionRows = computed(() => {
@@ -132,11 +134,11 @@ const tiles = computed(() => {
     [`${lab('penetration')} · ${t('ski')}`, p.ski_cm != null && `${p.ski_cm} cm`],
     [t('swe'), water.value && `${water.value.swe} mm`],
     [t('meanDensity'), water.value && `${water.value.density} kg/m³`],
-    [lab('airTemp'), w.airTemp != null && `${w.airTemp} °C`],
-    [lab('snowLine'), w.snowLine != null && `${w.snowLine} m`],
+    [lab('airTemp'), fcw(w, ['airTemp'], w.airTemp != null && `${w.airTemp} °C`)],
+    [lab('snowLine'), fcw(w, ['snowLine'], w.snowLine != null && `${w.snowLine} m`)],
     [t('sky'), w.sky && t(w.sky)],
-    [t('precip'), w.precip && [t(w.precip), w.precipIntensity && t(w.precipIntensity)].filter(Boolean).join(', ')],
-    [t('windSpeed'), w.wind && [t(w.wind), w.windDir].filter(Boolean).join(' · ')],
+    [t('precip'), fcw(w, ['precip'], w.precip && [t(w.precip), w.precipIntensity && t(w.precipIntensity)].filter(Boolean).join(', '))],
+    [t('windSpeed'), fcw(w, ['wind', 'windDir'], w.wind && [t(w.wind), w.windDir].filter(Boolean).join(' · '))],
     [t('dangerLevel'), a.danger],
     [t('stability'), a.stability && t(`stab_${a.stability}`)],
   ].filter((r) => r[1])

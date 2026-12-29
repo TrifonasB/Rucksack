@@ -157,6 +157,7 @@ export function exportObservation(o) {
       sky: strip(sky), precipitation: strip(w.precip), intensity: strip(w.precipIntensity),
       wind: strip(w.wind), wind_from: w.windDir ?? null, air_temp_c: w.airTemp ?? null,
       rain_snow_line_m: w.snowLine ?? null,
+      from_forecast: w.fromForecast ?? [], // fields not confirmed by the observer (Open-Meteo)
     } : null,
     penetration_cm: o.penetration ?? null,
     avalanches: o.no_avalanches ? { none_observed: true, observed: [] } : {

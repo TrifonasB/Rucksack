@@ -18,6 +18,7 @@ import { deleteDraft, loadDraft, newDraft, saveDraft } from '../lib/drafts.js'
 import { submitDraft } from '../lib/submit.js'
 import { pendingMedia, uploadMedia } from '../lib/media.js'
 import { terrainAt } from '../lib/terrain.js'
+import { applyForecast, forecastAt } from '../lib/forecast.js'
 import { needsConsent, profile, session } from '../lib/supabase.js'
 import { lang, t } from '../lib/i18n.js'
 import { setReportMode } from '../lib/mode.js'
@@ -61,7 +62,10 @@ async function load() {
   draft.value = { ...newDraft(), ...d, pit: { ...newDraft().pit, ...(d.pit || {}) } }
   if (!draft.value.report || draft.value.report === 'quick') draft.value.report = 'conditions'
   upgradeDraft(draft.value) // older drafts: today's choices and avalanche shape (local copy only)
-  if (draft.value.location && !Object.keys(draft.value.auto).length && !sent.value) fillAuto()
+  if (draft.value.location && !sent.value) {
+    if (!draft.value.auto.elevation_m && draft.value.auto.elevation_m !== 0) fillAuto()
+    else if (!draft.value.auto.forecast) fillForecast() // drafts from before the forecast
+  }
 }
 
 // After a snow profile: an Observations report from the same place and time (O-42), so the weather
@@ -70,6 +74,7 @@ async function observeHere() {
   const p = draft.value
   const nd = { ...newDraft(), report: 'conditions', detailed: p.detailed, observedAt: p.observedAt,
     location: p.location && { ...p.location }, auto: { ...p.auto }, override: { ...p.override }, blur: p.blur }
+  if (p.auto.forecast) applyForecast(nd, p.auto.forecast)
   await saveDraft(nd)
   router.push(`/report/${nd.id}`)
 }
@@ -85,12 +90,31 @@ async function fillAuto() {
   if (!draft.value.location) return
   autoState.value = 'loading'
   try {
-    draft.value.auto = await terrainAt(draft.value.location.lat, draft.value.location.lon)
+    draft.value.auto = { ...await terrainAt(draft.value.location.lat, draft.value.location.lon), forecast: draft.value.auto.forecast }
     autoState.value = 'done'
   } catch {
     autoState.value = 'failed'
   }
+  await fillForecast()
 }
+
+// The weather from the forecast for this place and time (O-42), after the elevation is known; a
+// failure only leaves the fields empty
+async function fillForecast() {
+  const d = draft.value
+  if (!d.location || sent.value) return
+  try {
+    const f = await forecastAt(d.location.lat, d.location.lon, d.override.elevation_m ?? d.auto.elevation_m, d.observedAt)
+    d.auto.forecast = f
+    applyForecast(d, f)
+  } catch { /* offline or the service is down: nothing filled */ }
+}
+let timeTimer = null
+watch(() => draft.value?.observedAt, (now, before) => {
+  if (!before || !now || now === before) return
+  clearTimeout(timeTimer)
+  timeTimer = setTimeout(fillForecast, 800)
+})
 
 // Simple or expert: this report, and the mode new reports open in. Values entered in expert mode
 // stay in the draft when switching back; they are hidden, not deleted.

@@ -50,11 +50,14 @@ function when(iso) {
   return new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
     { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
+// Values the observer left as the forecast filled them are marked "(forecast)" (O-42)
 function weatherText(w) {
   if (!w) return ''
-  return [[w.sky, w.precip, w.precipIntensity, w.wind].filter(Boolean).map(t).join(', '),
-    w.windDir, w.airTemp != null ? `${w.airTemp} °C` : null,
-    w.snowLine != null ? `${t('snowLineShort')} ${w.snowLine} m` : null].filter(Boolean).join(' · ')
+  const fc = (k, text) => (text && w.fromForecast?.includes(k) ? `${text} (${t('fcTag')})` : text)
+  return [[fc('sky', w.sky && t(w.sky)), fc('precip', w.precip && t(w.precip)), w.precipIntensity && t(w.precipIntensity),
+    fc('wind', w.wind && t(w.wind))].filter(Boolean).join(', '),
+  fc('windDir', w.windDir), fc('airTemp', w.airTemp != null ? `${w.airTemp} °C` : null),
+  fc('snowLine', w.snowLine != null ? `${t('snowLineShort')} ${w.snowLine} m` : null)].filter(Boolean).join(' · ')
 }
 </script>
 
