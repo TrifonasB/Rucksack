@@ -10,7 +10,7 @@ import { supabase } from '../lib/supabase.js'
 import PitProfile from './PitProfile.vue'
 import { aspectName } from '../lib/terrain.js'
 import { lang, t } from '../lib/i18n.js'
-import { avalancheText } from '../lib/report.js'
+import { avalancheText, usesForecast } from '../lib/report.js'
 import ExportMenu from './ExportMenu.vue'
 import ShareButton from './ShareButton.vue'
 import { shortNotation, testSets } from '../lib/pit.js'
@@ -136,5 +136,7 @@ function weatherText(w) {
       <ShareButton :url="shareUrl" :title="o.kind === 'pit' ? t('pitTests') : t('conditions')" />
     </div>
     <p class="fine">{{ t('unverified') }} · CC BY 4.0</p>
+    <!-- Credit for data from other services (O-43) -->
+    <p class="fine">{{ t('creditElev') }}<template v-if="usesForecast(o)"> · {{ t('creditWeather') }}</template> · CC BY 4.0</p>
   </div>
 </template>

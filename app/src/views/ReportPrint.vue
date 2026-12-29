@@ -16,7 +16,7 @@ import { inRange, loadRanges, rangeName as rangeLabel } from '../lib/ranges.js'
 import { svgToPng } from '../lib/svgpng.js'
 import { aspectName } from '../lib/terrain.js'
 import { lang, t } from '../lib/i18n.js'
-import { avalancheText } from '../lib/report.js'
+import { avalancheText, usesForecast } from '../lib/report.js'
 import ExportMenu from '../components/ExportMenu.vue'
 import ShareButton from '../components/ShareButton.vue'
 
@@ -293,7 +293,11 @@ function back() { if (window.history.length > 1) router.back(); else router.push
       <!-- On screen the Share button carries the link; on paper a small code leads back to it -->
       <footer class="paper-foot">
         <QrCode class="print-only" :text="pageLink" :size="56" />
-        <p class="muted">{{ t('qrFoot') }}</p>
+        <div class="paper-foot-text">
+          <p class="muted">{{ t('qrFoot') }}</p>
+          <!-- Credit for data from other services (O-43) -->
+          <p class="muted">{{ t('creditElev') }}<template v-if="usesForecast(o)"> · {{ t('creditWeather') }}</template> · CC BY 4.0</p>
+        </div>
       </footer>
     </article>
   </div>
@@ -355,6 +359,7 @@ function back() { if (window.history.length > 1) router.back(); else router.push
 .paper-foot { margin-top: 22px; padding-top: 8px; border-top: 1px solid #c9d2da; font-size: 12px; }
 .paper-foot { display: flex; align-items: center; gap: 10px; }
 .paper-foot p { margin: 0; }
+.paper-foot-text { display: flex; flex-direction: column; gap: 3px; }
 .print-only { display: none; }
 .tools-end { display: inline-flex; gap: 8px; margin-left: auto; }
 .paper-pit, .paper-media { break-inside: avoid; }

@@ -107,6 +107,15 @@ function toggleMark(l, m) {
   if (i >= 0) l.marks.splice(i, 1); else l.marks.push(m)
 }
 function step(l, by) { l.thickness = Math.max(1, (l.thickness || 0) + by) }
+// The depth where the layer ends, as read on the ruler; the thickness follows (at least 1 cm)
+function setBottom(r, ev) {
+  const v = ev.target.value === '' ? null : Math.round(Number(ev.target.value))
+  if (v == null || Number.isNaN(v)) { r.l.thickness = null; return }
+  r.l.thickness = Math.max(1, v - r.top)
+  ev.target.value = r.top + r.l.thickness // a value at or above the start shows as start + 1
+}
+// The last layer can reach the snow depth (or the pit's depth) in one tap
+const toLimit = (r) => limit.value && r.i === pit.layers.length - 1 && limit.value > r.top && r.bottom !== limit.value
 
 function addLayer() {
   const l = newLayer()
@@ -167,37 +176,53 @@ function remove(i) {
         <li v-if="r.top > 0 && fracsAt(r.top).length" class="pc-frac"><span>{{ fracText(fracsAt(r.top)) }} · {{ r.top }} cm</span></li>
         <li :class="['pc-row', { open: editing === r.i, hit: fracsIn(r).length, drag: dragging === r.i }]">
           <div class="pc-top">
-            <button type="button" class="pc-head" :aria-expanded="editing === r.i" @click="editing = editing === r.i ? null : r.i">
-              <span class="pc-l1"><b>{{ r.top }}–{{ r.bottom }} cm</b>
-                <span v-if="fracsIn(r).length" class="pc-tag">{{ t('pcFractured') }}</span>
-                <span v-else-if="expert && tempText(r)" class="fine">{{ tempText(r) }}</span></span>
-              <span class="pc-l2"><b>{{ r.l.hardness || '–' }}</b><template v-if="summary(r.l)"> · {{ summary(r.l) }}</template></span>
+            <!-- Closed: everything about the layer on one line -->
+            <button v-if="editing !== r.i" type="button" class="pc-head" :aria-expanded="false" @click="editing = r.i">
+              <span class="pc-line"><b>{{ r.top }}–{{ r.bottom }} cm</b> · <b>{{ r.l.hardness || '–' }}</b><template
+                v-if="summary(r.l)"> · {{ summary(r.l) }}</template><template v-if="expert && tempText(r)"> · {{ tempText(r) }}</template></span>
+              <span v-if="fracsIn(r).length" class="pc-tag">{{ t('pcFractured') }}</span>
             </button>
+            <!-- Open: where the layer starts, where it ends (typed as read on the ruler, or − / +), and
+                 the thickness that follows. Start and thickness are the same width, so the stepper
+                 sits in the middle. -->
+            <div v-else class="pc-ends">
+              <button type="button" class="pc-from" :aria-expanded="true" :aria-label="`${r.top} cm – ${t('pcDone')}`" @click="editing = null">
+                <b>{{ r.top }} <i>cm</i></b><small>{{ t('pcFrom') }}</small></button>
+              <div class="pc-thick" role="group" :aria-label="t('pcEndsAtLabel')">
+                <button type="button" class="pc-step" :aria-label="t('pcThinner')" :disabled="(r.l.thickness || 0) <= 1" @click="step(r.l, -1)">−</button>
+                <label class="pc-endval">
+                  <input type="number" inputmode="numeric" :min="r.top + 1" :aria-label="t('pcEndsAtLabel')"
+                    :value="r.l.thickness ? r.bottom : ''" placeholder="–" @change="setBottom(r, $event)" />
+                  <small>cm</small>
+                </label>
+                <button type="button" class="pc-step" :aria-label="t('pcThicker')" @click="step(r.l, 1)">+</button>
+              </div>
+              <span class="pc-thk" :aria-label="t('thickness')"><b>{{ r.l.thickness || '–' }} <i>cm</i></b><small>{{ t('pcThick') }}</small></span>
+            </div>
             <button v-if="rows.length > 1" type="button" class="pc-grip" :aria-label="t('pcMove')" :title="t('pcMove')"
               @pointerdown.prevent="dragStart(r.i, $event)" @pointermove="dragMove" @pointerup="dragEnd" @pointercancel="dragEnd"
               @keydown.up.prevent="move(r.i, r.i - 1)" @keydown.down.prevent="move(r.i, r.i + 1)"><Icon name="grip" size="20" /></button>
           </div>
 
           <div v-if="editing === r.i" class="pc-edit">
-            <div class="pc-thick">
-              <span class="r-label">{{ t('thickness') }}</span>
-              <button type="button" class="pc-step" :aria-label="t('pcThinner')" @click="step(r.l, -1)">−</button>
-              <input class="r-input pc-num" type="number" inputmode="numeric" min="1" :value="r.l.thickness ?? ''" @change="num(r.l, 'thickness', $event)" />
-              <button type="button" class="pc-step" :aria-label="t('pcThicker')" @click="step(r.l, 1)">+</button>
-              <span class="fine">{{ t('pcEndsAt') }} {{ r.bottom }}</span>
-            </div>
-
-            <!-- Hand hardness as a slider over the eleven steps, F (soft) to I (hard) -->
+            <button v-if="toLimit(r)" type="button" class="pc-tolimit" @click="r.l.thickness = limit - r.top">
+              {{ t('pcToLimit') }} {{ limit }} cm</button>
+            <!-- Hand hardness: the slider alone, over the eleven steps F (soft) to I (hard), its scale
+                 right under it; the value is on the layer's line when closed -->
             <div class="pc-hard">
-              <div class="pc-hard-top">
-                <label class="r-label" :for="`hard-${r.i}`">{{ t('hardness') }}</label>
-                <b class="pc-hard-val">{{ r.l.hardness || '–' }}</b>
-                <button v-if="r.l.hardness" type="button" class="icon-btn" :aria-label="t('hardClear')" @click="r.l.hardness = null"><Icon name="close" size="16" /></button>
+              <div class="pc-hard-row">
+                <div class="pc-hard-track">
+                  <input type="range" min="0" max="10" step="1" :class="['pc-range', { unset: !HARDNESS_STEPS.includes(r.l.hardness) }]"
+                    :aria-label="t('hardness')" :value="Math.max(0, HARDNESS_STEPS.indexOf(r.l.hardness))" :aria-valuetext="r.l.hardness || '–'"
+                    @input="r.l.hardness = HARDNESS_STEPS[$event.target.value]" @click="r.l.hardness = HARDNESS_STEPS[$event.target.value]" />
+                  <div class="pc-ticks" aria-hidden="true">
+                    <span v-for="(h, k) in ['F', '4F', '1F', 'P', 'K', 'I']" :key="h"
+                      :class="{ on: r.l.hardness && r.l.hardness.split('-').includes(h) }" :style="{ left: `calc(11px + (100% - 22px) * ${k / 5})` }">{{ h }}</span>
+                  </div>
+                </div>
+                <button type="button" class="icon-btn pc-hard-clear" :style="{ visibility: r.l.hardness ? 'visible' : 'hidden' }"
+                  :aria-label="t('hardClear')" @click="r.l.hardness = null"><Icon name="close" size="16" /></button>
               </div>
-              <input :id="`hard-${r.i}`" type="range" min="0" max="10" step="1" :class="['pc-range', { unset: !HARDNESS_STEPS.includes(r.l.hardness) }]"
-                :value="Math.max(0, HARDNESS_STEPS.indexOf(r.l.hardness))" :aria-valuetext="r.l.hardness || '–'"
-                @input="r.l.hardness = HARDNESS_STEPS[$event.target.value]" @click="r.l.hardness = HARDNESS_STEPS[$event.target.value]" />
-              <div class="pc-ticks" aria-hidden="true"><span v-for="h in ['F', '4F', '1F', 'P', 'K', 'I']" :key="h">{{ h }}</span></div>
               <p v-if="hardnessHint(r.l, hardnessIndex)" class="hh-note">{{ t(hardnessHint(r.l, hardnessIndex)) }}</p>
             </div>
 
@@ -272,7 +297,8 @@ function remove(i) {
 .pc-over { color: var(--danger); }
 .pc { display: flex; gap: 10px; align-items: stretch; }
 /* The strip keeps one height and stays in view while a layer is open below it */
-.pc-strip { position: sticky; top: 8px; align-self: flex-start; width: 40px; height: 260px; flex-shrink: 0; border-radius: 6px;
+/* Height: about half the screen (at least 340 px, at most 560 px), so thin layers stay visible */
+.pc-strip { position: sticky; top: 8px; align-self: flex-start; width: 44px; height: clamp(340px, 58vh, 560px); flex-shrink: 0; border-radius: 6px;
   background: var(--bg); overflow: hidden; }
 .pc-s { position: absolute; left: 0; right: 0; display: flex; justify-content: flex-end; border-top: 1px solid var(--bg); box-sizing: border-box; }
 .pc-s i { display: block; height: 100%; opacity: .7; }
@@ -288,32 +314,55 @@ function remove(i) {
   display: flex; align-items: center; justify-content: center; border-radius: 0 10px 10px 0; }
 .pc-grip:active { cursor: grabbing; color: var(--text); }
 .pc-row.drag { border-color: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
-.pc-head { flex: 1; min-width: 0; width: 100%; min-height: 52px; padding: 6px 10px; border: 0; background: transparent; color: var(--text); text-align: left;
-  display: flex; flex-direction: column; justify-content: center; gap: 2px; cursor: pointer; font: inherit; }
-.pc-l1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-sm); }
-.pc-l2 { font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-l2 b { color: var(--text); }
+.pc-head { flex: 1; min-width: 0; width: 100%; min-height: 48px; padding: 6px 10px; border: 0; background: transparent; color: var(--text); text-align: left;
+  display: flex; align-items: center; gap: 8px; cursor: pointer; font: inherit; }
+/* Closed: one line, cut with … when long */
+.pc-line { flex: 1; min-width: 0; font-size: var(--fs-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-line b { color: var(--text); }
+.pc-head-open { flex: 0 1 auto; font-size: var(--fs-sm); }
 .pc-tag { font-size: var(--fs-2xs); font-weight: 700; color: var(--accent-text); background: var(--accent); border-radius: 6px; padding: 1px 6px; }
 .pc-frac { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: var(--fs-xs); font-weight: 600; color: var(--accent); }
 .pc-frac::before, .pc-frac::after { content: ''; border-top: 2px dashed var(--accent); }
 .pc-frac::before { flex: 1; }
 .pc-frac::after { width: 12px; }
 .pc-edit { padding: 0 10px 10px; }
-.pc-thick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pc-thick .r-label { margin: 0; width: 100%; }
-.pc-step { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer; }
-.pc-num { width: 72px; text-align: center; }
+/* Open layer, top line: [start] [− ends at +] [thickness]; start and thickness share one width */
+.pc-ends { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; padding: 6px 0 6px 8px; }
+.pc-from, .pc-thk { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; min-height: 40px; }
+.pc-from { border: 0; background: transparent; color: var(--text); font: inherit; cursor: pointer; padding: 0; }
+.pc-from b, .pc-thk b { font-size: var(--fs-md); white-space: nowrap; }
+.pc-from b i, .pc-thk b i { font-style: normal; font-weight: 400; font-size: var(--fs-2xs); color: var(--muted); }
+.pc-from small, .pc-thk small { font-size: var(--fs-2xs); color: var(--muted); margin-top: 2px; }
+.pc-thk b { color: var(--accent); }
+.pc-thick { display: flex; align-items: center; gap: 6px; }
+.pc-step { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+.pc-step:disabled { opacity: .35; cursor: default; }
+/* The number with its unit inside one box, centred, no focus ring (as the snow depth stepper) */
+.pc-endval { width: 64px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+  display: flex; align-items: center; justify-content: center; gap: 3px; padding: 0; box-sizing: border-box; }
+.pc-endval:focus-within { border-color: var(--accent); }
+.pc-endval input { width: 3ch; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-md);
+  font-weight: 700; text-align: right; padding: 0; line-height: 1; -moz-appearance: textfield; appearance: textfield; }
+.pc-endval input::-webkit-outer-spin-button, .pc-endval input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pc-endval input::placeholder { color: var(--muted); font-weight: 400; }
+.pc-endval small { font-size: var(--fs-2xs); color: var(--muted); }
+.pc-tolimit { display: block; margin: 0 auto 6px; min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed var(--line);
+  background: transparent; color: var(--accent); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
 .pc-temp-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 6px; }
 .pc-temp-f { display: flex; align-items: center; gap: 6px; }
 .pc-temp-f .r-input { flex: 1; min-width: 0; }
 .pc-temp-f span { color: var(--muted); font-size: var(--fs-sm); }
-.pc-hard { margin-top: 10px; }
-.pc-hard-top { display: flex; align-items: center; gap: 8px; }
-.pc-hard-top .r-label { margin: 0; }
-.pc-hard-val { margin-left: auto; font-size: var(--fs-lg); min-width: 52px; text-align: right; }
-.pc-range { width: 100%; height: 40px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
+.pc-hard { margin-top: 4px; }
+.pc-hard-row { display: flex; align-items: flex-start; gap: 4px; }
+.pc-hard-track { flex: 1; min-width: 0; }
+.pc-hard-clear { margin-top: 2px; }
+.pc-range { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .pc-range.unset { opacity: .45; }
-.pc-ticks { display: flex; justify-content: space-between; padding: 0 4px; font-size: var(--fs-xs); color: var(--muted); }
+/* The scale sits right under the track, each label under its step (11 px = half the thumb) */
+.pc-ticks { position: relative; height: 16px; margin-top: -4px; font-size: var(--fs-xs); color: var(--muted); }
+.pc-ticks span { position: absolute; top: 0; transform: translateX(-50%); line-height: 16px; }
+.pc-ticks span.on { color: var(--accent); font-weight: 700; }
 .pc-tests { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
 .pc-tests-at { font-size: var(--fs-sm); color: var(--accent); font-weight: 600; }
 .pc-actions { display: flex; gap: 8px; margin-top: 12px; }

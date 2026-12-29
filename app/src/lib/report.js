@@ -127,6 +127,17 @@ const EAWS_TYPE = { a_slab: 'slab', a_loose: 'loose', a_glide: 'glide', a_cornic
 const EAWS_TRIGGER = { t_natural: 'natural', t_person: 'person', t_vehicle: 'vehicle', t_explosive: 'explosives' }
 const strip = (k) => (k ? k.replace(/^(sky|p|i|w)_/, '') : null)
 
+// Data from other services in a published report, to credit as their licences ask (O-42, O-43):
+// the elevation, slope and aspect always come from Open-Meteo's elevation API (Copernicus GLO-90);
+// weather left as the forecast filled it from Open-Meteo's forecast. Open-Meteo data: CC BY 4.0.
+export const usesForecast = (o) => !!o?.weather?.fromForecast?.length
+export function dataSources(o) {
+  return [
+    { what: 'elevation, slope, aspect', by: 'Open-Meteo.com (Copernicus GLO-90)', licence: 'CC BY 4.0', url: 'https://open-meteo.com/' },
+    ...(usesForecast(o) ? [{ what: 'forecast weather', by: 'Open-Meteo.com', licence: 'CC BY 4.0', url: 'https://open-meteo.com/' }] : []),
+  ]
+}
+
 // One published observation (a row of published_observations) in the Rucksack export format:
 // field names in English, codes from EAWS / CAAML v6 where one exists; null = not reported.
 export function exportObservation(o) {
@@ -137,6 +148,7 @@ export function exportObservation(o) {
     format: 'rucksack-observation/1',
     licence: 'CC BY 4.0',
     attribution: `${o.nickname || 'anonymous'} / Rucksack`,
+    data_sources: dataSources(o),
     id: o.id,
     observed_at: o.observed_at,
     observer: { nickname: o.nickname, verified: !!o.verified_observer },
