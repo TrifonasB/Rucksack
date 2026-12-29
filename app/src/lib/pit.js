@@ -177,14 +177,16 @@ export function caamlScore(t) {
 // cannot be picked; one already picked is taken off when the hardness moves out of its range. So a
 // layer cannot be 4F ice or I new snow. Wide on purpose: they rule out the impossible, not the
 // unusual (wet grains and depth hoar span most of the scale).
-//   new snow and surface hoar F–1F; graupel and decomposing F–P; rounds, facets, depth hoar F–K;
-//   melt forms any; a melt-freeze crust 1F–I; ice K–I; machine-made any.
+//   new snow, graupel and decomposing F–P; surface hoar F–1F; rounds, facets, depth hoar F–K;
+//   melt forms any; a melt-freeze crust 1F–I; ice P–I (a thin rain or sun crust can break); machine-made any.
+// No standard gives these; they are set from Geldsetzer & Jamieson 2000 (over 5000 layers: new snow
+// F− to P, facets to K−, crusts 1F to K+) and Fierz et al. 2009 (docs/sources/instability-thresholds.md).
 export const GRAIN_HARDNESS = {
-  PP: [0, 4], PPgp: [0, 6], DF: [0, 6], RG: [0, 8], FC: [0, 8], DH: [0, 8], SH: [0, 4],
-  MF: [0, 10], MFcr: [4, 10], IF: [8, 10], MM: [0, 10],
+  PP: [0, 6], PPgp: [0, 6], DF: [0, 6], RG: [0, 8], FC: [0, 8], DH: [0, 8], SH: [0, 4],
+  MF: [0, 10], MFcr: [4, 10], IF: [6, 10], MM: [0, 10],
 }
 // The simple marks the same way (wet has no range: wet snow can be any hardness)
-const MARK_HARDNESS = { ice: [8, 10], crust: [4, 10], facets: [0, 8] }
+const MARK_HARDNESS = { ice: [6, 10], crust: [4, 10], facets: [0, 8] }
 
 // Whether a grain type or mark can go with a hardness (an unset hardness allows all)
 const within = (r, h) => { const i = HARDNESS_STEPS.indexOf(h); return !r || i < 0 || (i >= r[0] && i <= r[1]) }
