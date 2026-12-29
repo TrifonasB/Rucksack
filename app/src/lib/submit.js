@@ -58,6 +58,7 @@ export async function submitDraft(d) {
     penetration: compact(d.penetration),
     danger_layer_visible: false, // no danger layer exists yet (O-16 amended, O-19)
     notes: d.notes || null,
+    site_name: d.siteName?.trim() || null, // both reports (O-43, migration 0010)
     media_count: d.media.length,
     language: lang.value,
   }
@@ -68,9 +69,10 @@ export async function submitDraft(d) {
 
   let obsId
   let ins = await supabase.from('observations').insert(row).select('id').single()
-  if (ins.error?.code === 'PGRST204') { // a database without migration 0008 yet: send without the check
+  if (ins.error?.code === 'PGRST204') { // a database without migration 0008 / 0010 yet: send without them
     delete row.check_score
     delete row.check_level
+    delete row.site_name // a snow profile still keeps it in its CAAML
     ins = await supabase.from('observations').insert(row).select('id').single()
   }
   if (ins.error) {
@@ -85,7 +87,7 @@ export async function submitDraft(d) {
 
   if (d.report === 'pit') {
     const caaml = toCaaml(d.pit, {
-      observedAt: row.observed_at, lat: d.location.lat, lon: d.location.lon, elevation, slope, aspect,
+      observedAt: row.observed_at, lat: d.location.lat, lon: d.location.lon, elevation, slope, aspect, siteName: row.site_name,
     })
     const pitRow = { observation_id: obsId, caaml, total_depth_cm: d.pit.deep ? null : (d.pit.hs ?? caaml.snowProfileResults.profileDepth ?? null) } // 2 m+: not measured
     const p = await supabase.from('pits').upsert(pitRow, { onConflict: 'observation_id' })

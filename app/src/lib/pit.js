@@ -63,7 +63,7 @@ export function testLabel(t) {
 }
 
 // Layers are entered from the surface down; CAAML counts depthTop from the surface too.
-export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect }) {
+export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect, siteName }) {
   let depth = 0
   const layers = pit.layers.filter((l) => l.thickness > 0).map((l) => {
     const layer = {
@@ -98,7 +98,8 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect })
     caamlVersion: '6.0.3', // the published XSD; XML export in caaml.js
     profileType: 'SnowProfile',
     timeRef: { recordTime: observedAt },
-    locRef: { name: pit.siteName?.trim() || undefined, lat, lon, elevation, slopeAngle: slope, aspect },
+    // The report's place name (O-43); pit.siteName in drafts from before
+    locRef: { name: (siteName ?? pit.siteName)?.trim() || undefined, lat, lon, elevation, slopeAngle: slope, aspect },
     snowProfileResults: {
       measurementComponents: { uomLength: 'cm', uomTemp: 'degC', uomDensity: 'kgm-3' },
       profileDepth: pit.deep ? (pit.pitDepth ?? depth) : (pit.hs ?? depth),

@@ -94,7 +94,7 @@ export function toCaamlXml(o) {
       + (o.nickname ? `<caaml:contactPerson gml:id="P_${id}">${el('name', esc(o.nickname))}</caaml:contactPerson>` : '')
       + '</caaml:Operation>')
     + `<caaml:locRef gml:id="LOC_${id}">`
-      + el('name', esc(o.pit?.locRef?.name || `Rucksack ${id.slice(0, 8)}`))
+      + el('name', esc(o.site_name || o.pit?.locRef?.name || `Rucksack ${id.slice(0, 8)}`))
       + el('obsPointSubType', 'snow profile location')
       + (o.elevation_m != null ? el('validElevation', el('ElevationPosition', el('position', Math.round(o.elevation_m)), ' uom="m"')) : '')
       + (aspect && aspect !== '–' ? el('validAspect', el('AspectPosition', el('position', esc(aspect)))) : '')

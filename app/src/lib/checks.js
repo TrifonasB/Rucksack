@@ -11,10 +11,11 @@ const finalValue = (d, k) => d.override?.[k] ?? d.auto?.[k] ?? null
 // The fields of a draft as submit.js will store them
 export function draftAsRow(d) {
   const pit = d.report === 'pit'
-    ? toCaaml(d.pit, { observedAt: d.observedAt, lat: d.location?.lat, lon: d.location?.lon })
+    ? toCaaml(d.pit, { observedAt: d.observedAt, lat: d.location?.lat, lon: d.location?.lon, siteName: d.siteName || null })
     : null
   return {
     kind: d.report,
+    site_name: d.siteName || null,
     detail_level: d.detailed ? 'detailed' : 'quick',
     signs: d.signs, new_snow_cm: d.newSnowCm, surface: d.surface, wind_transport: d.windTransport,
     weather: d.weather, avalanches: d.avalanches, no_avalanches: d.noAvalanches && !d.avalanches.length,
@@ -126,7 +127,7 @@ function completeness(o) {
     add('c_temps', 10, (r.tempProfile?.obs || []).length >= 3)
     add('c_tests', 15, tests.some((x) => x.code && (x.depthTop != null || ['ECTX', 'CTN', 'RB7'].includes(x.code))))
     add('c_weather', 5, filled(w) >= 2)
-    add('c_place', 5, o.pit?.locRef?.name)
+    add('c_place', 5, o.site_name || o.pit?.locRef?.name) // older profiles: only in the CAAML
     add('c_media', 5, media)
     add('c_notes', 5, notes)
   } else {

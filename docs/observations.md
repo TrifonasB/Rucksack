@@ -214,10 +214,10 @@ Status: decisions agreed 2026-11-30 (O-01 to O-18). Part of [product.md](product
   - **Empty map:** when the last 7 days have no reports, the map widens to 30 days, then the season, and says so. A period the observer picks is never widened.
   - CAAML v6 has no schema for field observations, so observations use our own JSON.
 - **O-43 Time and place: one box above both reports (author, 2026-12-29).** All of a report's metadata sits in one box above the Observations / Snow profile tabs, the same in Simple and Expert mode (it replaces the expert-only "Time and place" section of O-42).
-  - The map (GPS first, movable), then the time, the region, elevation, slope and aspect, and for a snow profile its place name.
+  - The map (GPS first, movable), then the time, the region, elevation, slope and aspect, and the place name.
   - Everything is filled automatically: time = now, position from GPS, region from the range outlines (O-27), elevation / slope / aspect from the elevation model (O-15). "Edit" corrects the time, the place name and the terrain values, rounds the public position, and resets corrections; a corrected value shows in yellow.
   - The region is not stored: it follows the position, as on the map and in the reports. A correction of time or elevation fetches the forecast again (O-42).
-  - The place name is stored only for snow profiles (CAAML `locRef`); an Observations report has no column for it yet.
+  - **The place name belongs to the report**, whichever tab is open, and is kept when switching tabs or adding observations from a profile's place. Stored for every report (`observations.site_name`, migration 0010, which also copies the names of existing profiles from their CAAML); snow profiles also keep it in their CAAML `locRef.name`. Shown in the report views and the export (`location.place_name`).
 - **O-42 Two reports, only the data that gets used (author, 2026-12-29).**
   - **Observations** (was "Conditions / weather"): weather, snow, how the snow behaves, avalanches seen. **Snow profile** (was "Snow pit & tests"): layers and tests. Labels only; stored kinds and codes are unchanged.
   - **Observations, simple:** four one-tap questions.

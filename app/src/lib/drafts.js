@@ -27,6 +27,7 @@ export function newDraft() {
     surface: [],
     windTransport: null,
     notes: '',
+    siteName: null, // the place name, for both reports (O-43)
     blur: false,
     auto: {}, // { elevation_m, slope_deg, aspect_deg } computed from the DEM (O-15)
     override: {}, // values the observer corrected

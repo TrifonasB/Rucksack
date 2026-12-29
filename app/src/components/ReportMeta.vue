@@ -1,7 +1,8 @@
 <!-- Time and place of a report (O-43): one box above both reports, the same in Simple and Expert
      mode. Everything is filled in automatically (time = now, position = GPS, region from the range
      outlines, elevation / slope / aspect from the elevation model) and can be corrected: the
-     position on the map, the rest under "Edit". The region follows the position.
+     position on the map, the rest under "Edit". The region follows the position. The place name
+     is the report's, whichever tab is open (draft.siteName).
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed, ref, watch } from 'vue'
@@ -61,7 +62,7 @@ watch(() => props.readonly, (r) => { if (r) editing.value = false })
         <dd :class="{ edited: isOverride('slope_deg') }">{{ value('slope_deg') != null ? `${value('slope_deg')}°` : '…' }}</dd></div>
       <div><dt>{{ t('aspectShort') }}</dt>
         <dd :class="{ edited: isOverride('aspect_deg') }">{{ d.location ? aspectName(value('aspect_deg')) : '…' }}</dd></div>
-      <div v-if="draft.report === 'pit' && draft.pit.siteName" class="meta-wide"><dt><Icon name="tag" size="14" />{{ t('placeLabel') }}</dt><dd>{{ draft.pit.siteName }}</dd></div>
+      <div v-if="draft.siteName" class="meta-wide"><dt><Icon name="tag" size="14" />{{ t('placeLabel') }}</dt><dd>{{ draft.siteName }}</dd></div>
     </dl>
     <p v-if="autoState === 'failed'" class="fine">{{ t('autoFailed') }}</p>
 
@@ -71,9 +72,9 @@ watch(() => props.readonly, (r) => { if (r) editing.value = false })
     <div v-if="editing" class="meta-form">
       <label class="r-field"><span>{{ t('when') }}</span>
         <input class="r-input" type="datetime-local" v-model="observedLocal" /></label>
-      <label v-if="draft.report === 'pit'" class="r-field"><span>{{ t('siteName') }}</span>
-        <input class="r-input" type="text" maxlength="80" :placeholder="t('siteNameHint')" :value="draft.pit.siteName ?? ''"
-          @change="draft.pit.siteName = $event.target.value.trim() || null" /></label>
+      <label class="r-field"><span>{{ t('siteName') }}</span>
+        <input class="r-input" type="text" maxlength="80" :placeholder="t('siteNameHint')" :value="draft.siteName ?? ''"
+          @change="draft.siteName = $event.target.value.trim() || null" /></label>
       <div class="r-row r-row-3">
         <label class="r-field"><span>{{ t('elevation') }}</span>
           <input class="r-input" type="number" inputmode="numeric" :placeholder="draft.auto.elevation_m ?? ''"

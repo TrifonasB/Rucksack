@@ -46,6 +46,9 @@ async function load() {
   draft.value = { ...newDraft(), ...d, pit: { ...newDraft().pit, ...(d.pit || {}) } }
   if (!draft.value.report || draft.value.report === 'quick') draft.value.report = 'conditions'
   upgradeDraft(draft.value) // older drafts: today's choices and avalanche shape (local copy only)
+  // The place name moved from the snow profile to the report (O-43)
+  if (!draft.value.siteName && draft.value.pit.siteName) draft.value.siteName = draft.value.pit.siteName
+  draft.value.pit.siteName = null
   if (draft.value.location && !sent.value) {
     if (!draft.value.auto.elevation_m && draft.value.auto.elevation_m !== 0) fillAuto()
     else if (!draft.value.auto.forecast) fillForecast() // drafts from before the forecast
@@ -57,7 +60,7 @@ async function load() {
 async function observeHere() {
   const p = draft.value
   const nd = { ...newDraft(), report: 'conditions', detailed: p.detailed, observedAt: p.observedAt,
-    location: p.location && { ...p.location }, auto: { ...p.auto }, override: { ...p.override }, blur: p.blur }
+    location: p.location && { ...p.location }, auto: { ...p.auto }, override: { ...p.override }, blur: p.blur, siteName: p.siteName }
   if (p.auto.forecast) applyForecast(nd, p.auto.forecast)
   await saveDraft(nd)
   router.push(`/report/${nd.id}`)

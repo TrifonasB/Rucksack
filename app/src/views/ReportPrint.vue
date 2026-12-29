@@ -67,7 +67,8 @@ const r = computed(() => o.value?.pit?.snowProfileResults || {})
 // Snow depth, or "> 200 cm" for snow over 2 m (the pit's depth is then the profile depth)
 const hsText = computed(() => (o.value?.total_depth_cm != null ? `${o.value.total_depth_cm} cm`
   : r.value.rucksackDeepSnow ? `> 200 cm · ${t('pitDepthShort')} ${r.value.profileDepth} cm` : ''))
-const siteName = computed(() => o.value?.pit?.locRef?.name || '')
+// The report's place name (O-43); older snow profiles have it only in their CAAML
+const siteName = computed(() => o.value?.site_name || o.value?.pit?.locRef?.name || '')
 const sets = computed(() => testSets(tests.value))
 const water = computed(() => waterEquivalent(layers.value))
 // Two formats: the full sheet (dense, as avalanche services print profiles) and the simple one

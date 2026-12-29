@@ -144,6 +144,7 @@ export function exportObservation(o) {
       lat: Number(o.lat), lon: Number(o.lon),
       uncertainty_m: o.location_uncertainty_m ?? null,
       rounded: !!o.blur_location,
+      place_name: o.site_name || o.pit?.locRef?.name || null,
     },
     elevation_m: o.elevation_m, slope_deg: o.slope_deg, aspect_deg: o.aspect_deg,
     report_type: o.kind === 'pit' ? 'snow_pit' : 'conditions',

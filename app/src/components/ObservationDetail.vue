@@ -81,6 +81,8 @@ function weatherText(w) {
 
     <div class="report-meta rv-meta">
       <span><Icon name="clock" size="12" />{{ when(o.observed_at) }}</span>
+      <!-- The place name (O-43); older snow profiles have it only in their CAAML -->
+      <span v-if="o.site_name || o.pit?.locRef?.name"><Icon name="tag" size="12" />{{ o.site_name || o.pit.locRef.name }}</span>
       <span v-if="o.blur_location">~1 km</span>
     </div>
     <div class="report-meta rv-meta">
