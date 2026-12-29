@@ -346,10 +346,11 @@ function remove(i) {
    The box you type in has the accent border; the read-only one is dimmed, without a fill. */
 /* From, to and the bottom close together; the thickness apart behind its divider, with room on its right */
 .pc-depths { display: flex; align-items: flex-end; gap: 4px; padding: 4px 6px 2px 0; }
-.pc-dcol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pc-dcol { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; } /* fixed space caption → value */
 .pc-cap { font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; }
 .pc-cap-edit { color: var(--accent); font-weight: 600; }
-.pc-to { height: 40px; display: flex; align-items: center; font-size: var(--fs-xs); color: var(--muted); }
+/* "to" keeps a fixed space on both sides at every width, so From and Bottom never touch it */
+.pc-to { height: 40px; display: flex; align-items: center; padding: 0 6px; flex-shrink: 0; font-size: var(--fs-xs); color: var(--muted); }
 .pc-stepper { display: flex; align-items: center; gap: 3px; }
 .pc-step { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer;
   display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
@@ -366,7 +367,8 @@ function remove(i) {
 .pc-box-edit input::-webkit-outer-spin-button, .pc-box-edit input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .pc-box-edit input::placeholder { color: var(--muted); font-weight: 400; }
 /* The thickness apart on the far right, behind a divider: the result, not an input */
-.pc-thk { margin-left: auto; padding-left: 9px; border-left: 1px solid var(--line); flex-shrink: 0; }
+/* Right after the bottom, a fixed distance away: the row stays together on the left on any width */
+.pc-thk { margin-left: 14px; padding-left: 12px; border-left: 1px solid var(--line); flex-shrink: 0; }
 .pc-thk-val { height: 40px; display: flex; align-items: center; gap: 3px; }
 .pc-thk-val b { font-size: var(--fs-md); color: var(--text); }
 .pc-to-arrow { display: none; }
@@ -375,13 +377,23 @@ function remove(i) {
 @media (max-width: 420px) {
   .pc { gap: 8px; }
   .pc-strip { width: 30px; }
-  .pc-depths { gap: 3px; padding-right: 2px; }
+  .pc-depths { gap: 2px; padding-right: 2px; }
   .pc-stepper { gap: 2px; }
-  .pc-step { width: 36px; }
-  .pc-box { width: 46px; }
+  .pc-step { width: 35px; }
+  .pc-box { width: 44px; }
   .pc-to-word { display: none; }
   .pc-to-arrow { display: inline; font-size: var(--fs-sm); }
-  .pc-thk { padding-left: 7px; }
+  .pc-thk { margin-left: auto; padding-left: 6px; } /* little room: to the right edge */
+}
+/* Wider screens: roomier controls instead of empty space */
+@media (min-width: 480px) {
+  .pc-depths { gap: 6px; }
+  .pc-to { padding: 0 8px; }
+  .pc-stepper { gap: 6px; }
+  .pc-step { width: 46px; height: 44px; }
+  .pc-box { width: 62px; height: 44px; }
+  .pc-to, .pc-thk-val { height: 44px; }
+  .pc-thk { margin-left: 18px; padding-left: 16px; }
 }
 .pc-tolimit { display: block; margin: 8px 0 2px; min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed var(--line);
   background: transparent; color: var(--accent); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
