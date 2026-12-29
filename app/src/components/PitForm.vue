@@ -1,6 +1,7 @@
-<!-- Snow pit & tests (O-18, O-22). part="quick": depth, layers (thickness, hand hardness, marks), tests.
-     part="more": snow temperatures. In expert mode (lib/mode.js), layers also take grain, wetness, size and
-     density, and tests CT / RB / PST, and CT the fracture character (not ECT). CAAML v6 on send.
+<!-- Snow pit & tests (O-18, O-22). part="quick": depth, layers (the column, PitColumn.vue, in both
+     modes: Simple records thickness, hand hardness and marks; Expert grain, wetness, size, density and
+     temperatures too), tests. part="more": air and snow temperatures outside the layers. In expert
+     mode, tests CT / RB / PST too, and CT the fracture character (not ECT). CAAML v6 on send.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed, ref } from 'vue'
@@ -8,10 +9,9 @@ import PitColumn from './PitColumn.vue'
 import WheelPicker from './WheelPicker.vue'
 import { t } from '../lib/i18n.js'
 import {
-  CT_CODES, ECT_CODES, FRACTURE, HARDNESS, MARKS, NO_FAILURE, NO_TAPS, PST_END, RB_CODES,
-  canAddFracture, hardnessHint, newFracture, newLayer, newTest, testLabel, testResults,
+  CT_CODES, ECT_CODES, FRACTURE, NO_FAILURE, NO_TAPS, PST_END, RB_CODES,
+  canAddFracture, newFracture, newLayer, newTest, testLabel, testResults,
 } from '../lib/pit.js'
-import { hardnessIndex } from '../lib/profile.js'
 import { confirmField, isForecast } from '../lib/forecast.js'
 import FormSection from './FormSection.vue'
 import Icon from './Icon.vue'
@@ -30,18 +30,20 @@ for (const x of pit.tests) {
   for (const r of [x, ...(x.more || [])]) if (r.code === 'ECTV') { r.code = 'ECTP'; r.taps = 0 }
 }
 
-// Taps: on the wheel 0–30 for ECTP (0 = ECTV), 1–30 otherwise
-const hasTaps = (x) => x.type !== 'PST' && x.type !== 'RB' && !!x.code && !NO_TAPS.includes(x.code)
+// Taps: on the wheel 0–30 for ECTP (0 = ECTV), 1–30 otherwise. Shown from the start, before a result
+// is picked, for the tests that count taps; hidden once a result without taps is picked (e.g. ECTX).
+const hasTaps = (x) => x.type !== 'PST' && x.type !== 'RB' && !NO_TAPS.includes(x.code)
 const range = (a, b, step = 1) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step)
 const TAPS_0 = range(0, 30), TAPS_1 = range(1, 30)
-const tapValues = (x) => (x.code === 'ECTP' ? TAPS_0 : TAPS_1)
+const tapValues = (x) => (x.code === 'ECTP' || (x.type === 'ECT' && !x.code) ? TAPS_0 : TAPS_1)
 const layerSum = computed(() => pit.layers.reduce((s, l) => s + (l.thickness || 0), 0))
 
 function num(obj, key, ev) { obj[key] = ev.target.value === '' ? null : Number(ev.target.value) }
 function pick(obj, key, value) { obj[key] = obj[key] === value ? null : value }
-function toggleMark(l, m) {
-  const i = l.marks.indexOf(m)
-  if (i >= 0) l.marks.splice(i, 1); else l.marks.push(m)
+// A result without taps (ECTX, CTV, CTN) drops taps counted before it was picked
+function pickCode(r, c) {
+  pick(r, 'code', c)
+  if (NO_TAPS.includes(r.code)) r.taps = null
 }
 
 // 2 m+: the snow depth is not measured; the pit depth is asked instead
@@ -74,6 +76,9 @@ const depthValues = computed(() => {
 
 // Readings not inside a described layer (empty depth included, so a new row stays in view)
 const tempsOutside = computed(() => (pit.temps || []).filter((x) => x.depth == null || !layerSum.value || x.depth > layerSum.value))
+// Snow readings outside the layers: while no layer is described, or below the described ones
+const showSnowTemps = computed(() => tempsOutside.value.length > 0 || !layerSum.value
+  || layerSum.value < ((pit.deep ? pit.pitDepth : pit.hs) || Infinity))
 
 const sum = computed(() => ({
   hs: pit.deep ? `2 m+${pit.pitDepth ? ` · ${t('pitDepthShort')} ${pit.pitDepth} cm` : ''}` : pit.hs != null ? `${pit.hs} cm` : '',
@@ -81,6 +86,10 @@ const sum = computed(() => ({
   // Only tests with a result: a picked type alone is not repeated in the header
   tests: pit.tests.flatMap(testResults).filter((x) => x.code).map(testLabel).filter((x) => x && !x.startsWith('?')).join(' · '),
   temps: tempsOutside.value.length ? String(tempsOutside.value.length) : '',
+  // Air temperature, and how many snow readings in all (inside the layers too)
+  tempsAll: [props.draft.weather.airTemp != null && `${t('airShort')} ${props.draft.weather.airTemp} °C`,
+    (pit.temps || []).filter((x) => x.t != null).length && `${t('snowShort')} × ${(pit.temps || []).filter((x) => x.t != null).length}`]
+    .filter(Boolean).join(' · '),
 }))
 </script>
 
@@ -118,34 +127,10 @@ const sum = computed(() => ({
       </div>
     </FormSection>
 
-    <!-- Expert mode: the layer-first column (O-41) -->
-    <FormSection v-if="draft.detailed" icon="pit" :title="t('layers')" :summary="sum.layers">
-      <PitColumn :pit="pit" />
-    </FormSection>
-
-    <FormSection v-else icon="pit" :title="t('layers')" :summary="sum.layers">
-      <p v-if="pit.hs && layerSum" class="r-label"><span class="r-right">Σ {{ layerSum }} / {{ pit.hs }} cm</span></p>
-
-      <div v-for="(l, i) in pit.layers" :key="i" class="r-sub">
-        <div class="r-sub-head">
-          <span>#{{ i + 1 }}</span>
-          <button v-if="pit.layers.length > 1" type="button" class="icon-btn" :aria-label="t('remove')"
-            @click="pit.layers.splice(i, 1)"><Icon name="trash" size="16" /></button>
-        </div>
-        <label class="r-field"><span>{{ t('thickness') }}</span>
-          <input class="r-input" type="number" inputmode="numeric" min="0" :value="l.thickness ?? ''" @change="num(l, 'thickness', $event)" /></label>
-        <p class="r-label">{{ t('hardness') }}</p>
-        <div class="opts opts-6">
-          <button v-for="h in HARDNESS" :key="h" type="button" :class="['opt', { on: l.hardness === h }]"
-            @click="pick(l, 'hardness', h)">{{ h }}</button>
-        </div>
-        <div class="opts r-gap">
-          <button v-for="m in MARKS" :key="m" type="button" :class="['opt', { on: l.marks.includes(m) }]"
-            @click="toggleMark(l, m)">{{ t(`m_${m}`) }}</button>
-        </div>
-        <p v-if="hardnessHint(l, hardnessIndex)" class="hh-note">{{ t(hardnessHint(l, hardnessIndex)) }}</p>
-      </div>
-      <button type="button" class="r-add" @click="pit.layers.push(newLayer())"><Icon name="plus" size="16" />{{ t('addLayerShort') }}</button>
+    <!-- The layer-first column (O-41), in both modes (O-43): Simple hides grain type, wetness,
+         sizes, density and temperatures, and offers the quick marks -->
+    <FormSection icon="pit" :title="t('layers')" :summary="sum.layers">
+      <PitColumn :pit="pit" :expert="draft.detailed" />
     </FormSection>
 
     <FormSection icon="test" :title="t('tests')" :summary="sum.tests"><div>
@@ -162,7 +147,7 @@ const sum = computed(() => ({
         <p class="r-label">{{ TEST_TYPES.length === 1 && pit.tests.length === 1 ? `ECT · ${t('result')}` : t('result') }}</p>
         <div :class="['opts', `opts-${CODES[x.type].length > 4 ? 4 : CODES[x.type].length}`]">
           <button v-for="c in CODES[x.type]" :key="c" type="button" :class="['opt', { on: x.code === c }]"
-            @click="pick(x, 'code', c)">{{ c }}</button>
+            @click="pickCode(x, c)">{{ c }}</button>
         </div>
         <div v-if="x.type === 'PST'" class="r-row">
           <label class="r-field"><span>{{ t('cutLength') }}</span>
@@ -197,7 +182,7 @@ const sum = computed(() => ({
             </div>
             <div class="opts opts-4">
               <button v-for="c in CODES[x.type].filter((c) => !NO_FAILURE.includes(c))" :key="c" type="button"
-                :class="['opt', { on: f.code === c }]" @click="pick(f, 'code', c)">{{ c }}</button>
+                :class="['opt', { on: f.code === c }]" @click="pickCode(f, c)">{{ c }}</button>
             </div>
             <div v-if="hasTaps({ ...f, type: x.type })" class="r-wheel">
               <span class="r-label">{{ t('taps') }}</span>
@@ -222,25 +207,28 @@ const sum = computed(() => ({
   </template>
 
   <template v-else>
-    <!-- The weather is the Observations report's (O-42); a profile keeps only the air temperature,
-         the top of its temperature profile -->
-    <FormSection icon="thermo" :title="t('airTemp')" :summary="draft.weather.airTemp != null ? `${draft.weather.airTemp} °C` : ''" :open="false">
-      <input :class="['r-input', { fc: isForecast(draft.weather, 'airTemp') }]" type="number" inputmode="decimal" step="0.5" :aria-label="t('airTemp')"
-        :value="draft.weather.airTemp ?? ''" @change="num(draft.weather, 'airTemp', $event); confirmField(draft.weather, 'airTemp')" />
+    <!-- One temperature section (O-43): the air temperature (the top of the profile; the rest of the
+         weather is the Observations report's, O-42), then snow readings with no layer around them:
+         before any layer is described, or below the described ones. Readings inside a layer are
+         entered in that layer (O-41). -->
+    <FormSection icon="thermo" :title="t('pitTemps')" :summary="sum.tempsAll" :open="false">
+      <label class="r-field"><span>{{ t('airTemp') }}</span>
+        <input :class="['r-input', { fc: isForecast(draft.weather, 'airTemp') }]" type="number" inputmode="decimal" step="0.5"
+          :value="draft.weather.airTemp ?? ''" @change="num(draft.weather, 'airTemp', $event); confirmField(draft.weather, 'airTemp')" /></label>
       <p v-if="isForecast(draft.weather, 'airTemp')" class="fine fc-note">{{ t('fcNote') }}</p>
-    </FormSection>
 
-    <!-- Temperatures are entered inside the layers (O-41); this list is for readings with no layer
-         around them: before any layer is described, or below the described ones -->
-    <FormSection v-if="tempsOutside.length || !layerSum || layerSum < ((pit.deep ? pit.pitDepth : pit.hs) || Infinity)" icon="thermo" :title="layerSum ? t('tempsOutside') : t('temps')"
-      :summary="sum.temps" :open="false">
+      <template v-if="showSnowTemps">
+        <p class="r-label">{{ layerSum ? t('tempsOutside') : t('temps') }}</p>
+        <p v-if="layerSum" class="fine">{{ t('tempsInLayers') }}</p>
+      </template>
+      <p v-else-if="layerSum" class="fine">{{ t('tempsInLayers') }}</p>
       <div v-for="(x, i) in tempsOutside" :key="i" class="r-row">
         <label class="r-field"><span>{{ t('pcTempDepth') }}</span>
           <input class="r-input" type="number" inputmode="numeric" :value="x.depth ?? ''" @change="num(x, 'depth', $event)" /></label>
         <label class="r-field"><span>{{ t('tempC') }}</span>
           <input class="r-input" type="number" inputmode="decimal" step="0.1" :value="x.t ?? ''" @change="num(x, 't', $event)" /></label>
       </div>
-      <button type="button" class="r-add" @click="pit.temps.push({ depth: null, t: null })"><Icon name="plus" size="16" />{{ t('addTempShort') }}</button>
+      <button v-if="showSnowTemps" type="button" class="r-add" @click="pit.temps.push({ depth: null, t: null })"><Icon name="plus" size="16" />{{ t('addTempShort') }}</button>
     </FormSection>
   </template>
 </template>

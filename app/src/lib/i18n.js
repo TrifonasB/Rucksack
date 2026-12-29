@@ -57,6 +57,8 @@ const T = {
   pcEndsAt: ['τελειώνει στα', 'ends at'], pcTemps: ['Θερμοκρασίες χιονιού σε αυτό το στρώμα', 'Snow temperatures in this layer'],
   pcTempDepth: ['Βάθος μέτρησης (εκ.)', 'Reading depth (cm)'], pcAddTemp: ['Θερμοκρασία', 'Temperature'],
   tempsOutside: ['Θερμοκρασίες εκτός στρωμάτων', 'Temperatures outside the layers'],
+  pitTemps: ['Θερμοκρασίες', 'Temperatures'], airShort: ['αέρας', 'air'], snowShort: ['χιόνι', 'snow'],
+  tempsInLayers: ['Οι θερμοκρασίες μέσα στα στρώματα καταχωρούνται σε κάθε στρώμα.', 'Temperatures inside the layers are entered in each layer.'],
   pcFracturedHere: ['Θραύση σε αυτό το στρώμα', 'Fractured at this layer'],
   ectv0: ['0 χτυπήματα: θραύση ήδη κατά την απομόνωση, καταγράφεται ως ECTV', '0 taps: propagated while isolating, recorded as ECTV'],
   pcMove: ['Μετακίνηση (σύρετε ή ↑ ↓)', 'Move (drag or ↑ ↓)'], pcDone: ['Έτοιμο', 'Done'],

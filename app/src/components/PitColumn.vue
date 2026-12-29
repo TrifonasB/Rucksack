@@ -1,18 +1,18 @@
-<!-- Expert pit form, layer first (O-41): the pit as one column built from the surface down. A strip
-     drawn to scale beside a list of layers; tap a layer to edit it in place (thickness, hardness,
-     grain, size, density, wetness, snow temperatures at depths inside it). The simple marks (crust, ice, facets,
-     wet) are not offered here: grain type and wetness say the same; marks from a simple-mode draft
-     are kept and still shown. Test fractures sit between the
+<!-- Pit form, layer first (O-41; both modes since O-43): the pit as one column built from the surface
+     down. A strip drawn to scale beside a list of layers; tap a layer to edit it in place.
+     Expert: thickness, hardness, grain, size, density, wetness, snow temperatures at depths inside it.
+     Simple: thickness, hardness and the quick marks (crust, ice, facets, wet), which stand in for
+     grain type and wetness. Values from the other mode are kept and still shown. Test fractures sit between the
      layers they fractured at, so the weak layer is never asked: it is where a test fractured.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed, ref } from 'vue'
 import { t } from '../lib/i18n.js'
-import { GRAINS, HARDNESS_STEPS, WETNESS, hardnessHint, newLayer, testResults } from '../lib/pit.js'
+import { GRAINS, HARDNESS_STEPS, MARKS, WETNESS, hardnessHint, newLayer, testResults } from '../lib/pit.js'
 import { GRAIN, grainBase, hardnessIndex } from '../lib/profile.js'
 import Icon from './Icon.vue'
 
-const props = defineProps({ pit: Object })
+const props = defineProps({ pit: Object, expert: Boolean })
 const pit = props.pit
 const editing = ref(pit.layers.length === 1 && !pit.layers[0].thickness ? 0 : null)
 
@@ -79,7 +79,12 @@ function addTemp(r) {
 }
 const removeTemp = (x) => pit.temps.splice(pit.temps.indexOf(x), 1)
 
+// The closed row: what this mode records (in Simple, the marks; a grain from expert mode still shows)
 function summary(l) {
+  if (!props.expert) {
+    return [l.grain && [l.grain, l.grain2].filter(Boolean).join('/'), l.marks.map((m) => t(`m_${m}`)).join(', ')]
+      .filter(Boolean).join(' · ')
+  }
   return [l.grain && [l.grain, l.grain2].filter(Boolean).join('/'),
     (l.grainSize != null || l.grainSizeMax != null) && `${[l.grainSize, l.grainSizeMax].filter((v) => v != null).join('–')} mm`,
     l.wetness, l.density != null && `${l.density} kg/m³`,
@@ -97,6 +102,10 @@ const stripFracs = computed(() => [...new Set(fractures.value.map((f) => f.depth
 
 function num(obj, key, ev) { obj[key] = ev.target.value === '' ? null : Number(ev.target.value) }
 function pick(obj, key, value) { obj[key] = obj[key] === value ? null : value }
+function toggleMark(l, m) {
+  const i = l.marks.indexOf(m)
+  if (i >= 0) l.marks.splice(i, 1); else l.marks.push(m)
+}
 function step(l, by) { l.thickness = Math.max(1, (l.thickness || 0) + by) }
 
 function addLayer() {
@@ -161,7 +170,7 @@ function remove(i) {
             <button type="button" class="pc-head" :aria-expanded="editing === r.i" @click="editing = editing === r.i ? null : r.i">
               <span class="pc-l1"><b>{{ r.top }}–{{ r.bottom }} cm</b>
                 <span v-if="fracsIn(r).length" class="pc-tag">{{ t('pcFractured') }}</span>
-                <span v-else-if="tempText(r)" class="fine">{{ tempText(r) }}</span></span>
+                <span v-else-if="expert && tempText(r)" class="fine">{{ tempText(r) }}</span></span>
               <span class="pc-l2"><b>{{ r.l.hardness || '–' }}</b><template v-if="summary(r.l)"> · {{ summary(r.l) }}</template></span>
             </button>
             <button v-if="rows.length > 1" type="button" class="pc-grip" :aria-label="t('pcMove')" :title="t('pcMove')"
@@ -192,6 +201,13 @@ function remove(i) {
               <p v-if="hardnessHint(r.l, hardnessIndex)" class="hh-note">{{ t(hardnessHint(r.l, hardnessIndex)) }}</p>
             </div>
 
+            <!-- Simple: the quick marks instead of grain type and wetness -->
+            <div v-if="!expert" class="opts r-gap">
+              <button v-for="m in MARKS" :key="m" type="button" :class="['opt', { on: r.l.marks.includes(m) }]"
+                @click="toggleMark(r.l, m)">{{ t(`m_${m}`) }}</button>
+            </div>
+
+            <template v-if="expert">
             <p class="r-label">{{ t('grain') }}</p>
             <div class="opts opts-5">
               <button v-for="g in GRAINS" :key="g" type="button" :class="['opt', { on: r.l.grain === g }]" @click="pick(r.l, 'grain', g)">{{ g }}</button>
@@ -227,6 +243,7 @@ function remove(i) {
               <button type="button" class="icon-btn" :aria-label="t('remove')" @click="removeTemp(x)"><Icon name="trash" size="16" /></button>
             </div>
             <button type="button" class="r-add r-add-sm" @click="addTemp(r)"><Icon name="plus" size="16" />{{ t('pcAddTemp') }}</button>
+            </template>
 
             <div v-if="fracsIn(r).length" class="pc-tests">
               <span class="pc-tests-at">{{ t('pcFracturedHere') }}: {{ fracText(fracsIn(r)) }}</span>

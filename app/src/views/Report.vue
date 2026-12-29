@@ -21,7 +21,7 @@ import { terrainAt } from '../lib/terrain.js'
 import { applyForecast, forecastAt } from '../lib/forecast.js'
 import { needsConsent, profile, session } from '../lib/supabase.js'
 import { t } from '../lib/i18n.js'
-import { setReportMode } from '../lib/mode.js'
+import { reportModeFor, setReportMode } from '../lib/mode.js'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -59,7 +59,8 @@ async function load() {
 // and what was seen around the pit are one tap away
 async function observeHere() {
   const p = draft.value
-  const nd = { ...newDraft(), report: 'conditions', detailed: p.detailed, observedAt: p.observedAt,
+  // in the mode remembered for Observations (newDraft), not the profile's (O-43)
+  const nd = { ...newDraft(), report: 'conditions', observedAt: p.observedAt,
     location: p.location && { ...p.location }, auto: { ...p.auto }, override: { ...p.override }, blur: p.blur, siteName: p.siteName }
   if (p.auto.forecast) applyForecast(nd, p.auto.forecast)
   await saveDraft(nd)
@@ -108,7 +109,13 @@ watch(() => draft.value && [draft.value.observedAt, draft.value.override.elevati
 // stay in the draft when switching back; they are hidden, not deleted.
 function setMode(expert) {
   draft.value.detailed = expert
-  setReportMode(expert ? 'expert' : 'simple')
+  setReportMode(draft.value.report, expert ? 'expert' : 'simple')
+}
+// Each report keeps its own remembered mode (O-43): switching tabs opens the other in its own
+function setReport(kind) {
+  if (draft.value.report === kind) return
+  draft.value.report = kind
+  draft.value.detailed = reportModeFor(kind) === 'expert'
 }
 
 async function send() {
@@ -175,10 +182,10 @@ async function remove() {
       <!-- Report type -->
       <div class="r-tabs" role="tablist">
         <button type="button" role="tab" :aria-selected="draft.report === 'conditions'"
-          :class="{ on: draft.report === 'conditions' }" @click="draft.report = 'conditions'">
+          :class="{ on: draft.report === 'conditions' }" @click="setReport('conditions')">
           <Icon name="snow" size="18" />{{ t('conditions') }}</button>
         <button type="button" role="tab" :aria-selected="draft.report === 'pit'"
-          :class="{ on: draft.report === 'pit' }" @click="draft.report = 'pit'">
+          :class="{ on: draft.report === 'pit' }" @click="setReport('pit')">
           <Icon name="pit" size="18" />{{ t('pitTests') }}</button>
       </div>
 
@@ -194,18 +201,18 @@ async function remove() {
       <ConditionsForm v-if="draft.report === 'conditions'" :draft="draft" part="quick" />
       <PitForm v-else :draft="draft" part="quick" />
 
-      <!-- Expert opinion: verified observers only (O-34) -->
-      <AssessmentForm v-if="profile?.verified_observer" :draft="draft" />
-
-      <FormSection icon="note" :title="t('notes')" :summary="draft.notes ? draft.notes.slice(0, 30) : ''" :open="!!draft.notes">
-        <textarea class="r-input r-text" v-model="draft.notes" :placeholder="t('notesHint')"></textarea>
-      </FormSection>
-
       <!-- Expert mode: the rest of the record -->
       <template v-if="draft.detailed">
         <ConditionsForm v-if="draft.report === 'conditions'" :draft="draft" part="more" />
         <PitForm v-else :draft="draft" part="more" />
       </template>
+
+      <!-- At the very bottom of both reports (O-43): expert opinion (verified observers only, O-34), then notes -->
+      <AssessmentForm v-if="profile?.verified_observer" :draft="draft" />
+
+      <FormSection icon="note" :title="t('notes')" :summary="draft.notes ? draft.notes.slice(0, 30) : ''" :open="!!draft.notes">
+        <textarea class="r-input r-text" v-model="draft.notes" :placeholder="t('notesHint')"></textarea>
+      </FormSection>
     </fieldset>
 
     <ReportCheck v-if="!sent" :check="check" />

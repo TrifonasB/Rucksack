@@ -1,7 +1,7 @@
 // Drafts live on the phone until they are sent (O-03, O-12).
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
 import { get, set, del, keys, createStore } from 'idb-keyval'
-import { reportMode } from './mode.js'
+import { reportModeFor } from './mode.js'
 
 const draftStore = createStore('rucksack-drafts', 'drafts')
 const blobStore = createStore('rucksack-media', 'blobs')
@@ -14,7 +14,7 @@ export function newDraft() {
     observedAt: now,
     location: null, // { lat, lon, accuracy, source: 'gps' | 'map' }
     report: 'conditions', // 'conditions' | 'pit' (O-21)
-    detailed: reportMode.value === 'expert', // simple or expert mode (O-22), the last one the observer chose
+    detailed: reportModeFor('conditions') === 'expert', // simple or expert mode (O-22), as last chosen for Observations (O-43)
     weather: {}, // { sky, precip, precipIntensity, wind, windDir, airTemp }
     avalanches: [], // [{ count, size, type, moisture, trigger, remote, aspects, elevation, when, people }] (lib/report.js)
     noAvalanches: null, // true = looked and saw none (O-33)
