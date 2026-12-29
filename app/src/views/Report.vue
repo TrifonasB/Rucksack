@@ -213,9 +213,9 @@ async function remove() {
         <PitForm v-else :draft="draft" part="more" />
       </template>
 
-      <!-- At the very bottom of both reports (O-43): expert opinion (Expert mode, verified observers
-           only, O-34), then notes -->
-      <AssessmentForm v-if="draft.detailed && profile?.verified_observer" :draft="draft" />
+      <!-- At the very bottom: the expert opinion (snow profile only, Expert mode, verified observers
+           only, O-34, O-43), then notes (both reports) -->
+      <AssessmentForm v-if="draft.report === 'pit' && draft.detailed && profile?.verified_observer" :draft="draft" />
 
       <FormSection icon="note" :title="t('notes')" :summary="draft.notes ? draft.notes.slice(0, 30) : ''" :open="!!draft.notes">
         <textarea class="r-input r-text" v-model="draft.notes" :placeholder="t('notesHint')"></textarea>

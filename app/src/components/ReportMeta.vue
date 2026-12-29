@@ -8,7 +8,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import LocationMap from './LocationMap.vue'
-import { gpsTracker } from '../lib/gps.js'
+import { gpsTracker, onLocationAllowed, phoneKind } from '../lib/gps.js'
 import Icon from './Icon.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { aspectName } from '../lib/terrain.js'
@@ -22,7 +22,10 @@ const open = ref(false) // closed by default: the report's own fields start righ
 
 // GPS runs here, not in the map, so it works while the box is closed; its state shows on the line
 const gps = gpsTracker(d, () => emit('moved'))
-onMounted(() => { if (!props.readonly && (!d.location || d.location.source === 'gps')) gps.start() })
+const wantsGps = () => !props.readonly && (!d.location || d.location.source === 'gps')
+onMounted(() => { if (wantsGps()) gps.start() })
+// Allowed in the settings while the report is open: start again by itself
+onLocationAllowed(() => { if (wantsGps()) gps.start() })
 onBeforeUnmount(() => gps.stop())
 watch(() => props.readonly, (r) => { if (r) gps.stop() })
 
@@ -82,8 +85,14 @@ watch(() => props.readonly, (r) => { if (r) editing.value = false })
       <Icon name="chevron" size="18" class="meta-chev" />
     </button>
 
-    <!-- The map stays mounted while closed (it keeps reading GPS), only hidden -->
+    <!-- The map stays mounted while closed, only hidden -->
     <div v-show="open" class="meta-body">
+    <!-- Location blocked: the browser cannot ask again, so say where to allow it, then try again -->
+    <div v-if="!readonly && !draft.location && gps.state.value === 'denied'" class="gps-help">
+      <p><b>{{ t('gpsHelpTitle') }}</b></p>
+      <ol><li v-for="(s, k) in t(`gpsHelp_${phoneKind()}`)" :key="k">{{ s }}</li></ol>
+      <button type="button" class="btn-sm primary" @click="gps.start()"><Icon name="target" size="16" />{{ t('gpsRetry') }}</button>
+    </div>
     <LocationMap :draft="draft" :readonly="readonly" :gps="gps" @moved="emit('moved')" />
 
     <dl class="meta-grid">

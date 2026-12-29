@@ -6,6 +6,31 @@
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
 import { ref } from 'vue'
 
+// When the app opens: if the browser has not asked about location yet, ask now, so the question
+// comes up once at the start and not in the middle of a report. A browser asks only once: after
+// "block" (or with location off for the browser in the phone's settings) the page gets a refusal at
+// once and cannot ask again; then only the settings can change it (see gpsHelp in the report).
+export async function askLocationOnce() {
+  if (!('geolocation' in navigator)) return
+  try {
+    const p = await navigator.permissions?.query({ name: 'geolocation' })
+    if (p && p.state !== 'prompt') return
+  } catch { /* no Permissions API (older Safari): ask anyway, a granted or blocked browser shows nothing */ }
+  navigator.geolocation.getCurrentPosition(() => {}, () => {}, { enableHighAccuracy: false, maximumAge: 600000, timeout: 20000 })
+}
+
+// Calls back when location becomes allowed (the observer changed the setting while the report is open)
+export async function onLocationAllowed(cb) {
+  try {
+    const p = await navigator.permissions?.query({ name: 'geolocation' })
+    if (p) p.onchange = () => { if (p.state === 'granted') cb() }
+  } catch { /* no Permissions API: the "try again" button does it */ }
+}
+
+// Which steps to show for allowing location again
+export const phoneKind = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other')
+
 export function gpsTracker(draft, onFix) {
   const state = ref('idle')
   let watchId = null

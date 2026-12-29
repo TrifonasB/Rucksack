@@ -1,6 +1,7 @@
 <!-- Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
-import { watch } from 'vue'
+import { onMounted, watch } from 'vue'
+import { askLocationOnce } from './lib/gps.js'
 import { useRoute, useRouter } from 'vue-router'
 import { needsConsent } from './lib/supabase.js'
 import { t } from './lib/i18n.js'
@@ -13,6 +14,9 @@ const router = useRouter()
 watch([needsConsent, () => route.path], ([need, path]) => {
   if (need && path !== '/consent') router.replace('/consent')
 }, { immediate: true })
+
+// Ask about location once, when the app opens (the reports and the map need it)
+onMounted(askLocationOnce)
 
 function back() {
   if (window.history.length > 1) router.back(); else router.push('/')

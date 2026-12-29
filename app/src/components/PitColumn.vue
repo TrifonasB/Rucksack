@@ -104,9 +104,14 @@ const stripFracs = computed(() => [...new Set(fractures.value.map((f) => f.depth
 
 function num(obj, key, ev) { obj[key] = ev.target.value === '' ? null : Number(ev.target.value) }
 function pick(obj, key, value) { obj[key] = obj[key] === value ? null : value }
+// The marks are a type (crust, ice or facets: one at a time, a layer is one of them) and wet, which
+// goes with any type or alone. Tapping a type replaces the other; tapping it again clears it.
+const TYPE_MARKS = ['crust', 'ice', 'facets']
 function toggleMark(l, m) {
   const i = l.marks.indexOf(m)
-  if (i >= 0) l.marks.splice(i, 1); else l.marks.push(m)
+  if (i >= 0) { l.marks.splice(i, 1); return }
+  if (TYPE_MARKS.includes(m)) l.marks = l.marks.filter((x) => !TYPE_MARKS.includes(x))
+  l.marks.push(m)
 }
 // The hardness leads (GRAIN_HARDNESS): the types and marks it rules out are disabled, and when the
 // slider is let go on a hardness that rules out the chosen ones, they are taken off. Dragging over

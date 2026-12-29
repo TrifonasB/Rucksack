@@ -100,7 +100,41 @@ const T = {
   gpsWaiting: ['Αναζήτηση GPS…', 'Finding GPS…'],
   gpsFix: ['Θέση', 'Position'],
   gpsError: ['Χωρίς GPS — διαλέξτε θέση στον χάρτη μετά.', 'No GPS — pick the position on the map later.'],
-  gpsDenied: ['Η θέση είναι μπλοκαρισμένη — επιτρέψτε την στις ρυθμίσεις του browser ή διαλέξτε στον χάρτη.', 'Location is blocked — allow it in the browser settings, or pick on the map.'],
+  gpsDenied: ['Η θέση είναι μπλοκαρισμένη — πατήστε εδώ για οδηγίες, ή διαλέξτε στον χάρτη.', 'Location is blocked — tap here for how to allow it, or pick on the map.'],
+  gpsHelpTitle: ['Ο browser δεν μπορεί να ξαναρωτήσει. Επιτρέψτε τη θέση στις ρυθμίσεις:', 'The browser cannot ask again. Allow location in the settings:'],
+  gpsRetry: ['Δοκιμή ξανά', 'Try again'],
+  // Steps by phone (lists: one per language)
+  gpsHelp_ios: [[
+    'Ρυθμίσεις του iPhone → Απόρρητο και ασφάλεια → Υπηρεσίες τοποθεσίας: ενεργές.',
+    'Στην ίδια λίστα: «Ιστότοποι Safari» (ή ο browser σας, π.χ. Chrome) → «Κατά τη χρήση».',
+    'Στο Safari: «aA» στη γραμμή διεύθυνσης → Ρυθμίσεις ιστότοπου → Τοποθεσία → Να επιτρέπεται.',
+    'Επιστρέψτε εδώ και πατήστε «Δοκιμή ξανά».',
+  ], [
+    'iPhone Settings → Privacy & Security → Location Services: on.',
+    'In the same list: "Safari Websites" (or your browser, e.g. Chrome) → "While Using the App".',
+    'In Safari: "aA" in the address bar → Website Settings → Location → Allow.',
+    'Come back here and tap "Try again".',
+  ]],
+  gpsHelp_android: [[
+    'Ενεργοποιήστε την τοποθεσία του κινητού (γρήγορες ρυθμίσεις).',
+    'Στο Chrome: το εικονίδιο αριστερά της διεύθυνσης → Άδειες → Τοποθεσία → Να επιτρέπεται. Ή ⋮ → Ρυθμίσεις → Ρυθμίσεις ιστότοπου → Τοποθεσία.',
+    'Αν η εφαρμογή είναι εγκατεστημένη, η άδεια είναι στις ρυθμίσεις ιστότοπου του Chrome.',
+    'Επιστρέψτε εδώ και πατήστε «Δοκιμή ξανά».',
+  ], [
+    'Turn on the phone\'s location (quick settings).',
+    'In Chrome: the icon left of the address → Permissions → Location → Allow. Or ⋮ → Settings → Site settings → Location.',
+    'If the app is installed, the permission is in Chrome\'s site settings.',
+    'Come back here and tap "Try again".',
+  ]],
+  gpsHelp_other: [[
+    'Το εικονίδιο αριστερά της διεύθυνσης (ή οι ρυθμίσεις ιστότοπου του browser) → Τοποθεσία → Να επιτρέπεται.',
+    'Ελέγξτε ότι η τοποθεσία είναι ενεργή στη συσκευή.',
+    'Επιστρέψτε εδώ και πατήστε «Δοκιμή ξανά».',
+  ], [
+    'The icon left of the address (or the browser\'s site settings) → Location → Allow.',
+    'Check that location is on for the device.',
+    'Come back here and tap "Try again".',
+  ]],
   accuracy: ['ακρίβεια', 'accuracy'],
   media: ['Αρχεία', 'Media'],
   mediaPending: ['Ανεβαίνουν μαζί με την αναφορά, με δεδομένα κινητής.', 'Uploaded with the report, over mobile data.'],
