@@ -28,7 +28,6 @@ export function newLayer() {
   return {
     thickness: null, hardness: null, marks: [], grain: null, grain2: null, grainSize: null, grainSizeMax: null,
     wetness: null, density: null,
-    tempTop: null, // snow temperature at the top of the layer, °C (expert column, O-41)
   }
 }
 
@@ -79,15 +78,16 @@ export function toCaaml(pit, { observedAt, lat, lon, elevation, slope, aspect })
     depth += l.thickness
     return layer
   })
-  // Temperatures: those taken at layer tops in the column, and the separate list (every 10 cm, say).
-  // At the same depth the separate list wins.
+  // Temperatures: all in pit.temps, each at its depth (entered inside the layers in expert mode).
+  // A draft from the first column may still hold one per layer top (tempTop); a reading in
+  // pit.temps at the same depth wins.
   const temps = new Map()
   let top = 0
   for (const l of pit.layers) {
     if (l.thickness > 0 && l.tempTop != null) temps.set(top, l.tempTop)
     top += l.thickness > 0 ? l.thickness : 0
   }
-  for (const x of pit.temps) if (x.depth != null && x.t != null) temps.set(x.depth, x.t)
+  for (const x of pit.temps || []) if (x.depth != null && x.t != null) temps.set(x.depth, x.t)
   const tempObs = [...temps].sort((a, b) => a[0] - b[0]).map(([d, v]) => ({ depth: d, snowTemp: v }))
   // Snow deeper than 2 m: the snow depth is not measured; the profile reaches the pit's depth
   const hs = pit.deep ? undefined : (pit.hs ?? undefined)

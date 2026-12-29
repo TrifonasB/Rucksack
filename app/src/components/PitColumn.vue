@@ -1,6 +1,6 @@
 <!-- Expert pit form, layer first (O-41): the pit as one column built from the surface down. A strip
      drawn to scale beside a list of layers; tap a layer to edit it in place (thickness, hardness,
-     grain, size, density, wetness, temperature at its top). The simple marks (crust, ice, facets,
+     grain, size, density, wetness, snow temperatures at depths inside it). The simple marks (crust, ice, facets,
      wet) are not offered here: grain type and wetness say the same; marks from a simple-mode draft
      are kept and still shown. Test fractures sit between the
      layers they fractured at, so the weak layer is never asked: it is where a test fractured.
@@ -19,6 +19,21 @@ const editing = ref(pit.layers.length === 1 && !pit.layers[0].thickness ? 0 : nu
 const MARK_GRAIN = { ice: 'IF', crust: 'MFcr', facets: 'FC' }
 const grainOf = (l) => l.grain || (l.marks || []).map((m) => MARK_GRAIN[m]).find(Boolean) || null
 for (const l of pit.layers) l.marks ||= [] // drafts from before marks
+pit.temps ||= []
+
+// Snow temperatures live in pit.temps ({ depth, t }), each at the depth it was measured. A layer
+// shows and adds the readings inside it, so a reordered layer leaves them at their depth, like the
+// test fractures. Drafts from the first column kept one reading per layer (tempTop): moved here.
+{
+  let top = 0
+  for (const l of pit.layers) {
+    if (l.tempTop != null) {
+      if (!pit.temps.some((x) => x.depth === top)) pit.temps.push({ depth: top, t: l.tempTop })
+      l.tempTop = null
+    }
+    top += l.thickness || 0
+  }
+}
 
 // Depth limit of the column: the snow depth, or how deep the pit was dug in snow over 2 m
 const limit = computed(() => (pit.deep ? pit.pitDepth : pit.hs) || null)
@@ -42,6 +57,27 @@ const fracsAt = (d) => fractures.value.filter((f) => f.depth === d)
 const fracsIn = (r) => fractures.value.filter((f) => f.depth >= r.top && f.depth < r.bottom)
 const CIRCLED = (n) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `(${n})`)
 const fracText = (fs) => fs.map((f) => `${CIRCLED(f.n)} ${f.text}`).join(' · ')
+
+// The readings inside a layer, top included; the last layer takes its bottom too
+const tempsIn = (r) => pit.temps
+  .filter((x) => x.depth != null && x.depth >= r.top && (x.depth < r.bottom || (r.i === pit.layers.length - 1 && x.depth === r.bottom)))
+  .sort((a, b) => a.depth - b.depth)
+// Shown on the closed row: the one reading, or the range of several
+function tempText(r) {
+  const v = tempsIn(r).map((x) => x.t).filter((x) => x != null)
+  if (!v.length) return ''
+  const lo = Math.min(...v), hi = Math.max(...v)
+  return lo === hi ? `${lo} °C` : `${hi} … ${lo} °C`
+}
+// A new reading at the top of the layer, then every 10 cm down (inside the layer)
+function addTemp(r) {
+  const ds = tempsIn(r).map((x) => x.depth)
+  // the bottom of a layer is the next one's top, so only the last layer reaches it
+  const deepest = r.i === pit.layers.length - 1 ? r.bottom : Math.max(r.top, r.bottom - 1)
+  const d = !ds.length ? r.top : Math.min(Math.max(...ds) + 10, deepest)
+  pit.temps.push({ depth: d, t: null })
+}
+const removeTemp = (x) => pit.temps.splice(pit.temps.indexOf(x), 1)
 
 function summary(l) {
   return [l.grain && [l.grain, l.grain2].filter(Boolean).join('/'),
@@ -125,7 +161,7 @@ function remove(i) {
             <button type="button" class="pc-head" :aria-expanded="editing === r.i" @click="editing = editing === r.i ? null : r.i">
               <span class="pc-l1"><b>{{ r.top }}–{{ r.bottom }} cm</b>
                 <span v-if="fracsIn(r).length" class="pc-tag">{{ t('pcFractured') }}</span>
-                <span v-else-if="r.l.tempTop != null" class="fine">{{ t('pcTop') }} {{ r.l.tempTop }} °C</span></span>
+                <span v-else-if="tempText(r)" class="fine">{{ tempText(r) }}</span></span>
               <span class="pc-l2"><b>{{ r.l.hardness || '–' }}</b><template v-if="summary(r.l)"> · {{ summary(r.l) }}</template></span>
             </button>
             <button v-if="rows.length > 1" type="button" class="pc-grip" :aria-label="t('pcMove')" :title="t('pcMove')"
@@ -181,8 +217,16 @@ function remove(i) {
               <button v-for="w in WETNESS" :key="w" type="button" :class="['opt', { on: r.l.wetness === w }]" @click="pick(r.l, 'wetness', w)">{{ w }}</button>
             </div>
 
-            <label class="r-field"><span>{{ t('pcTempTop') }}</span>
-              <input class="r-input pc-temp" type="number" inputmode="decimal" step="0.1" max="0" :value="r.l.tempTop ?? ''" @change="num(r.l, 'tempTop', $event)" /></label>
+            <!-- Snow temperatures inside this layer, each at its own depth -->
+            <p class="r-label">{{ t('pcTemps') }}</p>
+            <div v-for="(x, k) in tempsIn(r)" :key="k" class="pc-temp-row">
+              <label class="pc-temp-f"><input class="r-input" type="number" inputmode="numeric" :min="r.top" :max="r.bottom" :aria-label="t('pcTempDepth')"
+                :value="x.depth ?? ''" @change="num(x, 'depth', $event)" /><span>cm</span></label>
+              <label class="pc-temp-f"><input class="r-input" type="number" inputmode="decimal" step="0.1" max="0" :aria-label="t('tempC')"
+                :value="x.t ?? ''" @change="num(x, 't', $event)" /><span>°C</span></label>
+              <button type="button" class="icon-btn" :aria-label="t('remove')" @click="removeTemp(x)"><Icon name="trash" size="16" /></button>
+            </div>
+            <button type="button" class="r-add r-add-sm" @click="addTemp(r)"><Icon name="plus" size="16" />{{ t('pcAddTemp') }}</button>
 
             <div v-if="fracsIn(r).length" class="pc-tests">
               <span class="pc-tests-at">{{ t('pcFracturedHere') }}: {{ fracText(fracsIn(r)) }}</span>
@@ -242,7 +286,10 @@ function remove(i) {
 .pc-thick .r-label { margin: 0; width: 100%; }
 .pc-step { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer; }
 .pc-num { width: 72px; text-align: center; }
-.pc-temp { max-width: 120px; }
+.pc-temp-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 6px; }
+.pc-temp-f { display: flex; align-items: center; gap: 6px; }
+.pc-temp-f .r-input { flex: 1; min-width: 0; }
+.pc-temp-f span { color: var(--muted); font-size: var(--fs-sm); }
 .pc-hard { margin-top: 10px; }
 .pc-hard-top { display: flex; align-items: center; gap: 8px; }
 .pc-hard-top .r-label { margin: 0; }

@@ -48,12 +48,15 @@ const boundaries = computed(() => {
   return [...new Set(out)]
 })
 
+// Readings not inside a described layer (empty depth included, so a new row stays in view)
+const tempsOutside = computed(() => (pit.temps || []).filter((x) => x.depth == null || !layerSum.value || x.depth > layerSum.value))
+
 const sum = computed(() => ({
   hs: pit.deep ? `2 m+${pit.pitDepth ? ` · ${t('pitDepthShort')} ${pit.pitDepth} cm` : ''}` : pit.hs != null ? `${pit.hs} cm` : '',
   layers: pit.layers.length ? `${pit.layers.length} · Σ ${layerSum.value} cm` : '',
   // Only tests with a result: a picked type alone is not repeated in the header
   tests: pit.tests.flatMap(testResults).filter((x) => x.code).map(testLabel).filter((x) => x && !x.startsWith('?')).join(' · '),
-  temps: pit.temps.length ? String(pit.temps.length) : '',
+  temps: tempsOutside.value.length ? String(tempsOutside.value.length) : '',
 }))
 </script>
 
@@ -205,9 +208,12 @@ const sum = computed(() => ({
   <template v-else>
     <WeatherSection :draft="draft" />
 
-    <FormSection icon="thermo" :title="t('temps')" :summary="sum.temps" :open="false">
-      <div v-for="(x, i) in pit.temps" :key="i" class="r-row">
-        <label class="r-field"><span>{{ t('depthCm') }}</span>
+    <!-- Temperatures are entered inside the layers (O-41); this list is for readings with no layer
+         around them: before any layer is described, or below the described ones -->
+    <FormSection v-if="tempsOutside.length || !layerSum || layerSum < ((pit.deep ? pit.pitDepth : pit.hs) || Infinity)" icon="thermo" :title="layerSum ? t('tempsOutside') : t('temps')"
+      :summary="sum.temps" :open="false">
+      <div v-for="(x, i) in tempsOutside" :key="i" class="r-row">
+        <label class="r-field"><span>{{ t('pcTempDepth') }}</span>
           <input class="r-input" type="number" inputmode="numeric" :value="x.depth ?? ''" @change="num(x, 'depth', $event)" /></label>
         <label class="r-field"><span>{{ t('tempC') }}</span>
           <input class="r-input" type="number" inputmode="decimal" step="0.1" :value="x.t ?? ''" @change="num(x, 't', $event)" /></label>
