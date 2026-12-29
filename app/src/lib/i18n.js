@@ -68,6 +68,7 @@ const T = {
   pcNextFrom: ['Επόμενο στρώμα από', 'Next layer from'], pcNotDescribed: ['χωρίς περιγραφή', 'not described'],
   reportModeLabel: ['Τρόπος αναφοράς', 'Report mode'],
   modeSimple: ['Απλή', 'Simple'], modeExpert: ['Επιστημονική', 'Expert'],
+  modeSimpleNote: ['Τα βασικά', 'The essentials'], modeExpertNote: ['Όλα τα πεδία', 'All the fields'],
   positionDetails: ['Θέση και κλίση (αυτόματα)', 'Position and slope (automatic)'],
   autoFrom: ['Αυτόματα από', 'Automatic from'],
   finishLater: ['Συνέχεια αργότερα', 'Finish later'],
@@ -532,7 +533,6 @@ const T = {
   bd_verified_how: ['Ορίζεται από τους ελεγκτές (οδηγοί, εκπαιδευτές, διασώστες)', 'Given by reviewers (guides, instructors, rescuers)'],
   observed: ['Παρατήρηση', 'Observed'],
   submitted: ['Αποστολή', 'Sent'],
-  safety: ['Σκάβετε τομές σε ασφαλείς, αντιπροσωπευτικές πλαγιές — ποτέ σε πεδίο χιονοστιβάδας.', 'Dig pits on safe, representative slopes — never in avalanche terrain.'],
 }
 
 export function t(key) {

@@ -97,7 +97,6 @@ const sum = computed(() => ({
 
 <template>
   <template v-if="part === 'quick'">
-    <p class="r-note"><Icon name="alert" size="16" />{{ t('safety') }}</p>
 
     <!-- The place name is in the Time and place box (ReportMeta, O-43) -->
 

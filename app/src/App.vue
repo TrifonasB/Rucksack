@@ -21,6 +21,14 @@ function back() {
 
 <template>
   <router-view v-if="route.meta.fullscreen" />
+  <!-- The report: no bar, so the form starts higher; a floating back button instead -->
+  <template v-else-if="route.meta.bare">
+    <button class="icon-btn float-back" :aria-label="t('back')" :title="t('back')" @click="back"><Icon name="back" size="22" /></button>
+    <main class="bare">
+      <router-view />
+    </main>
+    <footer class="foot">{{ t('unverified') }}</footer>
+  </template>
   <template v-else>
     <header class="bar">
       <button class="icon-btn bar-back" :aria-label="t('back')" :title="t('back')" @click="back"><Icon name="back" size="22" /></button>

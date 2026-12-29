@@ -21,7 +21,7 @@ const router = createRouter({
   history: createWebHashHistory(), // GitHub Pages has no server-side routing
   routes: [
     { path: '/', component: MainMap, meta: { fullscreen: true } },
-    { path: '/report/:id', component: Report, props: true },
+    { path: '/report/:id', component: Report, props: true, meta: { bare: true } },
     { path: '/drafts', component: Drafts },
     { path: '/obs/:id', component: ObservationView, props: true },
     { path: '/obs/:id/print', component: ReportPrint, props: true, meta: { fullscreen: true } },

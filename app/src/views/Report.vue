@@ -176,10 +176,10 @@ async function remove() {
 
 <template>
   <div v-if="draft" class="report">
-    <p v-if="sent" class="r-banner ok"><Icon name="check" size="16" />{{ t('sentOk') }}</p>
-
     <!-- Time and place: one box above both reports, filled in automatically, correctable (O-43) -->
     <ReportMeta :draft="draft" :readonly="sent" :auto-state="autoState" @moved="onMoved" />
+
+    <p v-if="sent" class="r-banner ok"><Icon name="check" size="16" />{{ t('sentOk') }}</p>
 
     <fieldset :disabled="sent" class="plain r-stack">
       <!-- Report type -->
@@ -192,10 +192,13 @@ async function remove() {
           <Icon name="pit" size="18" />{{ t('pitTests') }}</button>
       </div>
 
-      <!-- Simple or expert mode; the choice is remembered for the next report -->
-      <div class="seg-mini r-mode" role="radiogroup" :aria-label="t('reportModeLabel')">
-        <button type="button" role="radio" :aria-checked="!draft.detailed" :class="{ on: !draft.detailed }" @click="setMode(false)">{{ t('modeSimple') }}</button>
-        <button type="button" role="radio" :aria-checked="draft.detailed" :class="{ on: draft.detailed }" @click="setMode(true)">{{ t('modeExpert') }}</button>
+      <!-- Simple or expert mode: one small switch, unlike the report tabs above; remembered for the
+           next report of this kind -->
+      <div class="r-mode">
+        <span class="r-mode-text">{{ draft.detailed ? t('modeExpertNote') : t('modeSimpleNote') }}</span>
+        <label class="r-mode-switch">{{ t('modeExpert') }}
+          <button type="button" :class="['switch', { on: draft.detailed }]" role="switch" :aria-checked="draft.detailed"
+            :aria-label="t('reportModeLabel')" @click="setMode(!draft.detailed)"><span></span></button></label>
       </div>
 
       <MediaBar :draft="draft" :readonly="sent" />

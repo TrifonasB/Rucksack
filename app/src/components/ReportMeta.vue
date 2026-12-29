@@ -1,5 +1,6 @@
 <!-- Time and place of a report (O-43): one box above both reports, the same in Simple and Expert
-     mode. Everything is filled in automatically (time = now, position = GPS, region from the range
+     mode. Closed it is one line (when · place · elevation · slope · aspect); open, the map and the
+     details. Everything is filled in automatically (time = now, position = GPS, region from the range
      outlines, elevation / slope / aspect from the elevation model) and can be corrected: the
      position on the map, the rest under "Edit". The region follows the position. The place name
      is the report's, whichever tab is open (draft.siteName).
@@ -16,6 +17,7 @@ const props = defineProps({ draft: Object, readonly: Boolean, autoState: String 
 const emit = defineEmits(['moved'])
 const d = props.draft
 const editing = ref(false)
+const open = ref(false) // closed by default: the report's own fields start right below
 
 const value = (k) => d.override[k] ?? d.auto[k] ?? null
 const isOverride = (k) => d.override[k] != null
@@ -50,7 +52,25 @@ watch(() => props.readonly, (r) => { if (r) editing.value = false })
 </script>
 
 <template>
-  <section class="meta-box" :aria-label="t('timePlace')">
+  <section :class="['meta-box', { open }]" :aria-label="t('timePlace')">
+    <!-- Closed: one short line with everything; tap to open the map, the details and Edit. The
+         floating back button sits on its left (App.vue, .float-back). -->
+    <button type="button" class="meta-head" :aria-expanded="open" @click="open = !open">
+      <span class="meta-line">
+        <b>{{ whenText }}</b>
+        <span>{{ draft.siteName || region || '…' }}</span>
+        <span v-if="!draft.location">{{ t('locating') }}</span>
+        <template v-else>
+          <span :class="{ edited: isOverride('elevation_m') }">{{ value('elevation_m') != null ? `${value('elevation_m')} m` : '…' }}</span>
+          <span :class="{ edited: isOverride('slope_deg') }">{{ value('slope_deg') != null ? `${value('slope_deg')}°` : '…' }}</span>
+          <span :class="{ edited: isOverride('aspect_deg') }">{{ aspectName(value('aspect_deg')) }}</span>
+        </template>
+      </span>
+      <Icon name="chevron" size="18" class="meta-chev" />
+    </button>
+
+    <!-- The map stays mounted while closed (it keeps reading GPS), only hidden -->
+    <div v-show="open" class="meta-body">
     <LocationMap :draft="draft" :readonly="readonly" @moved="emit('moved')" />
 
     <dl class="meta-grid">
@@ -90,6 +110,7 @@ watch(() => props.readonly, (r) => { if (r) editing.value = false })
       <button v-if="anyOverride" type="button" class="btn-sm" @click="resetAuto"><Icon name="target" size="16" />{{ t('metaReset') }}</button>
       <label class="consent-row acct-row r-check"><input type="checkbox" class="tick" v-model="draft.blur" />
         <span class="acct-row-text">{{ t('blur') }}</span></label>
+    </div>
     </div>
   </section>
 </template>

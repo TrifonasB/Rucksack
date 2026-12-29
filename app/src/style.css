@@ -486,8 +486,10 @@ a.acct-row { text-decoration: none; }
 .r-input.fc { border-style: dashed; color: var(--muted); }
 .fc-note { margin: 0 0 8px; }
 .hh-note { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--accent); }
-.r-mode { display: flex; }
-.r-mode button { flex: 1; min-height: 38px; }
+/* Simple / Expert: a slim line with a switch on the right, nothing like the report tabs */
+.r-mode { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 4px; }
+.r-mode-text { font-size: var(--fs-xs); color: var(--muted); }
+.r-mode-switch { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .r-more { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border: 0;
   background: transparent; color: var(--accent); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .r-more .icon { transition: transform .15s; }
@@ -532,7 +534,22 @@ a.acct-row { text-decoration: none; }
 .aspect-key span { display: inline-flex; align-items: center; gap: 3px; }
 .aspect-key i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 /* Time and place box above both reports (O-43) */
-.meta-box { background: var(--panel); border-radius: 16px; padding: 8px 10px 10px; margin-bottom: 10px; }
+.meta-box { background: var(--panel); border-radius: 16px; padding: 0 10px; margin-bottom: 10px; }
+.meta-box.open { padding-bottom: 10px; }
+/* Closed: one line. Room on the left for the floating back button (.float-back) */
+.meta-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 0 6px 40px; border: 0;
+  background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.meta-line { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: var(--fs-sm); color: var(--muted); }
+.meta-line b { color: var(--text); }
+.meta-line .edited { color: var(--accent); }
+.meta-chev { flex-shrink: 0; color: var(--muted); transition: transform .15s; }
+.meta-box.open .meta-chev { transform: rotate(90deg); }
+.meta-body { padding-top: 2px; }
+/* The report has no bar: a round back button floats at the top left, over the time-and-place box */
+main.bare { padding-top: 8px; }
+.float-back { position: fixed; z-index: 20; top: calc(8px + env(safe-area-inset-top)); left: max(16px, calc(50% - 304px));
+  width: 44px; height: 48px; border-radius: 14px; color: var(--text); background: transparent; }
+.float-back:hover { background: rgba(255, 255, 255, .06); }
 .meta-box .locmap { margin-top: 0; border-radius: 12px; }
 .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; margin: 6px 0 8px; }
 .meta-grid > .meta-wide { grid-column: span 3; display: flex; justify-content: space-between; gap: 10px; }

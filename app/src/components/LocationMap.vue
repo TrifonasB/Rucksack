@@ -50,7 +50,13 @@ onMounted(async () => {
     if (!loc || loc.source === 'gps') startGps()
   }
 })
-onBeforeUnmount(() => { stopGps(); if (map) map.remove() })
+// The map can start hidden (the report's time-and-place box opens closed): it redraws when it gets a size
+let sized = null
+onMounted(() => {
+  sized = new ResizeObserver(() => { if (map && mapEl.value?.clientWidth) map.resize() })
+  sized.observe(mapEl.value)
+})
+onBeforeUnmount(() => { sized?.disconnect(); stopGps(); if (map) map.remove() })
 
 function place(lat, lon, pan = true) {
   if (marker) marker.setLngLat([lon, lat])
