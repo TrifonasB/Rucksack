@@ -62,9 +62,15 @@ const boundaries = computed(() => {
   for (const l of pit.layers) { d += l.thickness || 0; if (l.thickness) out.push(d) }
   return [...new Set(out)]
 })
-// The depth wheel: the layer changes, or every 5 cm down to the snow (or pit) depth before any layer
-const depthValues = computed(() => (boundaries.value.length ? boundaries.value
-  : range(0, Math.max(10, (pit.deep ? pit.pitDepth : pit.hs) || 200), 5)))
+// A fracture lies inside the pit: no deeper than the snow depth, or than the pit dug in snow over 2 m
+const depthLimit = computed(() => (pit.deep ? pit.pitDepth : pit.hs) || null)
+// The depth wheel: the layer changes, or every 5 cm down to that depth before any layer; never past it
+const depthValues = computed(() => {
+  const lim = depthLimit.value
+  const vs = boundaries.value.length ? boundaries.value : range(0, Math.max(10, lim || 200), 5)
+  const inside = lim ? vs.filter((v) => v <= lim) : vs
+  return inside.length ? inside : [lim ?? 0]
+})
 
 // Readings not inside a described layer (empty depth included, so a new row stays in view)
 const tempsOutside = computed(() => (pit.temps || []).filter((x) => x.depth == null || !layerSum.value || x.depth > layerSum.value))
@@ -175,7 +181,7 @@ const sum = computed(() => ({
         </div>
         <div v-if="!NO_FAILURE.includes(x.code)" class="r-wheel">
           <span class="r-label">{{ t('depthCm') }}</span>
-          <WheelPicker v-model="x.depth" :values="depthValues" :min="0" unit="cm" :label="t('depthCm')" />
+          <WheelPicker v-model="x.depth" :values="depthValues" :min="0" :max="depthLimit ?? undefined" unit="cm" :label="t('depthCm')" />
         </div>
         <template v-if="draft.detailed && x.type === 'CT'">
           <p class="r-label">{{ t('fracture') }}</p>
@@ -203,7 +209,7 @@ const sum = computed(() => ({
             </div>
             <div class="r-wheel">
               <span class="r-label">{{ t('depthCm') }}</span>
-              <WheelPicker v-model="f.depth" :values="depthValues" :min="0" unit="cm" :label="t('depthCm')" />
+              <WheelPicker v-model="f.depth" :values="depthValues" :min="0" :max="depthLimit ?? undefined" unit="cm" :label="t('depthCm')" />
             </div>
             <div v-if="draft.detailed && x.type === 'CT'" class="opts opts-5">
               <button v-for="fc in FRACTURE" :key="fc" type="button" :class="['opt', { on: f.fracture === fc }]"
