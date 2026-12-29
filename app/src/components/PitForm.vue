@@ -3,8 +3,9 @@
      density, and tests CT / RB / PST, and CT the fracture character (not ECT). CAAML v6 on send.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import PitColumn from './PitColumn.vue'
+import WheelPicker from './WheelPicker.vue'
 import { t } from '../lib/i18n.js'
 import {
   CT_CODES, ECT_CODES, FRACTURE, HARDNESS, MARKS, NO_FAILURE, NO_TAPS, PST_END, RB_CODES,
@@ -22,7 +23,18 @@ if (!pit.layers.length) pit.layers.push(newLayer())
 if (!pit.tests.length) pit.tests.push(newTest('ECT'))
 
 const TEST_TYPES = computed(() => (props.draft.detailed ? ['ECT', 'CT', 'RB', 'PST'] : ['ECT']))
-const CODES = { ECT: ECT_CODES, CT: CT_CODES, RB: RB_CODES, PST: PST_END }
+// ECTV has no button: it is ECTP on tap 0 (pit.js testResults writes it as ECTV). Older drafts
+// with ECTV are shown that way.
+const CODES = { ECT: ECT_CODES.filter((c) => c !== 'ECTV'), CT: CT_CODES, RB: RB_CODES, PST: PST_END }
+for (const x of pit.tests) {
+  for (const r of [x, ...(x.more || [])]) if (r.code === 'ECTV') { r.code = 'ECTP'; r.taps = 0 }
+}
+
+// Taps: on the wheel 0–30 for ECTP (0 = ECTV), 1–30 otherwise
+const hasTaps = (x) => x.type !== 'PST' && x.type !== 'RB' && !!x.code && !NO_TAPS.includes(x.code)
+const range = (a, b, step = 1) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step)
+const TAPS_0 = range(0, 30), TAPS_1 = range(1, 30)
+const tapValues = (x) => (x.code === 'ECTP' ? TAPS_0 : TAPS_1)
 const layerSum = computed(() => pit.layers.reduce((s, l) => s + (l.thickness || 0), 0))
 
 function num(obj, key, ev) { obj[key] = ev.target.value === '' ? null : Number(ev.target.value) }
@@ -33,6 +45,9 @@ function toggleMark(l, m) {
 }
 
 // 2 m+: the snow depth is not measured; the pit depth is asked instead
+// The number box is as wide as its number, so number and "cm" sit centred together
+const hsTyping = ref(null)
+const hsChars = computed(() => Math.max(1, String(hsTyping.value ?? (pit.deep ? '> 200' : pit.hs ?? '–')).length))
 function stepHs(by) { pit.hs = Math.max(5, (pit.hs ?? (by > 0 ? 95 : 105)) + by) }
 function toggleDeep() {
   pit.deep = !pit.deep
@@ -47,6 +62,9 @@ const boundaries = computed(() => {
   for (const l of pit.layers) { d += l.thickness || 0; if (l.thickness) out.push(d) }
   return [...new Set(out)]
 })
+// The depth wheel: the layer changes, or every 5 cm down to the snow (or pit) depth before any layer
+const depthValues = computed(() => (boundaries.value.length ? boundaries.value
+  : range(0, Math.max(10, (pit.deep ? pit.pitDepth : pit.hs) || 200), 5)))
 
 // Readings not inside a described layer (empty depth included, so a new row stays in view)
 const tempsOutside = computed(() => (pit.temps || []).filter((x) => x.depth == null || !layerSum.value || x.depth > layerSum.value))
@@ -76,7 +94,8 @@ const sum = computed(() => ({
         <button type="button" class="hs-step" :aria-label="t('hsLess')" :disabled="pit.deep" @click="stepHs(-5)">−</button>
         <label :class="['hs-val', { off: pit.deep }]">
           <input type="number" inputmode="numeric" min="1" max="2000" :aria-label="t('hsLong')" :disabled="pit.deep"
-            :value="pit.deep ? '' : (pit.hs ?? '')" :placeholder="pit.deep ? '> 200' : '–'" @change="num(pit, 'hs', $event)" />
+            :value="pit.deep ? '' : (pit.hs ?? '')" :placeholder="pit.deep ? '> 200' : '–'" :style="{ width: `${hsChars + 0.2}ch` }"
+            @input="hsTyping = $event.target.value" @change="num(pit, 'hs', $event); hsTyping = null" />
           <span>cm</span>
         </label>
         <button type="button" class="hs-step" :aria-label="t('hsMore')" :disabled="pit.deep" @click="stepHs(5)">+</button>
@@ -138,27 +157,25 @@ const sum = computed(() => ({
             @click="pit.tests.splice(i, 1)"><Icon name="trash" size="16" /></button>
         </div>
         <p class="r-label">{{ TEST_TYPES.length === 1 && pit.tests.length === 1 ? `ECT · ${t('result')}` : t('result') }}</p>
-        <div class="opts opts-4">
+        <div :class="['opts', `opts-${CODES[x.type].length > 4 ? 4 : CODES[x.type].length}`]">
           <button v-for="c in CODES[x.type]" :key="c" type="button" :class="['opt', { on: x.code === c }]"
             @click="pick(x, 'code', c)">{{ c }}</button>
         </div>
-        <div class="r-row">
-          <label v-if="x.type !== 'PST' && x.type !== 'RB' && !NO_TAPS.includes(x.code)" class="r-field"><span>{{ t('taps') }}</span>
-            <input class="r-input" type="number" inputmode="numeric" min="0" max="35" :value="x.taps ?? ''" @change="num(x, 'taps', $event)" /></label>
-          <label v-if="x.type === 'PST'" class="r-field"><span>{{ t('cutLength') }}</span>
+        <div v-if="x.type === 'PST'" class="r-row">
+          <label class="r-field"><span>{{ t('cutLength') }}</span>
             <input class="r-input" type="number" inputmode="numeric" :value="x.cut ?? ''" @change="num(x, 'cut', $event)" /></label>
-          <label v-if="x.type === 'PST'" class="r-field"><span>{{ t('columnLength') }}</span>
+          <label class="r-field"><span>{{ t('columnLength') }}</span>
             <input class="r-input" type="number" inputmode="numeric" :value="x.column ?? ''" @change="num(x, 'column', $event)" /></label>
-          <label v-if="!boundaries.length" class="r-field"><span>{{ t('depthCm') }}</span>
-            <input class="r-input" type="number" inputmode="numeric" min="0" :value="x.depth ?? ''" @change="num(x, 'depth', $event)" /></label>
         </div>
-        <!-- With layers: the depth field offers every layer change as a quick pick; typing stays possible -->
-        <div v-if="boundaries.length && !NO_FAILURE.includes(x.code)" class="r-depth">
-          <span class="r-label">{{ t('depthCm') }} · {{ t('layerChanges') }}</span>
-          <div class="r-bounds">
-            <input class="r-input" type="number" inputmode="numeric" min="0" :aria-label="t('depthCm')" :value="x.depth ?? ''" @change="num(x, 'depth', $event)" />
-            <button v-for="b in boundaries" :key="b" type="button" :class="['opt', { on: x.depth === b }]" @click="x.depth = b">{{ b }}</button>
-          </div>
+        <!-- Taps and depth: typed, or picked on a wheel (taps 0–30; depths = the layer changes) -->
+        <div v-if="hasTaps(x)" class="r-wheel">
+          <span class="r-label">{{ t('taps') }}</span>
+          <WheelPicker v-model="x.taps" :values="tapValues(x)" :min="0" :max="30" :label="t('taps')" />
+          <p v-if="x.code === 'ECTP' && x.taps === 0" class="fine">{{ t('ectv0') }}</p>
+        </div>
+        <div v-if="!NO_FAILURE.includes(x.code)" class="r-wheel">
+          <span class="r-label">{{ t('depthCm') }}</span>
+          <WheelPicker v-model="x.depth" :values="depthValues" :min="0" unit="cm" :label="t('depthCm')" />
         </div>
         <template v-if="draft.detailed && x.type === 'CT'">
           <p class="r-label">{{ t('fracture') }}</p>
@@ -179,18 +196,14 @@ const sum = computed(() => ({
               <button v-for="c in CODES[x.type].filter((c) => !NO_FAILURE.includes(c))" :key="c" type="button"
                 :class="['opt', { on: f.code === c }]" @click="pick(f, 'code', c)">{{ c }}</button>
             </div>
-            <div class="r-row">
-              <label v-if="x.type !== 'RB' && !NO_TAPS.includes(f.code)" class="r-field"><span>{{ t('taps') }}</span>
-                <input class="r-input" type="number" inputmode="numeric" min="0" max="35" :value="f.taps ?? ''" @change="num(f, 'taps', $event)" /></label>
-              <label v-if="!boundaries.length" class="r-field"><span>{{ t('depthCm') }}</span>
-                <input class="r-input" type="number" inputmode="numeric" min="0" :value="f.depth ?? ''" @change="num(f, 'depth', $event)" /></label>
+            <div v-if="hasTaps({ ...f, type: x.type })" class="r-wheel">
+              <span class="r-label">{{ t('taps') }}</span>
+              <WheelPicker v-model="f.taps" :values="tapValues({ ...f, type: x.type })" :min="0" :max="30" :label="t('taps')" />
+              <p v-if="f.code === 'ECTP' && f.taps === 0" class="fine">{{ t('ectv0') }}</p>
             </div>
-            <div v-if="boundaries.length" class="r-depth">
-              <span class="r-label">{{ t('depthCm') }} · {{ t('layerChanges') }}</span>
-              <div class="r-bounds">
-                <input class="r-input" type="number" inputmode="numeric" min="0" :aria-label="t('depthCm')" :value="f.depth ?? ''" @change="num(f, 'depth', $event)" />
-                <button v-for="b in boundaries" :key="b" type="button" :class="['opt', { on: f.depth === b }]" @click="f.depth = b">{{ b }}</button>
-              </div>
+            <div class="r-wheel">
+              <span class="r-label">{{ t('depthCm') }}</span>
+              <WheelPicker v-model="f.depth" :values="depthValues" :min="0" unit="cm" :label="t('depthCm')" />
             </div>
             <div v-if="draft.detailed && x.type === 'CT'" class="opts opts-5">
               <button v-for="fc in FRACTURE" :key="fc" type="button" :class="['opt', { on: f.fracture === fc }]"

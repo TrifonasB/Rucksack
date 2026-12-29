@@ -44,9 +44,12 @@ export function newFracture(t) {
 export const canAddFracture = (t) => t.type !== 'PST' && !!t.code && !NO_FAILURE.includes(t.code)
 
 // Every result of a test as a test of its own (as CAAML records them), with the test's number
+// The form has no ECTV button: ECTP on tap 0 (propagated while the column was being isolated) is
+// recorded as ECTV, the standard code (CAAML ECTPV).
+const asEctv = (r) => (r.type === 'ECT' && r.code === 'ECTP' && r.taps === 0 ? { ...r, code: 'ECTV', taps: null } : r)
 export function testResults(t) {
-  if (!canAddFracture(t)) return [t] // a test that did not fracture has no further fractures
-  return [t, ...(t.more || []).map((f) => ({ ...t, ...f, type: t.type, more: undefined }))]
+  if (!canAddFracture(t)) return [asEctv(t)] // a test that did not fracture has no further fractures
+  return [t, ...(t.more || []).map((f) => ({ ...t, ...f, type: t.type, more: undefined }))].map(asEctv)
 }
 
 // Standard notation, e.g. "ECTP 11 @40cm↓", "CTM 15 SP @35cm", "PST 30/100 End @45cm"

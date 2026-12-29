@@ -461,31 +461,31 @@ a.acct-row { text-decoration: none; }
 .hs-hint { margin: 0 0 10px; font-size: var(--fs-sm); color: var(--muted); }
 .hs-req { display: inline-block; margin-right: 8px; padding: 1px 6px; border-radius: 6px; background: var(--accent); color: var(--accent-text);
   font-size: var(--fs-2xs); font-weight: 700; }
-.hs-stepper { display: flex; align-items: center; gap: 10px; }
-.hs-step { width: 56px; height: 56px; flex-shrink: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--panel);
-  color: var(--text); font-size: 26px; cursor: pointer; }
+/* − value + all one height, the number and its unit centred together in the box; typing in it
+   shows no focus ring (the box's own yellow border is the mark) */
+.hs-stepper { display: grid; grid-template-columns: 64px 1fr 64px; align-items: stretch; gap: 10px; height: 64px; }
+.hs-step { border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 28px;
+  line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .hs-step:disabled { opacity: .4; cursor: default; }
-.hs-val { flex: 1; height: 72px; box-sizing: border-box; border-radius: 14px; border: 2px solid var(--accent); background: var(--panel);
-  display: flex; align-items: baseline; justify-content: center; gap: 6px; padding-top: 8px; }
+.hs-val { box-sizing: border-box; border-radius: 14px; border: 2px solid var(--accent); background: var(--panel); cursor: text;
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
 .hs-val.off { border-color: var(--line); }
-.hs-val input { width: 120px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 40px; font-weight: 700;
-  text-align: right; padding: 0; -moz-appearance: textfield; }
+.hs-val input { border: 0; outline: none; box-shadow: none; background: transparent; color: var(--text); font: inherit; font-size: 38px;
+  font-weight: 700; line-height: 1; text-align: center; padding: 0; margin: 0; min-width: 1ch; -moz-appearance: textfield; appearance: textfield; }
+.hs-val input:focus, .hs-val input:focus-visible { outline: none; box-shadow: none; }
 .hs-val input::-webkit-inner-spin-button, .hs-val input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.hs-val span { font-size: 18px; color: var(--muted); }
-.hs-picks { margin-top: 10px; }
+.hs-val span { font-size: 18px; line-height: 1; color: var(--muted); padding-top: 8px; }
+.hs-picks { margin-top: 10px; gap: 10px; }
 .hs-picks .opt { min-height: 46px; font-size: var(--fs-md); }
+/* Taps and depth on a wheel (WheelPicker) */
+.r-wheel { margin-top: 10px; }
+.r-wheel .r-label { display: block; margin: 0; }
 .hs-deep { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
 .hs-deep-h { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .hs-deep label { font-size: var(--fs-sm); font-weight: 600; }
 .hs-deep-row { display: flex; align-items: center; gap: 8px; }
 .hs-deep-row .r-input { width: 96px; flex-shrink: 0; }
 .hh-note { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--accent); }
-/* Fracture depth with layers: the typed field first, then every layer change as a quick pick */
-.r-depth { margin-top: 10px; }
-.r-depth .r-label { margin: 0 0 6px; }
-.r-bounds { display: flex; flex-wrap: wrap; gap: 6px; }
-.r-bounds .r-input { width: 76px; flex: 0 0 auto; }
-.r-bounds .opt { min-width: 48px; }
 .r-mode { display: flex; }
 .r-mode button { flex: 1; min-height: 38px; }
 .r-more { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border: 0;
