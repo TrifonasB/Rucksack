@@ -8,7 +8,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { t } from '../lib/i18n.js'
-import { GRAINS, HARDNESS_STEPS, MARKS, WETNESS, hardnessHint, newLayer, testResults } from '../lib/pit.js'
+import { GRAINS, HARDNESS_STEPS, MARKS, WETNESS, fitTypes, grainFits, hardnessHint, markFits, newLayer, testResults } from '../lib/pit.js'
 import { GRAIN, grainBase, hardnessIndex } from '../lib/profile.js'
 import Icon from './Icon.vue'
 import WheelPicker from './WheelPicker.vue'
@@ -107,6 +107,13 @@ function pick(obj, key, value) { obj[key] = obj[key] === value ? null : value }
 function toggleMark(l, m) {
   const i = l.marks.indexOf(m)
   if (i >= 0) l.marks.splice(i, 1); else l.marks.push(m)
+}
+// The hardness leads (GRAIN_HARDNESS): the types and marks it rules out are disabled, and when the
+// slider is let go on a hardness that rules out the chosen ones, they are taken off. Dragging over
+// a step on the way takes nothing off.
+function setHard(l, ev) {
+  l.hardness = HARDNESS_STEPS[ev.target.value]
+  fitTypes(l)
 }
 // The depth where the layer ends, as read on the ruler, picked on a wheel of 1 cm steps. A layer's
 // bottom is the border it shares with the next layer, so moving it changes both thicknesses and
@@ -233,7 +240,7 @@ function remove(i) {
                 <div class="pc-hard-track">
                   <input type="range" min="0" max="10" step="1" :class="['pc-range', { unset: !HARDNESS_STEPS.includes(r.l.hardness) }]"
                     :aria-label="t('hardness')" :value="Math.max(0, HARDNESS_STEPS.indexOf(r.l.hardness))" :aria-valuetext="r.l.hardness || '–'"
-                    @input="r.l.hardness = HARDNESS_STEPS[$event.target.value]" @click="r.l.hardness = HARDNESS_STEPS[$event.target.value]" />
+                    @input="r.l.hardness = HARDNESS_STEPS[$event.target.value]" @change="setHard(r.l, $event)" @click="setHard(r.l, $event)" />
                   <div class="pc-ticks" aria-hidden="true">
                     <span v-for="(h, k) in ['F', '4F', '1F', 'P', 'K', 'I']" :key="h"
                       :class="{ on: r.l.hardness && r.l.hardness.split('-').includes(h) }" :style="{ left: `calc(11px + (100% - 22px) * ${k / 5})` }">{{ h }}</span>
@@ -248,18 +255,20 @@ function remove(i) {
             <!-- Simple: the quick marks instead of grain type and wetness -->
             <div v-if="!expert" class="opts r-gap">
               <button v-for="m in MARKS" :key="m" type="button" :class="['opt', { on: r.l.marks.includes(m) }]"
-                @click="toggleMark(r.l, m)">{{ t(`m_${m}`) }}</button>
+                :disabled="!markFits(m, r.l.hardness)" @click="toggleMark(r.l, m)">{{ t(`m_${m}`) }}</button>
             </div>
 
             <template v-if="expert">
             <p class="r-label">{{ t('grain') }}</p>
             <div class="opts opts-5">
-              <button v-for="g in GRAINS" :key="g" type="button" :class="['opt', { on: r.l.grain === g }]" @click="pick(r.l, 'grain', g)">{{ g }}</button>
+              <button v-for="g in GRAINS" :key="g" type="button" :class="['opt', { on: r.l.grain === g }]"
+                :disabled="!grainFits(g, r.l.hardness)" @click="pick(r.l, 'grain', g)">{{ g }}</button>
             </div>
             <template v-if="r.l.grain">
               <p class="r-label">{{ t('grainSecondary') }}</p>
               <div class="opts opts-5">
-                <button v-for="g in GRAINS.filter((x) => x !== r.l.grain)" :key="g" type="button" :class="['opt', { on: r.l.grain2 === g }]" @click="pick(r.l, 'grain2', g)">{{ g }}</button>
+                <button v-for="g in GRAINS.filter((x) => x !== r.l.grain)" :key="g" type="button" :class="['opt', { on: r.l.grain2 === g }]"
+                  :disabled="!grainFits(g, r.l.hardness)" @click="pick(r.l, 'grain2', g)">{{ g }}</button>
               </div>
             </template>
 
@@ -382,6 +391,8 @@ function remove(i) {
 .pc-hard { margin-top: 4px; }
 .pc-hard-row { display: flex; align-items: flex-start; gap: 4px; }
 .pc-hard-track { flex: 1; min-width: 0; }
+/* A grain type or mark the hardness rules out */
+.pc-edit .opt:disabled { opacity: .3; cursor: default; }
 .pc-hard-clear { margin-top: 2px; }
 .pc-range { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .pc-range.unset { opacity: .45; }

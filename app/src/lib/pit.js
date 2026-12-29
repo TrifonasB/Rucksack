@@ -172,9 +172,34 @@ export function caamlScore(t) {
   }
 }
 
+// The hand hardness each grain type can have, as steps of HARDNESS_STEPS (0 = F … 10 = I). The
+// hardness leads: the slider is never held back, and the grain types and marks a hardness rules out
+// cannot be picked; one already picked is taken off when the hardness moves out of its range. So a
+// layer cannot be 4F ice or I new snow. Wide on purpose: they rule out the impossible, not the
+// unusual (wet grains and depth hoar span most of the scale).
+//   new snow and surface hoar F–1F; graupel and decomposing F–P; rounds, facets, depth hoar F–K;
+//   melt forms any; a melt-freeze crust 1F–I; ice K–I; machine-made any.
+export const GRAIN_HARDNESS = {
+  PP: [0, 4], PPgp: [0, 6], DF: [0, 6], RG: [0, 8], FC: [0, 8], DH: [0, 8], SH: [0, 4],
+  MF: [0, 10], MFcr: [4, 10], IF: [8, 10], MM: [0, 10],
+}
+// The simple marks the same way (wet has no range: wet snow can be any hardness)
+const MARK_HARDNESS = { ice: [8, 10], crust: [4, 10], facets: [0, 8] }
+
+// Whether a grain type or mark can go with a hardness (an unset hardness allows all)
+const within = (r, h) => { const i = HARDNESS_STEPS.indexOf(h); return !r || i < 0 || (i >= r[0] && i <= r[1]) }
+export const grainFits = (g, h) => within(GRAIN_HARDNESS[g], h)
+export const markFits = (m, h) => within(MARK_HARDNESS[m], h)
+// After the hardness changed: takes off the grain types and marks it rules out
+export function fitTypes(l) {
+  if (l.grain && !grainFits(l.grain, l.hardness)) { l.grain = null; l.grain2 = null }
+  if (l.grain2 && !grainFits(l.grain2, l.hardness)) l.grain2 = null
+  if (l.marks?.some((m) => !markFits(m, l.hardness))) l.marks = l.marks.filter((m) => markFits(m, l.hardness))
+}
+
 // Ice and crusts are hard: an ice layer is usually K–I, a melt-freeze crust 1F–K (a wet, rotting
-// crust can soften). A soft hardness on one is most likely a slip; the form says so, and the
-// report check notes it, but the observer's value stands.
+// crust can soften). Kept for reports from before the form matched types to the hardness
+// (GRAIN_HARDNESS): the report check still notes a soft one.
 export function hardnessHint(l, hardIndex) {
   const hi = hardIndex(l.hardness)
   if (hi == null) return null
