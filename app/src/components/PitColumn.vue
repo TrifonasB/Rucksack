@@ -197,6 +197,7 @@ function remove(i) {
             <!-- Depths: from (the layer above's bottom, read only) to the bottom, typed as read on the
                  probe or ruler, with − / +; the thickness follows, apart on the right -->
             <div class="pc-depths">
+             <div class="pc-span">
               <div class="pc-dcol">
                 <span class="pc-cap">{{ t('pcFrom') }}</span>
                 <span class="pc-box pc-box-ro" :aria-label="`${t('pcFrom')} ${r.top} cm`"><b>{{ r.top }}</b><small>cm</small></span>
@@ -214,6 +215,7 @@ function remove(i) {
                   <button type="button" class="pc-step" :aria-label="t('pcThicker')" :disabled="atMax(r.l)" v-hold="() => step(r.l, 1)">+</button>
                 </div>
               </div>
+             </div>
               <div class="pc-dcol pc-thk">
                 <span class="pc-cap">{{ t('pcThick') }}</span>
                 <span class="pc-thk-val" :aria-label="`${t('thickness')} ${r.l.thickness || '–'} cm`"><b>{{ r.l.thickness || '–' }}</b><small>cm</small></span>
@@ -344,8 +346,10 @@ function remove(i) {
 .pc-edit { padding: 10px 8px; border-top: 1px solid var(--line); }
 /* Open layer, depths: [from] to [− bottom +] | thickness. Each part has its caption above it.
    The box you type in has the accent border; the read-only one is dimmed, without a fill. */
-/* From, to and the bottom close together; the thickness apart behind its divider, with room on its right */
-.pc-depths { display: flex; align-items: flex-end; gap: 4px; padding: 4px 6px 2px 0; }
+/* The thickness is anchored on the right behind its divider; from, to and the bottom share the rest of
+   the width, spread out with readable space between them (never less than the fixed minimum gaps) */
+.pc-depths { display: flex; align-items: flex-end; gap: 0; padding: 4px 2px 2px 0; }
+.pc-span { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 4px; padding-right: 12px; }
 .pc-dcol { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; } /* fixed space caption → value */
 .pc-cap { font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; }
 .pc-cap-edit { color: var(--accent); font-weight: 600; }
@@ -367,8 +371,7 @@ function remove(i) {
 .pc-box-edit input::-webkit-outer-spin-button, .pc-box-edit input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .pc-box-edit input::placeholder { color: var(--muted); font-weight: 400; }
 /* The thickness apart on the far right, behind a divider: the result, not an input */
-/* Right after the bottom, a fixed distance away: the row stays together on the left on any width */
-.pc-thk { margin-left: 14px; padding-left: 12px; border-left: 1px solid var(--line); flex-shrink: 0; }
+.pc-thk { padding-left: 12px; border-left: 1px solid var(--line); flex-shrink: 0; }
 .pc-thk-val { height: 40px; display: flex; align-items: center; gap: 3px; }
 .pc-thk-val b { font-size: var(--fs-md); color: var(--text); }
 .pc-to-arrow { display: none; }
@@ -377,23 +380,23 @@ function remove(i) {
 @media (max-width: 420px) {
   .pc { gap: 8px; }
   .pc-strip { width: 30px; }
-  .pc-depths { gap: 2px; padding-right: 2px; }
+  .pc-span { gap: 2px; padding-right: 6px; }
   .pc-stepper { gap: 2px; }
   .pc-step { width: 35px; }
   .pc-box { width: 44px; }
   .pc-to-word { display: none; }
   .pc-to-arrow { display: inline; font-size: var(--fs-sm); }
-  .pc-thk { margin-left: auto; padding-left: 6px; } /* little room: to the right edge */
+  .pc-thk { padding-left: 6px; }
 }
-/* Wider screens: roomier controls instead of empty space */
+/* Wider screens: roomier controls */
 @media (min-width: 480px) {
-  .pc-depths { gap: 6px; }
   .pc-to { padding: 0 8px; }
   .pc-stepper { gap: 6px; }
   .pc-step { width: 46px; height: 44px; }
   .pc-box { width: 62px; height: 44px; }
   .pc-to, .pc-thk-val { height: 44px; }
-  .pc-thk { margin-left: 18px; padding-left: 16px; }
+  .pc-span { padding-right: 16px; }
+  .pc-thk { padding-left: 16px; }
 }
 .pc-tolimit { display: block; margin: 8px 0 2px; min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed var(--line);
   background: transparent; color: var(--accent); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
