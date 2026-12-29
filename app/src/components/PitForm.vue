@@ -15,6 +15,7 @@ import {
 import { confirmField, isForecast } from '../lib/forecast.js'
 import FormSection from './FormSection.vue'
 import Icon from './Icon.vue'
+import { vHold } from '../lib/hold.js' // − / + repeat while held
 
 const props = defineProps({ draft: Object, part: { type: String, default: 'quick' } })
 const pit = props.draft.pit
@@ -105,14 +106,14 @@ const sum = computed(() => ({
     <FormSection icon="ruler" :title="t('hsLong')" :summary="sum.hs || t('requiredTag')">
       <p class="hs-hint"><span class="hs-req">{{ t('requiredTag') }}</span>{{ t('hsHint') }}</p>
       <div class="hs-stepper">
-        <button type="button" class="hs-step" :aria-label="t('hsLess')" :disabled="pit.deep" @click="stepHs(-5)">−</button>
+        <button type="button" class="hs-step" :aria-label="t('hsLess')" :disabled="pit.deep" v-hold="() => stepHs(-5)">−</button>
         <label :class="['hs-val', { off: pit.deep }]">
           <input type="number" inputmode="numeric" min="1" max="2000" :aria-label="t('hsLong')" :disabled="pit.deep"
             :value="pit.deep ? '' : (pit.hs ?? '')" :placeholder="pit.deep ? '> 200' : '–'" :style="{ width: `${hsChars + 0.2}ch` }"
             @input="hsTyping = $event.target.value" @change="num(pit, 'hs', $event); hsTyping = null" />
           <span>cm</span>
         </label>
-        <button type="button" class="hs-step" :aria-label="t('hsMore')" :disabled="pit.deep" @click="stepHs(5)">+</button>
+        <button type="button" class="hs-step" :aria-label="t('hsMore')" :disabled="pit.deep" v-hold="() => stepHs(5)">+</button>
       </div>
       <div class="opts opts-4 hs-picks">
         <button v-for="v in [50, 100, 150]" :key="v" type="button" :class="['opt', { on: !pit.deep && pit.hs === v }]"

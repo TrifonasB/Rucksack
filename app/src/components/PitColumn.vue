@@ -11,6 +11,7 @@ import { t } from '../lib/i18n.js'
 import { GRAINS, HARDNESS_STEPS, MARKS, WETNESS, hardnessHint, newLayer, testResults } from '../lib/pit.js'
 import { GRAIN, grainBase, hardnessIndex } from '../lib/profile.js'
 import Icon from './Icon.vue'
+import { vHold } from '../lib/hold.js' // − / + repeat while held
 
 const props = defineProps({ pit: Object, expert: Boolean })
 const pit = props.pit
@@ -204,13 +205,13 @@ function remove(i) {
               <div class="pc-dcol">
                 <span class="pc-cap pc-cap-edit">{{ t('pcBottomCap') }}</span>
                 <div class="pc-stepper" role="group" :aria-label="t('pcEndsAtLabel')">
-                  <button type="button" class="pc-step" :aria-label="t('pcThinner')" :disabled="(r.l.thickness || 0) <= 1" @click="step(r.l, -1)">−</button>
+                  <button type="button" class="pc-step" :aria-label="t('pcThinner')" :disabled="(r.l.thickness || 0) <= 1" v-hold="() => step(r.l, -1)">−</button>
                   <label class="pc-box pc-box-edit">
                     <input type="number" inputmode="numeric" :min="r.top + 1" :max="limit ?? undefined" :aria-label="t('pcEndsAtLabel')"
                       :value="r.l.thickness ? r.bottom : ''" placeholder="–" @change="setBottom(r, $event)" />
                     <small>cm</small>
                   </label>
-                  <button type="button" class="pc-step" :aria-label="t('pcThicker')" :disabled="atMax(r.l)" @click="step(r.l, 1)">+</button>
+                  <button type="button" class="pc-step" :aria-label="t('pcThicker')" :disabled="atMax(r.l)" v-hold="() => step(r.l, 1)">+</button>
                 </div>
               </div>
               <div class="pc-dcol pc-thk">
@@ -343,7 +344,8 @@ function remove(i) {
 .pc-edit { padding: 10px 10px 10px; border-top: 1px solid var(--line); }
 /* Open layer, depths: [from] to [− bottom +] | thickness. Each part has its caption above it.
    The box you type in has the accent border; the read-only one is dimmed, without a fill. */
-.pc-depths { display: flex; align-items: flex-end; gap: 5px; padding: 4px 0 2px; }
+/* Spread across the width: from, to, bottom, thickness evenly spaced, nothing squeezed at the left */
+.pc-depths { display: flex; align-items: flex-end; justify-content: space-between; gap: 4px; padding: 4px 2px 2px; }
 .pc-dcol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .pc-cap { font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; }
 .pc-cap-edit { color: var(--accent); font-weight: 600; }
@@ -364,7 +366,7 @@ function remove(i) {
 .pc-box-edit input::-webkit-outer-spin-button, .pc-box-edit input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .pc-box-edit input::placeholder { color: var(--muted); font-weight: 400; }
 /* The thickness apart on the far right, behind a divider: the result, not an input */
-.pc-thk { margin-left: auto; padding-left: 8px; border-left: 1px solid var(--line); flex-shrink: 0; }
+.pc-thk { padding-left: 10px; border-left: 1px solid var(--line); flex-shrink: 0; }
 .pc-thk-val { height: 40px; display: flex; align-items: center; gap: 3px; }
 .pc-thk-val b { font-size: var(--fs-md); color: var(--text); }
 .pc-tolimit { display: block; margin: 8px 0 2px; min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed var(--line);
