@@ -317,7 +317,7 @@ def signals(p: dict, season: int, only: str | None = None) -> None:
         result = {}
         for sid, z, _aspect, azi in stations(p):
             pro = os.path.join(base, "output", f"{sid}.pro")
-            if not os.path.exists(pro):
+            if not unpack(pro):  # a .pro.gz from an archived run is unpacked first
                 continue
             profs = snowpro.read_pro(pro, res="1h")[0]
             smet_out = os.path.join(base, "output", f"{sid}.smet")
@@ -354,6 +354,42 @@ def signals(p: dict, season: int, only: str | None = None) -> None:
         os.replace(tmp, target)
 
 
+def archive(p: dict, season: int, name: str) -> None:
+    """Keep a setup's profiles gzip-compressed (.pro.gz) instead of deleting them, so new rules can be
+    computed later without rerunning SNOWPACK (signals() reads a .pro.gz when the .pro is gone).
+    The .haz files are not needed and are dropped, as are AVAPRO's work files."""
+    import gzip
+    import shutil
+    out = os.path.join(case_dir(p, season, name), "output")
+    if not os.path.exists(os.path.join(out, "signals.json")):
+        return
+    for sid, *_x in stations(p):
+        pro = os.path.join(out, sid + ".pro")
+        if os.path.exists(pro):
+            with open(pro, "rb") as src, gzip.open(pro + ".gz.tmp", "wb", compresslevel=6) as dst:
+                shutil.copyfileobj(src, dst)
+            os.replace(pro + ".gz.tmp", pro + ".gz")
+            os.remove(pro)
+        haz = os.path.join(out, sid + ".haz")
+        if os.path.exists(haz):
+            os.remove(haz)
+    shutil.rmtree(os.path.join(case_dir(p, season, name), "avapro"), ignore_errors=True)
+
+
+def unpack(pro: str) -> bool:
+    """Restore <sid>.pro from <sid>.pro.gz if only the archive is there. True if a .pro is now present."""
+    import gzip
+    import shutil
+    if os.path.exists(pro):
+        return True
+    if not os.path.exists(pro + ".gz"):
+        return False
+    with gzip.open(pro + ".gz", "rb") as src, open(pro + ".tmp", "wb") as dst:
+        shutil.copyfileobj(src, dst)
+    os.replace(pro + ".tmp", pro)
+    return True
+
+
 def prune(p: dict, season: int, name: str) -> None:
     """Drop a setup's hourly profiles once its signals are written: scoring reads only signals.json
     and the logs, and the profiles (~40 MB a slope) would need hundreds of GB over all rounds.
@@ -370,13 +406,16 @@ def prune(p: dict, season: int, name: str) -> None:
     shutil.rmtree(os.path.join(case_dir(p, season, name), "avapro"), ignore_errors=True)  # AVAPRO work files
 
 
-def job(p: dict, season: int, signals_only: bool, keep_profiles: bool, per_slope: bool = False) -> str:
+def job(p: dict, season: int, signals_only: bool, keep_profiles: bool, per_slope: bool = False,
+        archive_profiles: bool = False) -> str:
     lines = []
     for name, *_r in variants(season):  # one setup at a time: at most one setup's profiles on disk
         if not signals_only:
             lines.append(run_point(p, season, only=name, per_slope=per_slope).split(": ", 1)[1])
         signals(p, season, only=name)
-        if not keep_profiles:
+        if archive_profiles:
+            archive(p, season, name)
+        elif not keep_profiles:
             prune(p, season, name)
     return f"{p['id']}-{season}: " + ("signals only" if signals_only else "; ".join(lines))
 
@@ -390,6 +429,8 @@ def main() -> int:
     ap.add_argument("--keep-profiles", action="store_true", help="keep the hourly .pro/.haz files")
     ap.add_argument("--region", help="one region id (a check run)")
     ap.add_argument("--per-slope", action="store_true", help="run each slope as its own SNOWPACK process")
+    ap.add_argument("--archive-profiles", action="store_true",
+                    help="keep the profiles gzip-compressed (.pro.gz) instead of deleting them")
     ap.add_argument("--model-dir", help="write the model runs here, not runs/eu/model (a check run)")
     a = ap.parse_args()
     if a.model_dir:
@@ -404,7 +445,7 @@ def main() -> int:
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
     with ProcessPoolExecutor(max_workers=a.workers) as ex:
-        futs = {ex.submit(job, p, a.season, a.signals_only, a.keep_profiles, a.per_slope): p for p in pts}
+        futs = {ex.submit(job, p, a.season, a.signals_only, a.keep_profiles, a.per_slope, a.archive_profiles): p for p in pts}
         for k, fu in enumerate(as_completed(futs), start=1):
             try:
                 line = fu.result()
