@@ -356,10 +356,11 @@ def signals(p: dict, season: int, only: str | None = None) -> None:
 
 
 def archive(p: dict, season: int, name: str) -> None:
-    """Keep a setup's profiles gzip-compressed (.pro.gz) instead of deleting them, so new rules can be
-    computed later without rerunning SNOWPACK (signals() reads a .pro.gz when the .pro is gone).
+    """Keep a setup's profiles xz-compressed (.pro.xz, about 8x smaller than the 90 MB text; gzip
+    gave only 4x) instead of deleting them, so new rules can be computed later without rerunning
+    SNOWPACK (signals() unpacks an archive when the file is gone). An older .gz archive is converted.
     The .haz files are not needed and are dropped, as are AVAPRO's work files."""
-    import gzip
+    import lzma
     import shutil
     out = os.path.join(case_dir(p, season, name), "output")
     if not os.path.exists(os.path.join(out, "signals.json")):
@@ -367,12 +368,15 @@ def archive(p: dict, season: int, name: str) -> None:
     for sid, *_x in stations(p):
         for ext in (".pro", ".smet"):  # profiles, and the time series AVAPRO reads with them
             path = os.path.join(out, sid + ext)
-            if os.path.exists(path) and os.path.exists(path + ".gz"):  # unpacked from the archive: drop it
+            if os.path.exists(path + ".gz"):
+                unpack(path)  # convert a gzip archive to xz below
+                os.remove(path + ".gz")
+            if os.path.exists(path) and os.path.exists(path + ".xz"):  # unpacked from the archive: drop it
                 os.remove(path)
             elif os.path.exists(path):
-                with open(path, "rb") as src, gzip.open(path + ".gz.tmp", "wb", compresslevel=6) as dst:
+                with open(path, "rb") as src, lzma.open(path + ".xz.tmp", "wb", preset=6) as dst:
                     shutil.copyfileobj(src, dst)
-                os.replace(path + ".gz.tmp", path + ".gz")
+                os.replace(path + ".xz.tmp", path + ".xz")
                 os.remove(path)
         haz = os.path.join(out, sid + ".haz")
         if os.path.exists(haz):
@@ -381,18 +385,20 @@ def archive(p: dict, season: int, name: str) -> None:
 
 
 def unpack(pro: str) -> bool:
-    """Restore a file (<sid>.pro or <sid>.smet) from its .gz if only the archive is there.
-    True if the file is now present."""
+    """Restore a file (<sid>.pro or <sid>.smet) from its .xz (or older .gz) archive if only the
+    archive is there. True if the file is now present."""
     import gzip
+    import lzma
     import shutil
     if os.path.exists(pro):
         return True
-    if not os.path.exists(pro + ".gz"):
-        return False
-    with gzip.open(pro + ".gz", "rb") as src, open(pro + ".tmp", "wb") as dst:
-        shutil.copyfileobj(src, dst)
-    os.replace(pro + ".tmp", pro)
-    return True
+    for ext, opener in ((".xz", lzma.open), (".gz", gzip.open)):
+        if os.path.exists(pro + ext):
+            with opener(pro + ext, "rb") as src, open(pro + ".tmp", "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            os.replace(pro + ".tmp", pro)
+            return True
+    return False
 
 
 def prune(p: dict, season: int, name: str) -> None:
