@@ -53,8 +53,7 @@ watch(() => props.readonly, (r) => { if (r) editing.value = false })
 
 <template>
   <section :class="['meta-box', { open }]" :aria-label="t('timePlace')">
-    <!-- Closed: one short line with everything; tap to open the map, the details and Edit. The
-         floating back button sits on its left (App.vue, .float-back). -->
+    <!-- Closed: one short line with everything; tap to open the map, the details and Edit -->
     <button type="button" class="meta-head" :aria-expanded="open" @click="open = !open">
       <span class="meta-line">
         <b>{{ whenText }}</b>

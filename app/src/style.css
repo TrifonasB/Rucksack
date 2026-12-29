@@ -536,20 +536,22 @@ a.acct-row { text-decoration: none; }
 /* Time and place box above both reports (O-43) */
 .meta-box { background: var(--panel); border-radius: 16px; padding: 0 10px; margin-bottom: 10px; }
 .meta-box.open { padding-bottom: 10px; }
-/* Closed: one line. Room on the left for the floating back button (.float-back) */
-.meta-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 0 6px 40px; border: 0;
+/* Closed: one line; the arrow points down to open it, up to close */
+.meta-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 0 6px 2px; border: 0;
   background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .meta-line { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: var(--fs-sm); color: var(--muted); }
 .meta-line b { color: var(--text); }
 .meta-line .edited { color: var(--accent); }
-.meta-chev { flex-shrink: 0; color: var(--muted); transition: transform .15s; }
-.meta-box.open .meta-chev { transform: rotate(90deg); }
+.meta-chev { flex-shrink: 0; color: var(--muted); transition: transform .15s; transform: rotate(90deg); }
+.meta-box.open .meta-chev { transform: rotate(-90deg); }
 .meta-body { padding-top: 2px; }
-/* The report has no bar: a round back button floats at the top left, over the time-and-place box */
-main.bare { padding-top: 8px; }
-.float-back { position: fixed; z-index: 20; top: calc(8px + env(safe-area-inset-top)); left: max(16px, calc(50% - 304px));
-  width: 44px; height: 48px; border-radius: 14px; color: var(--text); background: transparent; }
-.float-back:hover { background: rgba(255, 255, 255, .06); }
+/* The report has no bar: a round back button floats at the bottom left, apart from the header and in
+   reach of the thumb, with a shadow so it reads as floating over the page */
+main.bare { padding-top: 8px; padding-bottom: 80px; }
+.float-back { position: fixed; z-index: 20; bottom: calc(16px + env(safe-area-inset-bottom)); left: max(16px, calc(50% - 304px));
+  width: 52px; height: 52px; border-radius: 50%; color: var(--text); background: var(--panel);
+  border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
+.float-back:hover { background: var(--bg); }
 .meta-box .locmap { margin-top: 0; border-radius: 12px; }
 .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; margin: 6px 0 8px; }
 .meta-grid > .meta-wide { grid-column: span 3; display: flex; justify-content: space-between; gap: 10px; }
