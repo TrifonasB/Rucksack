@@ -63,6 +63,7 @@ ALL_VARIANTS = {v[0]: v for v in asg.VARIANTS}
 ICON_FROM = 2023  # first full ICON-EU season in Open-Meteo (archive check, 2026-12-10)
 TRACE, WET, LOAD_CM, EARLY_D, FRESH_D, DEEP_CM, WARM_K = 0.1, 1.0, 10.0, 3.0, 5.0, 10.0, 3.0
 NEW = ("M1d", "M3a", "M3b", "M3c", "M7a")
+MIN_FREE_GB = 40  # the runner starts no new region with less free disk than this
 
 
 def variants(season: int) -> list:
@@ -322,7 +323,7 @@ def signals(p: dict, season: int, only: str | None = None) -> None:
             profs = snowpro.read_pro(pro, res="1h")[0]
             smet_out = os.path.join(base, "output", f"{sid}.smet")
             av = avapro_flags(pro, smet_out, season, os.path.join(base, "avapro", sid)) \
-                if os.path.exists(smet_out) else {}
+                if unpack(smet_out) else {}
             per_day = {}
             for d in days:
                 when = datetime(d.year, d.month, d.day, 9)
@@ -364,14 +365,15 @@ def archive(p: dict, season: int, name: str) -> None:
     if not os.path.exists(os.path.join(out, "signals.json")):
         return
     for sid, *_x in stations(p):
-        pro = os.path.join(out, sid + ".pro")
-        if os.path.exists(pro) and os.path.exists(pro + ".gz"):  # unpacked from the archive: just drop it
-            os.remove(pro)
-        elif os.path.exists(pro):
-            with open(pro, "rb") as src, gzip.open(pro + ".gz.tmp", "wb", compresslevel=6) as dst:
-                shutil.copyfileobj(src, dst)
-            os.replace(pro + ".gz.tmp", pro + ".gz")
-            os.remove(pro)
+        for ext in (".pro", ".smet"):  # profiles, and the time series AVAPRO reads with them
+            path = os.path.join(out, sid + ext)
+            if os.path.exists(path) and os.path.exists(path + ".gz"):  # unpacked from the archive: drop it
+                os.remove(path)
+            elif os.path.exists(path):
+                with open(path, "rb") as src, gzip.open(path + ".gz.tmp", "wb", compresslevel=6) as dst:
+                    shutil.copyfileobj(src, dst)
+                os.replace(path + ".gz.tmp", path + ".gz")
+                os.remove(path)
         haz = os.path.join(out, sid + ".haz")
         if os.path.exists(haz):
             os.remove(haz)
@@ -379,7 +381,8 @@ def archive(p: dict, season: int, name: str) -> None:
 
 
 def unpack(pro: str) -> bool:
-    """Restore <sid>.pro from <sid>.pro.gz if only the archive is there. True if a .pro is now present."""
+    """Restore a file (<sid>.pro or <sid>.smet) from its .gz if only the archive is there.
+    True if the file is now present."""
     import gzip
     import shutil
     if os.path.exists(pro):
@@ -410,6 +413,10 @@ def prune(p: dict, season: int, name: str) -> None:
 
 def job(p: dict, season: int, signals_only: bool, keep_profiles: bool, per_slope: bool = False,
         archive_profiles: bool = False) -> str:
+    import shutil
+    free_gb = shutil.disk_usage(EU).free / 1e9
+    if free_gb < MIN_FREE_GB:  # disk guard: leave the region undone (no 'done'), to run once space is freed
+        raise RuntimeError(f"only {free_gb:.0f} GB free (< {MIN_FREE_GB} GB): region skipped")
     lines = []
     for name, *_r in variants(season):  # one setup at a time: at most one setup's profiles on disk
         if not signals_only:
