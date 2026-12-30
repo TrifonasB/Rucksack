@@ -72,15 +72,16 @@ const pick = ref({ band: 'high', aspect: 'N' })
 const slopeOf = (band, aspect) => day.value?.slopes.find((s) => s.band === band && s.aspect === aspect) || null
 // One row per model point (2 or 3), named by its height (author, 2026-12-30: no "above / below 1800")
 const bands = computed(() => (day.value ? slopeBands(day.value.slopes).map((x) => ({ band: x.k, label: `${x.height} m` })) : []))
-// A point's mark: a modelled persistent weak layer (red), else a layering sign (yellow)
+// A point's mark: a weak layer the model counts (red), else a dormant one or a layering sign (yellow)
 function markOf(s) {
   if (!s?.layers?.length) return 0
   if (s.layers.some((l) => l.weak)) return 2
+  if (s.layers.some((l) => l.dormant)) return 1 // gr-v1: a weak layer there, not loaded or out of reach
   return Math.max(0, ...[...structuralSigns(s.layers).values()].map((v) => v.sign))
 }
 const marks = computed(() => Object.fromEntries((day.value?.slopes || []).map((s) => [`${s.band}-${s.aspect}`, markOf(s)])))
 const slope = computed(() => slopeOf(pick.value.band, pick.value.aspect))
-const weakLayers = computed(() => (slope.value?.layers || []).filter((l) => l.weak))
+const weakLayers = computed(() => (slope.value?.layers || []).filter((l) => l.weak || l.dormant))
 
 const expert = ref(localStorage.getItem('snowpackExpert') === '1')
 watch(expert, (v) => { try { localStorage.setItem('snowpackExpert', v ? '1' : '0') } catch { /* private mode */ } })
@@ -139,8 +140,8 @@ watch(expert, (v) => { try { localStorage.setItem('snowpackExpert', v ? '1' : '0
           <div v-if="expert" class="msp-paper"><SnowProfileChart :layers="slope.layers" :tests="[]" :temps="slope.temps" :hs="slope.hs" /></div>
           <PitProfile v-else :layers="slope.layers" :tests="[]" :temps="slope.temps" :hs="slope.hs" />
           <ul v-if="weakLayers.length" class="msp-weak">
-            <li v-for="(l, i) in weakLayers" :key="i"><WarnMark :level="2" size="14" />
-              {{ t('mspWeakAt') }} {{ Math.round(l.depthTop) }} cm · {{ [l.grainFormPrimary, l.grainFormSecondary].filter(Boolean).join('/') }}<template
+            <li v-for="(l, i) in weakLayers" :key="i"><WarnMark :level="l.weak ? 2 : 1" size="14" />
+              {{ t(l.weak ? 'mspWeakAt' : 'mspDormantAt') }} {{ Math.round(l.depthTop) }} cm · {{ [l.grainFormPrimary, l.grainFormSecondary].filter(Boolean).join('/') }}<template
                 v-if="l.grainSize?.avg"> {{ l.grainSize.avg }} mm</template> · {{ l.hardness }}</li>
           </ul>
         </template>

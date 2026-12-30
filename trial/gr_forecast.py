@@ -82,10 +82,19 @@ ASPECTS = {a: asg.AZIMUTHS[a] for a in ("N", "E", "S", "W")}
 KEEP_DAYS = 10  # profile days kept after a season run (M1d looks back 8 days from a reading)
 AHEAD_API = "https://api.open-meteo.com/v1/forecast"
 AHEAD_DAYS = 3  # readings today and the 3 days after (author, 2026-12-30: one evaluation a day, more days)
-RULES = "gr-v0"  # signals -> problems, section 2 step 4; named in every forecast row
-PROBLEMS = {"new_snow": ("M5", "M5r"), "wind_slab": ("M4",), "persistent_weak_layers": ("A22", "M6", "M1d"),
+RULES = "gr-v1"  # signals -> problems, section 2 step 4; named in every forecast row
+# gr-v1 (author, 2026-12-30: "when does a weak layer stop being a danger?"): a persistent weak layer
+# (A22's persistent grain with punstable >= 0.77) counts only when it can be triggered and was loaded:
+# PWL, see pwl_state. One that is there but not so is "dormant" (PWLd): shown, not raising the level.
+# gr-v0 counted A22 and M6 anywhere, at any depth, loaded or not.
+PROBLEMS = {"new_snow": ("M5", "M5r"), "wind_slab": ("M4",), "persistent_weak_layers": ("PWL", "M1d"),
             "wet_snow": ("M3c",)}
-HEADLINE = ("M2", "M5", "M5r", "M6", "A22", "M3c")
+HEADLINE = ("M2", "M5", "M5r", "PWL", "M3c")
+AGREE = {"persistent_weak_layers"}  # problems that count only when at least two setups fire them (gr-v1)
+PWL_TOP_CM, PWL_BOTTOM_CM, PWL_DEEP_CM = 20.0, 94.0, 150.0  # its top this deep: the slab on it, the skier's
+# reach (the app's pit rule, profile.js: 18-94 cm, with at least 20 cm of slab), deeper after a heavy load
+LOAD_DAYS, LOAD_CM, DEEP_LOAD_CM = 7, 20.0, 50.0  # loaded: this much new snow on the slope in LOAD_DAYS
+# days (DEEP_LOAD_CM for a layer below PWL_BOTTOM_CM), or wind loading (M4) or rain (>= 3 h) in them
 LEVEL_TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gr_level_v0.json")  # gr_level.py
 
 
@@ -435,10 +444,11 @@ def wetness(lwc: float) -> str:
     return "D" if lwc < TRACE else "M" if lwc < 3 else "W" if lwc < 8 else "V" if lwc < 15 else "S"
 
 
-def caaml_profile(p, when: datetime) -> dict | None:
+def caaml_profile(p, when: datetime, pwl: list | None = None) -> dict | None:
     """One modelled profile as the app's CAAML shape: layers from the surface down (neighbouring
     elements with the same grain forms, hardness and wetness merged), temperatures at layer middles,
-    and the persistent weak layers (A22: persistent grain, punstable >= 0.77) marked."""
+    and the persistent weak layers marked: "weak" when gr-v1 counts them (pwl, per element bottom up:
+    pwl_state's flags), "dormant" when there but not counted. Without pwl, A22's (gr-v0)."""
     import numpy as np
     h = np.asarray(p.get("height", []), dtype=float) if p else np.array([])
     if h.size == 0:
@@ -448,21 +458,26 @@ def caaml_profile(p, when: datetime) -> dict | None:
     rho, temp, lwc, gs, hard = (col(k) for k in ("density", "temperature", "lwc", "grain size (mm)", "hand hardness"))
     codes = p["grain type (Swiss Code F1F2F3)"]
     _h, g, pu = asg.score(p)
-    weak = [bool(asg.is_persistent(g[k]) and np.isfinite(pu[k]) and pu[k] >= asg.PU) for k in range(n)]
+    if pwl is not None and len(pwl) == n:
+        weak = [f == "active" for f in pwl]
+        dormant = [f == "dormant" for f in pwl]
+    else:
+        weak = [bool(asg.is_persistent(g[k]) and np.isfinite(pu[k]) and pu[k] >= asg.PU) for k in range(n)]
+        dormant = [False] * n
     hs = float(h[-1])
     elems = []
     for i in range(n - 1, -1, -1):  # surface first
         bottom = h[i - 1] if i > 0 else 0.0
         f1, f2 = iacs(codes[i])
         elems.append({"top": hs - h[i], "th": h[i] - bottom, "f1": f1, "f2": f2, "hard": hand(hard[i]),
-                      "wet": wetness(float(lwc[i]) if np.isfinite(lwc[i]) else 0.0), "weak": weak[i],
+                      "wet": wetness(float(lwc[i]) if np.isfinite(lwc[i]) else 0.0), "weak": weak[i], "dormant": dormant[i],
                       "gs": float(gs[i]) if np.isfinite(gs[i]) else None,
                       "rho": float(rho[i]) if np.isfinite(rho[i]) else None,
                       "t": float(temp[i]) if np.isfinite(temp[i]) else None})
     merged = []
     for e in elems:
         m = merged[-1] if merged else None
-        same = m and all(m[k] == e[k] for k in ("f1", "f2", "hard", "wet", "weak")) and (
+        same = m and all(m[k] == e[k] for k in ("f1", "f2", "hard", "wet", "weak", "dormant")) and (
             m["gs"] is None or e["gs"] is None or abs(m["gs"] - e["gs"]) < 0.5)
         if not same:
             merged.append({**e, "parts": [e]})
@@ -485,6 +500,8 @@ def caaml_profile(p, when: datetime) -> dict | None:
             layer["density"] = int(round(dens))
         if m["weak"]:
             layer["weak"] = True
+        elif m["dormant"]:
+            layer["dormant"] = True
         layers.append(layer)
         if t is not None:
             temps.append({"depth": round(m["top"] + th / 2, 1), "snowTemp": round(t, 1)})
@@ -560,6 +577,48 @@ def season_row(p: dict, weather: dict, model: str, issued: str, today: date) -> 
             "precip": {str(z): daily_precip(weather[(p["id"], model, z)], today) for z in p["elevations"]}}
 
 
+# ---------------------------------------------------------------- weak layers, gr-v1
+
+def weather_loaded(wx: dict, when: datetime, azi: float) -> bool:
+    """Wind loading on this slope (M4's rule) or rain (>= 3 h) in the LOAD_DAYS days before `when`
+    (72-hour windows ending every 24 h)."""
+    for k in range(LOAD_DAYS - 2):
+        w = asg.weather_signals(wx, when - timedelta(days=k))
+        lee = w["lee"]
+        if (w["snow_mm"] >= asg.SNOW_MM and w["transport_hours"] >= asg.WIND_HOURS and lee is not None
+                and abs((azi - lee + 180.0) % 360.0 - 180.0) <= asg.LEE_HALF):
+            return True
+        if w["rain_hours"] >= 3:
+            return True
+    return False
+
+
+def pwl_state(p, when: datetime, loaded_by_weather: bool) -> dict:
+    """{"active", "dormant", "load_cm", "flags"}: flags per element bottom up, "active" (a weak layer
+    with its top PWL_TOP_CM to PWL_BOTTOM_CM deep, or to PWL_DEEP_CM after DEEP_LOAD_CM, loaded),
+    "dormant" (a weak layer otherwise) or None."""
+    import numpy as np
+    out = {"active": False, "dormant": False, "load_cm": 0.0, "flags": []}
+    if p is None or len(p.get("height", [])) == 0:
+        return out
+    h, g, pu = asg.score(p)
+    hs = float(h[-1])
+    from m1_crust import layers
+    ls = layers(p, when)
+    load = sum(l["bot"] - l["top"] for l in ls if not np.isnan(l["age"]) and l["age"] <= LOAD_DAYS)
+    out["load_cm"] = round(load, 1)
+    for k in range(len(h)):
+        if not (asg.is_persistent(g[k]) and np.isfinite(pu[k]) and pu[k] >= asg.PU):
+            out["flags"].append(None)
+            continue
+        depth = hs - float(h[k])  # its top, below the surface
+        reach = PWL_BOTTOM_CM if load < DEEP_LOAD_CM else PWL_DEEP_CM
+        active = PWL_TOP_CM <= depth <= reach and (load >= LOAD_CM or loaded_by_weather)
+        out["flags"].append("active" if active else "dormant")
+        out["active" if active else "dormant"] = True
+    return out
+
+
 def slope_signals(p: dict, setup: str, sid: str, azi: float, data: dict, days: list[date],
                   profiles: dict | None = None) -> dict:
     """Signals per reading day on the season profiles followed by the forecast run's. With `profiles`
@@ -579,8 +638,11 @@ def slope_signals(p: dict, setup: str, sid: str, azi: float, data: dict, days: l
         s = asg.profile_signals(profs, when, asg.weather_signals(wx, when), azi)
         if s is None:
             continue
+        st = pwl_state(profs.get(when), when, weather_loaded(wx, when, azi)) if s.get("snow") else None
+        if st:
+            s["PWL"], s["PWLd"], s["load7"] = st["active"], st["dormant"] and not st["active"], st["load_cm"]
         if profiles is not None:
-            profiles[d.isoformat()] = caaml_profile(profs.get(when), when)
+            profiles[d.isoformat()] = caaml_profile(profs.get(when), when, st["flags"] if st else None)
         if s.get("snow"):
             s["M1d"] = m1d(profs, when)
             prev = [tmax.get((d - timedelta(days=k)).isoformat()) for k in (1, 2, 3)]
@@ -594,6 +656,7 @@ def slope_signals(p: dict, setup: str, sid: str, azi: float, data: dict, days: l
 def band_problems(sig: dict, p: dict, z: int, day: str, table: dict) -> dict:
     """{setup: {sid: {day: signals}}} -> one band's problems on one day."""
     fired: dict = {k: {} for k in PROBLEMS}
+    dormant: dict = {}  # aspect -> setups with a weak layer there (counted or not)
     headline = False
     ran = set()
     for setup, slopes in sig.items():
@@ -607,16 +670,30 @@ def band_problems(sig: dict, p: dict, z: int, day: str, table: dict) -> dict:
             for ptype, keys in PROBLEMS.items():
                 if any(s.get(k) for k in keys):
                     fired[ptype].setdefault(setup, set()).add(aspect)
+            if s.get("PWLd") or s.get("PWL"):
+                dormant.setdefault(aspect, set()).add(setup)
     problems = []
     for ptype, by_setup in fired.items():
-        if by_setup:
+        if not by_setup:
+            continue
+        if ptype in AGREE:  # gr-v1: only the aspects where two setups or more fire it
+            count = {a: sum(a in v for v in by_setup.values()) for a in ASPECTS}
+            aspects = {a for a, n in count.items() if n >= 2}
+            if not aspects:
+                continue
+            by_setup = {k: v & aspects for k, v in by_setup.items() if v & aspects}
+        else:
             aspects = set().union(*by_setup.values())
-            problems.append({"type": ptype, "aspects": [a for a in ASPECTS if a in aspects],
-                             "setups": len(by_setup), "confidence": "low" if len(by_setup) == 1 else "normal"})
+        problems.append({"type": ptype, "aspects": [a for a in ASPECTS if a in aspects],
+                         "setups": len(by_setup), "confidence": "low" if len(by_setup) == 1 else "normal"})
     cell = cell_key({q["type"]: q["setups"] for q in problems})
+    # Weak layers there but not counted (gr-v1): dormant, or active in one setup only
+    counted = next((set(q["aspects"]) for q in problems if q["type"] == "persistent_weak_layers"), set())
+    dormant_aspects = [a for a in ASPECTS if a in dormant and a not in counted]
     # the estimate is always drawn as low confidence (section 3)
     return {"height_m": z, "danger": estimate(table, cell), "confidence": "low", "estimate": table["version"],
-            "cell": cell, "setups_run": len(ran), "headline": headline, "problems": problems}
+            "cell": cell, "setups_run": len(ran), "headline": headline, "problems": problems,
+            "dormant": dormant_aspects}
 
 
 def forecast(a) -> int:
@@ -777,6 +854,7 @@ def rows_of(result: dict) -> list[dict]:
                 b: {**{k: bands[b][k] for k in keep}, "height_m": bands[b]["height_m"],
                     "setups_total": len(result["setups"]),
                     **({"from_m": bands[b]["from_m"]} if "from_m" in bands[b] else {}),
+                    "dormant": bands[b].get("dormant", []),
                     "problems": [{"type": q["type"], "aspects": q["aspects"], "confidence": q["confidence"]}
                                  for q in bands[b]["problems"]]} for b in bands},
                 **({"snowline": result["snowline"][day]} if day in result.get("snowline", {}) else {})},

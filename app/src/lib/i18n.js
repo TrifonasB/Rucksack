@@ -317,8 +317,10 @@ const T = {
   loading: ['Φόρτωση…', 'Loading…'],
   noProfilesYet: ['Δεν υπάρχουν ακόμη προφίλ του μοντέλου για αυτό το βουνό.', 'No model profiles for this range yet.'],
   profileAt: ['Προφίλ του μοντέλου στις', 'Model profile at'],
-  mspWeak: ['επίμονο αδύναμο στρώμα', 'persistent weak layer'],
-  mspLayering: ['ένδειξη από τη στρωματογραφία', 'sign from the layering'],
+  mspWeak: ['ενεργό επίμονο αδύναμο στρώμα', 'active persistent weak layer'],
+  mspLayering: ['αδρανές αδύναμο στρώμα ή ένδειξη από τη στρωματογραφία', 'dormant weak layer, or a sign from the layering'],
+  mspDormantAt: ['Αδρανές αδύναμο στρώμα στα', 'Dormant weak layer at'],
+  fcDormant: ['Αδρανές αδύναμο στρώμα (δεν ανεβάζει τον κίνδυνο)', 'Dormant weak layer (not raising the level)'],
   mspWeakAt: ['Επίμονο αδύναμο στρώμα στα', 'Persistent weak layer at'],
   mspNoSnow: ['Χωρίς χιόνι σε αυτό το σημείο.', 'No snow at this point.'],
   // A pit beside the model (components/ProfileCompare.vue, lib/modelMatch.js)

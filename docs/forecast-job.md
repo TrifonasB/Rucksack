@@ -105,11 +105,18 @@ Not yet done: the restart test of section 4.
 4. **Signals → problems** (A1). This mapping is fixed before the first run and written into the job:
    - M5 or M5r → new snow;
    - M4 → wind slab;
-   - A-22, M6 or M1d → persistent weak layers;
+   - A-22, M6 or M1d → persistent weak layers (rules gr-v0; changed in gr-v1, below);
    - M3c → wet snow;
    - gliding snow: none yet.
 
    A problem's aspects are the slopes it fired on, in any setup. Confidence is "low" when only one setup fires.
+
+   **Rules gr-v1 (author, 2026-12-30: "when does a weak layer stop being a danger?").** Under gr-v0 a weak layer (persistent grain, punstable ≥ 0.77, A-22) counted at any depth, loaded or not, and one setup was enough, so the shallow, faceted early-season snowpack flagged every range. In gr-v1 it counts (signal PWL) only when all hold:
+   - its top is 20–94 cm below the surface: a slab on it, within a skier's reach (the app's pit rule, profile.js: 18–94 cm). Down to 150 cm after 50 cm or more of new snow;
+   - it was loaded in the last 7 days: 20 cm or more of new snow on the slope, wind loading on the slope (M4's rule) or 3 hours of rain;
+   - two setups or more find it on that aspect (the problem keeps only those aspects).
+
+   A weak layer that is there but fails these is **dormant** (PWLd): named in the expected snowpack (yellow mark) and on the range sheet ("dormant weak layer", per band, `dormant` aspects), not raising the level. PWL replaces A-22 and M6 in the headline too; M1d is unchanged. The level table (`gr_level_v0.json`) was built from the European signals under gr-v0 and is kept: its persistent cells now fire less often. `gr_level.py` cannot rebuild it under gr-v1 until the European runs compute PWL. The thresholds are a start, to be judged against the testers' reports (`forecast_checks`).
 5. **Writer.** One `forecasts` row per range: `bands` as in migration 0011, `model` naming the frozen setup and the run date. Valid from 06:00 local to the next day's 06:00.
 6. **Log.** Every run's signals kept on disk, as D-14 requires ("what Rucksack said each day, with the rules version"). Profiles xz-compressed, as now.
 7. **App change** (A1 only): a band may have problems and no level; the map's neutral "can't be ruled out" tint; wording from model-testing.md ("its silence is the informative part").

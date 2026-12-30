@@ -724,6 +724,8 @@ async function newReport() {
           <span :class="['fc-level', { low: row.b.confidence === 'low' }]" :style="{ '--lvl': DANGER_COLORS[row.b.danger] }">{{ row.b.danger }}</span>
           <div class="fc-band-text">
             <b>{{ row.label }}</b> · {{ t(`dl_${row.b.danger}`) }}<template v-if="row.b.estimate"> · {{ t('fcEstimate') }}</template><template v-else-if="row.b.confidence === 'low'"> · {{ t('fcLowConf') }}</template>
+            <!-- Weak layers there but not raising the level (rules gr-v1): not loaded lately, or out of reach -->
+            <span v-if="row.b.dormant?.length" class="fc-dormant">{{ t('fcDormant') }} · {{ row.b.dormant.join(' ') }}</span>
             <!-- A setup that did not run (stopped early, or its forecast ends sooner) is named, not hidden -->
             <span v-if="row.b.setups_run < (row.b.setups_total ?? 3)" class="fc-setups">
               <Icon name="alert" size="12" />{{ row.b.setups_run }} {{ t('fcSetupsOf') }} {{ row.b.setups_total ?? 3 }} {{ t('fcSetups') }}</span>
