@@ -20,15 +20,17 @@ foreach ($name in 'RUCKSACK_SUPABASE_URL', 'RUCKSACK_SUPABASE_SERVICE_KEY') {
   }
 }
 
-function Invoke-Step($label, [string[]]$arguments) {
+function Invoke-Step($label, [string]$arguments) {
   "$(Get-Date -Format s) $label" | Out-File -Append -Encoding utf8 $log
-  & $py gr_forecast.py @arguments *>> $log
+  # Through cmd: Windows PowerShell 5.1 would re-encode the output as UTF-16 and turn every line
+  # Python writes to stderr (warnings) into an error that stops the script
+  cmd /c "`"$py`" gr_forecast.py $arguments >> `"$log`" 2>&1"
   if ($LASTEXITCODE -ne 0) {
     "$(Get-Date -Format s) $label FAILED (exit $LASTEXITCODE)" | Out-File -Append -Encoding utf8 $log
     exit $LASTEXITCODE
   }
 }
 
-Invoke-Step 'season run' @('season', '--workers', '4')
-Invoke-Step 'forecast' @('forecast', '--workers', '4', '--write')
+Invoke-Step 'season run' 'season --workers 4'
+Invoke-Step 'forecast' 'forecast --workers 4 --write'
 "$(Get-Date -Format s) done" | Out-File -Append -Encoding utf8 $log
