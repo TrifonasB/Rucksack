@@ -860,6 +860,24 @@ Read: the field rules fire on very few quiet days but miss a third to two-thirds
 - **A**, the 8 Apennine regions only: 2021-25 from the stored signals (`runs/eu/model`, sets 1, 9d, 9e, 7; sets 3 and 10 are n/a there), and 2025-26 slope by slope (`runs/eu/model-perslope`, all six sets).
 - **B**, the 11 unseen regions: 2025-26 slope by slope (`runs/eu/model-holdout`, all six sets).
 
+**Holdout results (scored once, 2026-12-30; [`trial/eu_sets.py`](../trial/eu_sets.py) `--only-apennines` / `--points`).** Level 3+ / level 4+ / level 1 flagged (%), day counts in brackets; ✓ = passes the final rule.
+
+| Set | A, Apennines 2021-26, stored signals | A, Apennines 2025-26, slope by slope | B, unseen regions 2025-26 |
+|---|---|---|---|
+| 1. Ours, frozen | 77.7 / 100 / 46.9 (488/628, 19/19, 499/1064) | 72.1 / 100 / 52.6 (209/290, 13/13, 120/228) | 88.2 / 100 / 56.1 (246/279, 20/20, 275/490) |
+| 9d. Loaded weak layer + wind + warming | 71.3 / 100 / 36.7 | 68.3 / 100 / 32.5 | 84.9 / 100 / 37.1 |
+| 9e. 9d + basal weak layer | 74.2 / 100 / 42.8 | 69.3 / 100 / 46.1 | 88.9 / 100 / 48.2 |
+| 10. gr-v1 headline | n/a | 66.2 / 100 / 25.0 | 73.1 / 100 / 28.6 |
+| 3. AVAPRO as shipped | n/a | 97.6 / 100 / 72.8 | **98.6 / 100 / 63.7 ✓** (275/279, 20/20, 312/490) |
+| 7. M5 only | 26.1 / 78.9 / 4.3 | 27.9 / 76.9 / 7.0 | 29.4 / 85.0 / 7.1 |
+
+Read:
+- **Our rules carry over worse than they tuned.** Ours drops from 92 % of level-3+ days on the tuning regions to 88 % on the unseen regions and 72-78 % in the Apennines; the low-alarm hybrids drop with it. The Apennines are the closest of the European ranges to the Greek ones (low, Mediterranean, short snow seasons), so this is the result that matters most for Greece.
+- **AVAPRO as shipped is the only set that holds up.** It catches 98-99 % of level-3+ days in both holdouts and passes the final rule on the unseen regions; in the Apennines it misses only rule 3 (72.8 % level-1 alarms against ⅔ of 97.6 = 65.1 %). On the tuning regions 2025-26 it was 96.5 / 100 / 67.5 (go / no-go).
+- **gr-v1's headline misses a quarter to a third of level-3+ days** off the tuning regions (66-73 %).
+- Level 4+ is caught by every set but M5 alone, on few days (13-20).
+- Limits: the Apennine 2025-26 and unseen-region samples are small (279-290 level-3+ region-days); the unseen regions share the 2025-26 weather with seen neighbours.
+
 ### Rule sets to compare (fixed 2026-12-30, user: "find the best rule set", before any of the new sets is scored)
 
 Every set is scored the same way: a region-day is flagged when any rule of the set fires on any slope-point in any setup, judged by the final rule (level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+). The best set is the one that passes; if none passes, the one with the highest level-3+ rate whose level-1 rate is no higher, and the reverse (as the go / no-go). Tuning scores are 2021-24 without the Apennines (holdout A); 2025-26 is reported as a second look, labelled "seen"; holdouts A and B are scored once at the end.

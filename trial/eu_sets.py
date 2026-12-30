@@ -131,7 +131,10 @@ def cell(rows: list, ks: tuple, seasons: list[int], dp: int = 0) -> str:
     fh = es.final_headline(rows, ks)
     if not fh["n3"][1]:
         return "-"
-    return f"{fh['h3']:.{dp}f} / {fh['h4']:.{dp}f} / {fh['l1']:.{dp}f}{' ✓' if fh['pass'] else ''}"
+    out = f"{fh['h3']:.{dp}f} / {fh['h4']:.{dp}f} / {fh['l1']:.{dp}f}{' ✓' if fh['pass'] else ''}"
+    if dp:  # pooled: the day counts behind the rates
+        out += " ({}/{}, {}/{}, {}/{})".format(*fh["n3"], *fh["n4"], *fh["n1"])
+    return out
 
 
 def main() -> int:
