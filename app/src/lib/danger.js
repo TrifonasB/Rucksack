@@ -1,7 +1,8 @@
 // The danger forecast under test (O-19, testing phase; table in supabase/migrations/…_forecasts.sql).
 // Signed-in testers only: the table is readable by signed-in users and nobody else.
 // Design (author, 2026-12-30): a band per model point (two or three, by height); problems on 4 aspects
-// (N, E, S, W); a low-confidence level is drawn hatched, not as a range such as "2–3".
+// (N, E, S, W); one level, not a range such as "2–3". Low confidence is not drawn (author, 2026-12-30:
+// no hatching while every forecast is low confidence); the range sheet's status line says it.
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
 import { supabase } from './supabase.js'
 
@@ -57,7 +58,7 @@ export function slopeBands(slopes) {
   return list.reverse()
 }
 
-/** What the map shows for a range: its highest level, hatched when that band's confidence is low. */
+/** A range's highest level, and whether that band's confidence is low. */
 export function mapLevel(f) {
   const bands = BAND_KEYS.map((k) => f.bands?.[k]).filter((b) => b?.danger)
   if (!bands.length) return null

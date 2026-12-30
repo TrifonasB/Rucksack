@@ -155,7 +155,9 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 /* The range drawer (author, 2026-12-30): over the 3D view, pulled down to its head (PEEK_PX in
    MainMap.vue), pulled up to the full panel. No backdrop: the map stays in use. */
 .range-drawer { padding-top: 0; transition: max-height .25s ease; box-shadow: 0 -4px 16px rgba(0,0,0,.35); }
-.range-drawer.peek { max-height: 104px; overflow: hidden; }
+.range-drawer.peek { max-height: 84px; overflow: hidden; }
+.range-drawer.peek.peek-fc { max-height: 140px; }
+.range-drawer.peek > :not(.drawer-top):not(.rs-summary) { visibility: hidden; }
 .drawer-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; gap: 4px;
   margin: 0 -14px 4px; padding: 0 8px 0 14px; background: var(--bg); }
 .drawer-pull { position: absolute; left: 0; right: 0; top: 0; height: 18px; border: 0; background: transparent; padding: 7px 0 0; cursor: pointer; }
@@ -163,14 +165,14 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .drawer-title { flex: 1; min-width: 0; padding-top: 18px; cursor: pointer; }
 .drawer-title h1 { margin: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drawer-top .icon-btn { margin-top: 14px; position: relative; }
-.fc-mini { display: inline-flex; width: 20px; height: 20px; font-size: var(--fs-2xs); margin-right: 3px; vertical-align: middle; }
 /* The range under the view, while no panel is open: above the + New report button */
 .here-chip { position: absolute; z-index: 1000; left: 50%; transform: translateX(-50%); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 56px);
   display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 19px;
   border: 1px solid var(--line); background: rgba(11, 29, 46, .9); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600;
   cursor: pointer; max-width: calc(100% - 120px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Over the pulled-down range drawer (104 px), above the map's own controls' row */
-.here-chip.over-drawer { z-index: 1300; bottom: 116px; border-color: var(--accent); }
+/* Over the pulled-down range drawer (84 px, 140 px with the forecast's row) */
+.here-chip.over-drawer { z-index: 1300; bottom: 96px; border-color: var(--accent); }
+.here-chip.over-drawer.over-fc { bottom: 152px; }
 /* A report in full, over the map or the review list */
 .obs-sheet { max-height: 85vh; padding-top: 6px; }
 .sheet-fixed, .sheet-backdrop.sheet-fixed { position: fixed; }
@@ -553,7 +555,6 @@ a.acct-row { text-decoration: none; }
 .save-bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width .2s; }
 .save-note { color: var(--danger); }
 /* The danger forecast under test, in the range sheet */
-.fc-block { margin: 8px 0 12px; }
 .fc-test { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: var(--fs-sm); color: var(--accent); font-weight: 600; }
 /* Keys for the pit-beside-model lines (ProfileCompare) */
 .cmp-key { display: inline-block; width: 16px; height: 0; border-top: 3px solid #2e7d32; vertical-align: middle; margin-right: 4px; }
@@ -562,20 +563,42 @@ a.acct-row { text-decoration: none; }
 .fc-days button { flex-shrink: 0; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line);
   background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); text-transform: capitalize; }
 .fc-days button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
-.fc-band { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); }
-.fc-level { flex-shrink: 0; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: var(--fs-md); color: #15202b; background: var(--lvl); }
-/* Low confidence: the level hatched, as on the map */
-.fc-level.low { background: repeating-linear-gradient(135deg, var(--lvl) 0 5px, rgba(255, 255, 255, .85) 5px 8px); }
-.fc-band-text { flex: 1; min-width: 0; font-size: var(--fs-sm); }
-.fc-dormant { display: block; margin-top: 4px; color: var(--muted); font-size: var(--fs-sm); }
-.fc-setups { display: flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--warn, #e0a030); font-size: var(--fs-sm); }
-.fc-problems { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.fc-problems li { display: flex; align-items: center; gap: 6px; }
-.fc-rose { width: 22px; height: 22px; flex-shrink: 0; }
-.fc-rose path { fill: transparent; stroke: var(--muted); stroke-width: 1; }
-.fc-rose path.on { fill: var(--accent); stroke: var(--accent); }
 .fc-note { font-size: var(--fs-sm); margin: 6px 0 0; }
+/* The range sheet (redesign 2026-12-30): how dangerous, where, why; no hatching (author: every forecast
+   is low confidence for now, so the status line says it once) */
+.rs-block { display: flex; flex-direction: column; gap: 16px; margin: 4px 0 16px; }
+.rs-level { flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: var(--fs-xl); color: #111; background: var(--lvl); }
+.rs-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rs-text > span { color: var(--muted); font-size: var(--fs-sm); }
+.rs-text em { font-style: normal; color: #ff9900; font-weight: 600; }
+.rs-summary { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px;
+  background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rs-summary > svg { color: var(--muted); }
+.rs-days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--panel); }
+.rs-days button { min-height: 46px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit;
+  font-size: var(--fs-sm); text-transform: capitalize; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; }
+.rs-days button.on { background: var(--line); color: var(--text); font-weight: 700; }
+.rs-days i { width: 18px; height: 4px; border-radius: 2px; }
+.rs-bands { display: flex; flex-direction: column; gap: 2px; border-radius: 12px; overflow: hidden; }
+.rs-band { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--panel); }
+.rs-problems { list-style: none; margin: 0; padding: 0; }
+.rs-problems li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rs-rose { width: 40px; height: 40px; flex-shrink: 0; }
+.rs-rose path { fill: var(--line); }
+.rs-rose path.on { fill: #ff9900; }
+.rs-note { margin: 0; font-size: var(--fs-sm); }
+.rs-status { display: flex; align-items: center; gap: 6px; margin: -4px 0 0; color: var(--muted); font-size: var(--fs-xs); }
+.rs-status svg { flex-shrink: 0; }
+.rs-actions { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
+.rs-actions .hint { margin: 0; }
+.rs-main { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; text-decoration: none; }
+.rs-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rs-row .btn-sm { width: 100%; min-height: 46px; }
+.rs-h2 { font-size: var(--fs-md); margin: 16px 0 2px; }
+.rs-report { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line);
+  background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rs-when { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
 
 /* Report location map (O-21) */
 .locmap { position: relative; height: 230px; border-radius: 16px; overflow: hidden; margin: 4px 0 6px; }

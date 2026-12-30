@@ -18,6 +18,7 @@ import { downloadFile, exportObservation } from '../lib/report.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
 import { avatarError, avatarUrl, displayName, initials } from '../lib/user.js'
 import Icon from '../components/Icon.vue'
+import ProblemIcon from '../components/ProblemIcon.vue'
 import GoogleSignIn from '../components/GoogleSignIn.vue'
 import ObservationDetail from '../components/ObservationDetail.vue'
 import { aspectName } from '../lib/terrain.js'
@@ -186,13 +187,15 @@ const rangeObs = () => (range.value ? observations.value.filter((o) => inRange(r
 // pulled down to its first lines. 3D is turned on for the visit only (not remembered): a 2D choice
 // stays the default. Older outline files have no summit: the whole range.
 const PEAK_ZOOM = 13
-const PEEK_PX = 104 // the pulled-down drawer's height, kept clear at the bottom of the view
+// The pulled-down drawer's height, kept clear at the bottom of the view: its head, plus the forecast's
+// one-line summary when there is one (style.css .peek, .peek.peek-fc)
+const PEEK_PX = 84, PEEK_FC_PX = 140
 const rangeOpen = ref(false) // the drawer pulled up
 function focusRange() {
   if (!is3d.value) { is3d.value = true; setMap3d(map, true, { remember: false, tilt: 0 }); label3d() }
   rangeOpen.value = false
   const peak = range.value.properties.summit
-  const padding = { top: 40, bottom: PEEK_PX, left: 20, right: 20 }
+  const padding = { top: 40, bottom: nowForecast(range.value) ? PEEK_FC_PX : PEEK_PX, left: 20, right: 20 }
   if (peak) map.flyTo({ center: peak, zoom: PEAK_ZOOM, pitch: 55, padding, duration: 2200 })
   else map.fitBounds(featureBounds(range.value), { padding, pitch: 55 })
   map.once('moveend', (e) => { if (!e.originalEvent) orbit() })
@@ -367,7 +370,7 @@ async function drawRanges() {
 }
 // The danger forecast under test (lib/danger.js): signed-in testers only (O-19, testing phase). Painted
 // ground by ground from the elevation tiles (overlays.js `danger`): each band's level (two or three a range,
-// one per model point), on the problems' aspects only, striped when the confidence is low, only on the snow;
+// one per model point), on the problems' aspects only, not hatched, only on the snow;
 // translucent, over the snow and the glow, under water, contours, roads and labels.
 const forecasts = ref(new Map())
 // The map shows the first day (now); the range sheet lets the day be chosen
@@ -402,6 +405,27 @@ const fmtWhen = (iso) => new Date(iso).toLocaleString(lang.value === 'en' ? 'en-
 // One row per band, highest first, named by its model point's height (author, 2026-12-30: no "above /
 // below 1800", just the computed elevation)
 const bandRows = (fc) => forecastBands(fc.bands).map(({ k, b, height }) => ({ k, b, label: height ? `${height} m` : '?' }))
+// The range sheet (redesign 2026-12-30): the worst band first, each problem once with its heights and
+// aspects, and one line on the forecast's status
+const worstBand = (fc) => bandRows(fc).reduce((a, r) => (!a || r.b.danger > a.b.danger ? r : a), null)
+function problemRows(fc) {
+  const rows = bandRows(fc)
+  const by = new Map()
+  for (const r of rows) {
+    for (const p of r.b.problems || []) {
+      const q = by.get(p.type) || { type: p.type, heights: [], aspects: new Set() }
+      q.heights.push(r.label)
+      ;(p.aspects || []).forEach((a) => q.aspects.add(a))
+      by.set(p.type, q)
+    }
+  }
+  return [...by.values()].map((q) => ({ ...q, aspects: ASPECTS4.filter((a) => q.aspects.has(a)),
+    where: q.heights.length === rows.length && rows.length > 1 ? t('fcAllHeights') : q.heights.join(', ') }))
+}
+const fewerSetups = (fc) => bandRows(fc).reduce((m, r) => Math.min(m, r.b.setups_run ?? 3), 3)
+const setupsTotal = (fc) => bandRows(fc).reduce((m, r) => Math.max(m, r.b.setups_total ?? 3), 0) || 3
+const fmtUntil = (iso) => new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
+  { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Athens' })
 
 watch(lang, (l) => {
   if (!map) return
@@ -619,7 +643,7 @@ async function newReport() {
     <!-- The range under the view, one tap away: while no panel is open, and over the pulled-down drawer
          once the map has been moved to another range (author, 2026-12-30) -->
     <button v-if="hereRange && (!sheet || (sheet === 'range' && !rangeOpen && hereRange !== range))" type="button"
-      :class="['here-chip', { 'over-drawer': sheet === 'range' }]" @click="openRange(hereRange)">
+      :class="['here-chip', { 'over-drawer': sheet === 'range', 'over-fc': sheet === 'range' && range && forecastOf(range) }]" @click="openRange(hereRange)">
       <Icon name="mountain" size="16" /><template v-if="sheet === 'range'">{{ t('goToRange') }}&nbsp;</template>{{ rangeName(hereRange, lang) }}<Icon name="chevronUp" size="16" />
     </button>
 
@@ -697,73 +721,88 @@ async function newReport() {
       <p class="hint">{{ t('ovNote') }}</p>
     </div>
 
-    <div v-if="sheet === 'range' && range" :class="['sheet', 'range-drawer', { peek: !rangeOpen }]">
+    <!-- The range sheet (redesign 2026-12-30): how dangerous, where, why. Pulled down: the name and the
+         worst band in one row. Pulled up: the days, one row per height, each problem once, the actions,
+         the reports. -->
+    <div v-if="sheet === 'range' && range" :class="['sheet', 'range-drawer', { peek: !rangeOpen, 'peek-fc': !rangeOpen && forecastOf(range) }]">
       <div class="drawer-top" @touchstart.passive="drawerTouchStart" @touchend="drawerTouchEnd">
         <button type="button" class="drawer-pull" :aria-expanded="rangeOpen" :aria-label="rangeOpen ? t('showLess') : t('showMore')"
           @click="rangeOpen = !rangeOpen"><span class="sheet-grab"></span></button>
         <div class="drawer-title" @click="rangeOpen = !rangeOpen">
           <h1>{{ rangeName(range, lang) }}</h1>
-          <p class="hint">{{ t('summitApprox') }} {{ range.properties.summit_m }} m · {{ range.properties.area_km2 }} km²
-            <template v-if="forecastOf(range)"> · <span v-for="row in bandRows(forecastOf(range))" :key="row.k"
-              :class="['fc-level', 'fc-mini', { low: row.b.confidence === 'low' }]" :style="{ '--lvl': DANGER_COLORS[row.b.danger] }">{{ row.b.danger }}</span></template></p>
+          <p v-if="rangeOpen" class="hint">{{ t('summit') }} {{ range.properties.summit_m }} m</p>
         </div>
         <button class="icon-btn" :aria-label="t('close')" @click="closeRange"><Icon name="close" /></button>
       </div>
-      <!-- The forecast under test (signed-in testers): two or three bands, the problems on 4 aspects -->
-      <section v-if="forecastOf(range)" class="fc-block">
-        <p class="fc-test"><Icon name="alert" size="14" />{{ t('fcUnderTest') }}</p>
-        <div v-if="forecastDays(range).length > 1" class="fc-days" role="tablist">
-          <button v-for="(d, i) in forecastDays(range)" :key="d.valid_from" role="tab"
-            :aria-selected="Math.min(fcDay, forecastDays(range).length - 1) === i"
-            :class="{ on: Math.min(fcDay, forecastDays(range).length - 1) === i }" @click="fcDay = i">
-            {{ i === 0 ? t('fcToday') : fmtFcDay(d.valid_from) }}
-          </button>
-        </div>
-        <p class="hint">{{ t('fcValid') }} {{ fmtWhen(forecastOf(range).valid_from) }} – {{ fmtWhen(forecastOf(range).valid_to) }}</p>
-        <div v-for="row in bandRows(forecastOf(range))" :key="row.k" class="fc-band">
-          <span :class="['fc-level', { low: row.b.confidence === 'low' }]" :style="{ '--lvl': DANGER_COLORS[row.b.danger] }">{{ row.b.danger }}</span>
-          <div class="fc-band-text">
-            <b>{{ row.label }}</b> · {{ t(`dl_${row.b.danger}`) }}<template v-if="row.b.estimate"> · {{ t('fcEstimate') }}</template><template v-else-if="row.b.confidence === 'low'"> · {{ t('fcLowConf') }}</template>
-            <!-- Weak layers there but not raising the level (rules gr-v1): not loaded lately, or out of reach -->
-            <span v-if="row.b.dormant?.length" class="fc-dormant">{{ t('fcDormant') }} · {{ row.b.dormant.join(' ') }}</span>
-            <!-- A setup that did not run (stopped early, or its forecast ends sooner) is named, not hidden -->
-            <span v-if="row.b.setups_run < (row.b.setups_total ?? 3)" class="fc-setups">
-              <Icon name="alert" size="12" />{{ row.b.setups_run }} {{ t('fcSetupsOf') }} {{ row.b.setups_total ?? 3 }} {{ t('fcSetups') }}</span>
-            <ul v-if="row.b.problems?.length" class="fc-problems">
-              <li v-for="p in row.b.problems" :key="p.type">
-                <svg class="fc-rose" viewBox="0 0 24 24" role="img" :aria-label="(p.aspects || []).join(', ')">
-                  <path v-for="(a, i) in ASPECTS4" :key="a" :d="'M12 12 L5 5 A10 10 0 0 1 19 5 Z'" :transform="`rotate(${i * 90} 12 12)`"
-                    :class="{ on: (p.aspects || []).includes(a) }" />
-                </svg>
-                {{ t(`prob_${p.type}`) }}<small v-if="p.aspects?.length" class="muted"> · {{ p.aspects.join(' ') }}</small>
-              </li>
-            </ul>
+      <template v-if="forecastOf(range)">
+        <!-- Pulled down: the worst band of the chosen day -->
+        <button v-if="!rangeOpen" type="button" class="rs-summary" @click="rangeOpen = true">
+          <span class="rs-level" :style="{ '--lvl': DANGER_COLORS[worstBand(forecastOf(range)).b.danger] }">{{ worstBand(forecastOf(range)).b.danger }}</span>
+          <span class="rs-text">
+            <b>{{ t(`dl_${worstBand(forecastOf(range)).b.danger}`) }} {{ t('fcAt') }} {{ worstBand(forecastOf(range)).label }}</b>
+            <span>{{ problemRows(forecastOf(range)).map((p) => t(`prob_${p.type}`)).join(' · ') || t('fcNoProblem') }}</span>
+          </span>
+          <Icon name="chevronUp" size="20" />
+        </button>
+        <section v-else class="rs-block">
+          <!-- The days, each with its highest level -->
+          <div v-if="forecastDays(range).length > 1" class="rs-days" role="tablist">
+            <button v-for="(d, i) in forecastDays(range)" :key="d.valid_from" type="button" role="tab"
+              :aria-selected="Math.min(fcDay, forecastDays(range).length - 1) === i"
+              :class="{ on: Math.min(fcDay, forecastDays(range).length - 1) === i }" @click="fcDay = i">
+              {{ i === 0 ? t('fcToday') : fmtFcDay(d.valid_from) }}
+              <i :style="{ background: DANGER_COLORS[mapLevel(d)?.danger] || 'transparent' }"></i>
+            </button>
           </div>
-        </div>
-        <p v-if="lang === 'en' ? forecastOf(range).note_en : forecastOf(range).note_el" class="fc-note">{{ lang === 'en' ? forecastOf(range).note_en : forecastOf(range).note_el }}</p>
-      </section>
+          <!-- One row per model height, highest first -->
+          <div class="rs-bands">
+            <div v-for="row in bandRows(forecastOf(range))" :key="row.k" class="rs-band">
+              <span class="rs-level" :style="{ '--lvl': DANGER_COLORS[row.b.danger] }">{{ row.b.danger }}</span>
+              <span class="rs-text"><b>{{ t(`dl_${row.b.danger}`) }}</b><span>{{ row.label }}</span></span>
+              <ProblemIcon v-for="p in row.b.problems || []" :key="p.type" :type="p.type" />
+            </div>
+          </div>
+          <!-- Each problem once: its heights and aspects -->
+          <ul v-if="problemRows(forecastOf(range)).length" class="rs-problems">
+            <li v-for="p in problemRows(forecastOf(range))" :key="p.type">
+              <svg class="rs-rose" viewBox="0 0 24 24" role="img" :aria-label="p.aspects.join(', ')">
+                <path v-for="(a, i) in ASPECTS4" :key="a" d="M12 12 L5 5 A10 10 0 0 1 19 5 Z" :transform="`rotate(${i * 90} 12 12)`"
+                  :class="{ on: p.aspects.includes(a) }" />
+              </svg>
+              <span class="rs-text"><b>{{ t(`prob_${p.type}`) }}</b><span>{{ p.where }}<template v-if="p.aspects.length"> · {{ p.aspects.join(' ') }}</template></span></span>
+            </li>
+          </ul>
+          <p v-if="lang === 'en' ? forecastOf(range).note_en : forecastOf(range).note_el" class="rs-note">{{ lang === 'en' ? forecastOf(range).note_en : forecastOf(range).note_el }}</p>
+          <!-- The forecast's status, once: under test, until when, and fewer models when some did not run -->
+          <p class="rs-status"><Icon name="info" size="14" />{{ t('fcUnderTest') }} · {{ t('fcUntil') }} {{ fmtUntil(forecastOf(range).valid_to) }}<template
+            v-if="fewerSetups(forecastOf(range)) < setupsTotal(forecastOf(range))"> · {{ fewerSetups(forecastOf(range)) }} {{ t('fcSetupsOf') }} {{ setupsTotal(forecastOf(range)) }} {{ t('fcSetups') }}</template></p>
+        </section>
+      </template>
       <p v-else-if="!session" class="r-note"><Icon name="user" size="16" />{{ t('dangerSignIn') }}</p>
       <p v-else class="r-note"><Icon name="clock" size="16" />{{ t('noRatingYet') }} — {{ t('noRatingWhy') }}</p>
-      <router-link v-if="session && range.properties.model" :to="`/snowpack/${range.properties.id}`" class="btn-sm wide-sm r-gap">
-        <Icon name="pit" size="16" />{{ t('expectedSnowpack') }}</router-link>
-      <button class="btn-sm wide-sm r-gap" @click="focusRange"><Icon name="expand" size="16" />{{ t('zoomToRange') }}</button>
-      <button class="btn-sm wide-sm r-gap save-range" :disabled="!!saving" @click="saveThisRange">
-        <Icon name="download" size="16" />
-        <template v-if="saving?.id === range.properties.id">{{ t('saving') }} {{ saving.total ? Math.round((saving.done / saving.total) * 100) : 0 }}%</template>
-        <template v-else>{{ savedInfo ? t('saveAgain') : t('saveRange') }}</template>
-        <i v-if="saving?.id === range.properties.id" class="save-bar" :style="{ width: `${saving.total ? (saving.done / saving.total) * 100 : 0}%` }"></i>
-      </button>
-      <p v-if="saveNote" class="hint save-note">{{ saveNote }}</p>
-      <p v-else-if="savedInfo && !saving" class="hint">{{ t('savedOn') }} {{ fmtDay(savedInfo.at) }} · {{ fmtMB(savedInfo.bytes) }} · {{ t('savedWhat') }}</p>
-      <p v-else-if="!saving" class="hint">{{ t('saveRangeWhy') }}</p>
-      <h2>{{ t('recentObs') }} ({{ t(period) }})</h2>
+      <div class="rs-actions">
+        <router-link v-if="session && range.properties.model" :to="`/snowpack/${range.properties.id}`" class="btn rs-main">
+          <Icon name="pit" size="18" />{{ t('expectedSnowpack') }}</router-link>
+        <div class="rs-row">
+          <button type="button" class="btn-sm" @click="focusRange"><Icon name="expand" size="16" />{{ t('zoomToRange') }}</button>
+          <button type="button" class="btn-sm save-range" :disabled="!!saving" @click="saveThisRange">
+            <Icon name="download" size="16" />
+            <template v-if="saving?.id === range.properties.id">{{ saving.total ? Math.round((saving.done / saving.total) * 100) : 0 }}%</template>
+            <template v-else>{{ savedInfo ? t('saveAgain') : t('saveForOffline') }}</template>
+            <i v-if="saving?.id === range.properties.id" class="save-bar" :style="{ width: `${saving.total ? (saving.done / saving.total) * 100 : 0}%` }"></i>
+          </button>
+        </div>
+        <p v-if="saveNote" class="hint save-note">{{ saveNote }}</p>
+        <p v-else-if="savedInfo && !saving" class="hint">{{ t('savedOn') }} {{ fmtDay(savedInfo.at) }} · {{ fmtMB(savedInfo.bytes) }}</p>
+      </div>
+      <h2 class="rs-h2">{{ t('rangeReports') }}, {{ t(period) }}</h2>
       <p v-if="!rangeObs().length" class="hint">{{ t('nothingHere') }}</p>
-      <button v-for="o in rangeObs()" :key="o.id" type="button" class="card card-btn" @click="openObs(o)">
-        <strong>{{ o.kind === 'pit' ? t('pitTests') : t('conditions') }}</strong> · {{ when(o.observed_at) }}
-        <div class="meta">{{ o.elevation_m ?? '–' }} m · {{ o.slope_deg ?? '–' }}° · {{ aspectName(o.aspect_deg) }}
-          <template v-if="(o.signs || []).some((s) => s !== 'none') || o.avalanches?.length"> · ⚠</template></div>
+      <button v-for="o in rangeObs()" :key="o.id" type="button" class="rs-report" @click="openObs(o)">
+        <span class="rs-text"><b>{{ o.kind === 'pit' ? t('pitTests') : t('conditions') }}<template
+          v-if="(o.signs || []).some((s) => s !== 'none') || o.avalanches?.length"> <em>· {{ t('warningSigns') }}</em></template></b>
+          <span>{{ o.elevation_m ?? '–' }} m · {{ aspectName(o.aspect_deg) }} · {{ o.slope_deg ?? '–' }}°</span></span>
+        <span class="rs-when">{{ when(o.observed_at) }}</span>
       </button>
-      <p class="hint">{{ t('outlineDraft') }}</p>
     </div>
     <div v-if="sheet === 'obs' && obsOpen" class="sheet obs-sheet">
       <div class="sheet-bar">

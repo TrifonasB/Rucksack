@@ -176,7 +176,8 @@ function rangeMask(z, x, y, size) {
 // The danger forecast under test, ground by ground (author, 2026-12-30: "different estimates per aspect
 // and elevation"; "the danger stays on the snow, the snow shows under it"): each pixel of a range takes
 // its band's level (the band its height falls in: two or three per range) in the EAWS colour, on the aspects
-// where that band's problems are and nowhere else, white stripes when the level's confidence is low.
+// where that band's problems are and nowhere else. No stripes for low confidence (author, 2026-12-30:
+// "drop hatching"; every forecast is low confidence for now, and the range sheet says so once).
 // Only on the snow when a snowline map is loaded (no snow, no avalanche danger). Translucent, over the
 // snow. Set by the main map (setDangerRanges) for signed-in testers.
 let dangerRanges = null
@@ -190,7 +191,7 @@ export function setDangerRanges(ranges) {
     const rings = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map((p) => p[0])
     const pts = rings.flat()
     return { rings,
-      bands: bands.map(({ from, b }) => ({ from: from ?? -Infinity, danger: b.danger, low: b.confidence === 'low',
+      bands: bands.map(({ from, b }) => ({ from: from ?? -Infinity, danger: b.danger,
         aspects: new Set((b.problems || []).flatMap((q) => q.aspects || [])) })),
       bbox: [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])),
         Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))] }
@@ -230,7 +231,6 @@ const PAINTERS = {
     const g = snowGrid
     const lons = new Float64Array(size)
     for (let c = 0; c < size; c++) lons[c] = ((x + (c + 0.5) / size) / n) * 360 - 180
-    const stripe = 2 // stripe width in tile pixels (low confidence): fine, as the hatch on the level badges
     gradient(blur(h, size, 1), size, z, y, (i, slope, aspect) => {
       const cover = idx[i * 4 + 3]
       if (!cover || h[i] <= 0) return
@@ -242,10 +242,7 @@ const PAINTERS = {
       if (g && h[i] < lineAt(g, lons[col], rowLat(z, y, row + 0.5, size)) - DANGER_BELOW_LINE) return
       // Only the aspects the band's problems are on (author, 2026-12-30: not the others, not even striped)
       if (slope < NO_ASPECT_BELOW || !b.aspects.has(SECTOR[Math.round(aspect / 90) % 4])) return
-      let a = DANGER_ON
-      let rgb = DANGER_RGB[b.danger]
-      if (b.low && Math.floor((x * size + col + y * size + row) / stripe) % 3 === 0) { rgb = [255, 255, 255]; a = 0.5 }
-      set(out, i, rgb, Math.round(a * cover))
+      set(out, i, DANGER_RGB[b.danger], Math.round(DANGER_ON * cover))
     })
   },
   // The ranges' glow (its own layer, so the map can fade it as you zoom in, under the snow)
