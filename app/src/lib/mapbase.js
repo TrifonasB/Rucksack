@@ -338,8 +338,8 @@ export function createMap(container, { center = GREECE, zoom = START_ZOOM, lang 
 }
 
 // 3D: on the main map (off by default, remembered on this phone) and in the location picker's full
-// screen view (not remembered). Relief is lifted when a whole range is in view and shown at its true
-// height from zoom 13, where slope angle matters. Heights read from the 3D map include the lift, so
+// screen view (not remembered). Relief is lifted ×1.4 when a whole range is in view and ×1.2 from
+// zoom 13, so mountains stand out close up too (author, 2026-12-30). Heights read from the 3D map include the lift, so
 // never use them for a report (terrain.js gives a report's elevation).
 //
 // Weak phones (Save-Data on, or fewer than 4 cores or 4 GB memory, where the browser says so) start
@@ -358,7 +358,7 @@ const SKY = {
 }
 export function exaggerationAt(z) {
   const k = Math.min(1, Math.max(0, (z - 10) / 3))
-  return Math.round((1.4 - 0.4 * k) * 10) / 10 // 1.4 up to zoom 10, 1.0 from zoom 13, in steps of 0.1
+  return Math.round((1.4 - 0.2 * k) * 10) / 10 // 1.4 up to zoom 10, 1.2 from zoom 13 (author, 2026-12-30)
 }
 export function stored3d() {
   try { return localStorage.getItem('map3d') === '1' } catch { return false }

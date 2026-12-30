@@ -5,9 +5,13 @@
 # the GNU Affero General Public License as published by the Free Software Foundation, either
 # version 3 of the License, or (at your option) any later version. See LICENSE.
 """
-For each range: the connected area above THRESHOLD_M around its summit, at about 150 m resolution.
-Ground that joins neighbouring ranges above the threshold goes to the nearest seed; nothing farther
-than MAX_RADIUS_KM from the seed. Elevation: Mapterhorn Terrarium tiles (Copernicus GLO-30 for Greece).
+For each range: the connected area above THRESHOLD_M around its summit, worked out at about 75 m
+resolution. The edge is the THRESHOLD_M contour itself, traced on the zoom-12 tiles the map's contour
+lines come from (~19 m), so it runs along the slope and lines up with the map when zoomed in (author,
+2026-12-30). Ground that joins neighbouring ranges above the threshold is split along valleys and
+saddles (a flood down from each summit), not by straight lines. Ground farther than MAX_RADIUS_KM from
+the summit floods as "other mountains", so a big range ends in a valley before that distance, not on
+a circle (the script lists those ranges). Elevation: Mapterhorn Terrarium tiles (Copernicus GLO-30).
 
 Writes app/public/ranges.geojson. The outlines are a first draft for the author to correct.
 
@@ -19,12 +23,14 @@ import json
 import math
 import os
 import sys
+import urllib.error
 import urllib.request
 
 import numpy as np
 import contourpy
 from PIL import Image
 from scipy import ndimage
+from shapely import set_precision
 from shapely.geometry import Polygon, mapping
 from shapely.ops import polylabel, unary_union
 
@@ -32,10 +38,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = os.path.join(ROOT, "app", "public", "ranges.geojson")
 CACHE = os.path.join(ROOT, "runs", "ranges-cache")
 DEM_URL = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"
-Z = 9                 # 512 px tiles: ~150 m pixels at Greek latitudes
+Z = 10                # 512 px tiles: ~75 m pixels at Greek latitudes
 THRESHOLD_M = 1200    # O-28
 MAX_RADIUS_KM = 25
-SIMPLIFY_DEG = 0.002  # ~200 m
+WINDOW_KM = 55        # heights read around each summit: its range plus neighbouring summits for the split
+SMOOTH_PX = 1         # Gaussian smoothing of the coarse heights used for the split (not for the outline)
+TRACE_Z = 12          # the outline is traced on the map's own contour tiles (~19 m pixels)
+SIMPLIFY_DEG = 0.0001  # ~10 m: drops points, stays on the map's contour line when zoomed in
 USER_AGENT = "Rucksack-ranges/0.1 (+https://github.com/TrifonasB/Rucksack)"
 
 # id, Greek, English, seed (lat, lon) near the main summit, known summit height (m) to check the seed.
@@ -106,93 +115,165 @@ def tile_lat(y, z):
 
 def fetch(z, x, y):
     path = os.path.join(CACHE, f"{z}-{x}-{y}.webp")
+    sea = path + ".sea"
+    if os.path.exists(sea):
+        return np.zeros((512, 512), dtype=np.float32)
     if not os.path.exists(path):
         req = urllib.request.Request(DEM_URL.format(z=z, x=x, y=y), headers={"User-Agent": USER_AGENT})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            data = r.read()
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = r.read()
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            os.makedirs(CACHE, exist_ok=True)
+            open(sea, "w").close()  # Mapterhorn has no tiles over open sea
+            return np.zeros((512, 512), dtype=np.float32)
         os.makedirs(CACHE, exist_ok=True)
         with open(path, "wb") as f:
             f.write(data)
-    img = np.asarray(Image.open(path).convert("RGB"), dtype=np.float64)
+    img = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32)
     return img[..., 0] * 256 + img[..., 1] + img[..., 2] / 256 - 32768
 
 
-def mosaic(lat0, lat1, lon0, lon1):
-    x0, y0 = tile_xy(lat1, lon0, Z)
-    x1, y1 = tile_xy(lat0, lon1, Z)
+def mosaic(lat0, lat1, lon0, lon1, z=None):
+    z = z or Z
+    x0, y0 = tile_xy(lat1, lon0, z)
+    x1, y1 = tile_xy(lat0, lon1, z)
     xs = range(int(x0), int(x1) + 1)
     ys = range(int(y0), int(y1) + 1)
-    rows = [np.hstack([fetch(Z, x, y) for x in xs]) for y in ys]
+    rows = [np.hstack([fetch(z, x, y) for x in xs]) for y in ys]
     return np.vstack(rows), xs.start, ys.start
 
 
-def main() -> int:
-    lats = [r[3] for r in RANGES]
-    lons = [r[4] for r in RANGES]
-    assert len(RANGES) < 127, "nearest-seed index is int8"
-    pad = 0.5
-    print("fetching elevation tiles (cached in runs/ranges-cache)…")
-    dem, tx0, ty0 = mosaic(min(lats) - pad, max(lats) + pad, min(lons) - pad, max(lons) + pad)
-    size = 512
+def grid(dem, tx0, ty0, z):
     h, w = dem.shape
-    # Pixel centre coordinates
-    px_x = tx0 + (np.arange(w) + 0.5) / size
-    px_y = ty0 + (np.arange(h) + 0.5) / size
-    lon_of = px_x / 2 ** Z * 360 - 180
-    lat_of = np.array([tile_lat(y, Z) for y in px_y])
+    lon_of = (tx0 + (np.arange(w) + 0.5) / 512) / 2 ** z * 360 - 180
+    lat_of = np.array([tile_lat(ty0 + (r + 0.5) / 512, z) for r in range(h)])
+    return lon_of, lat_of
 
-    above = dem >= THRESHOLD_M
-    labels, _ = ndimage.label(above)
 
-    # Seed pixel: highest point within 5 km of the given seed
+def window(lat, lon, km):
+    """Heights around (lat, lon), ±km, with each pixel's centre longitude and latitude."""
+    dlat = km / 111.32
+    dlon = km / (111.32 * math.cos(math.radians(lat)))
+    dem, tx0, ty0 = mosaic(lat - dlat, lat + dlat, lon - dlon, lon + dlon)
+    return (dem, *grid(dem, tx0, ty0, Z))
+
+
+FLOOD_STEP_M = 50
+
+
+FAR = 32000  # label of "other mountains": ground beyond MAX_RADIUS_KM from the range's summit
+
+
+def flood(dem, comp, markers, far):
+    """Split high ground between summits: going down in FLOOD_STEP_M levels, ground newly above the level
+    goes to the nearest summit's area it is connected to at that level. Neighbouring ranges therefore
+    meet where their slopes meet (valleys and saddles), not on straight lines. Ground in `far` floods as
+    one more area (FAR) from its own high points, so a range that reaches MAX_RADIUS_KM ends in the last
+    valley before it, not on a circle. Returns labels (0 = none)."""
+    rows, cols = np.nonzero(comp)
+    r0, r1, c0, c1 = rows.min(), rows.max() + 1, cols.min(), cols.max() + 1
+    d, m, f = dem[r0:r1, c0:c1], comp[r0:r1, c0:c1], far[r0:r1, c0:c1]
+    lab = np.zeros(d.shape, dtype=np.int16)
+    for r, c, k in markers:
+        lab[r - r0, c - c0] = k
+    top = float(d[m].max())
+    for level in np.arange(top - FLOOD_STEP_M, THRESHOLD_M - FLOOD_STEP_M, -FLOOD_STEP_M):
+        m_l = m & (d >= max(level, THRESHOLD_M))
+        lab[m_l & f & (lab == 0)] = FAR
+        cl, _ = ndimage.label(m_l)
+        known = lab > 0
+        _, (ir, ic) = ndimage.distance_transform_edt(~known, return_indices=True)
+        take = m_l & ~known & (cl[ir, ic] == cl)
+        lab[take] = lab[ir, ic][take]
+    out = np.zeros(dem.shape, dtype=np.int16)
+    out[r0:r1, c0:c1] = lab
+    return out
+
+
+def pixel(lat_of, lon_of, lat, lon):
+    return int(np.argmin(np.abs(lat_of - lat))), int(np.argmin(np.abs(lon_of - lon)))
+
+
+def main() -> int:
+    print("fetching elevation tiles (cached in runs/ranges-cache)…")
+    # 1. Summits: the highest point within the search distance of each given seed
     seeds = []
     for rid, el, en, lat, lon, known, *opt in RANGES:
         search_km = opt[0] if opt else 5
-        r = int(np.argmin(np.abs(lat_of - lat)))
-        c = int(np.argmin(np.abs(lon_of - lon)))
-        k = max(1, int(search_km * 1000 / (40075016.7 * math.cos(math.radians(lat)) / 2 ** Z / size)))
+        dem, lon_of, lat_of = window(lat, lon, search_km + 1)
+        r, c = pixel(lat_of, lon_of, lat, lon)
+        k = max(1, int(search_km * 1000 / (40075016.7 * math.cos(math.radians(lat)) / 2 ** Z / 512)))
         win = dem[max(r - k, 0): r + k + 1, max(c - k, 0): c + k + 1]
         dr, dc = np.unravel_index(np.argmax(win), win.shape)
         sr, sc = max(r - k, 0) + dr, max(c - k, 0) + dc
-        seeds.append((rid, el, en, sr, sc, float(dem[sr, sc])))
-        if not above[sr, sc]:
+        top = float(dem[sr, sc])
+        seeds.append((rid, el, en, float(lat_of[sr]), float(lon_of[sc]), top))
+        if top < THRESHOLD_M:
             print(f"warning: {en} seed is below {THRESHOLD_M} m", file=sys.stderr)
-        # ~150 m pixels smooth summits down, so the model's top is usually a little below the known height
-        if abs(float(dem[sr, sc]) - known) > HEIGHT_TOLERANCE_M:
-            print(f"warning: {en}: highest point near the seed is {dem[sr, sc]:.0f} m, known summit {known} m "
+        if abs(top - known) > HEIGHT_TOLERANCE_M:
+            print(f"warning: {en}: highest point near the seed is {top:.0f} m, known summit {known} m "
                   "- check the seed", file=sys.stderr)
 
-    # Distance to a seed (km, equirectangular — fine at this scale), float32 to keep memory small
-    lat_grid = lat_of[:, None].astype(np.float32)
-    lon_grid = lon_of[None, :].astype(np.float32)
-    coslat = np.cos(np.radians(lat_grid)).astype(np.float32)
-
-    def dist_to(sr, sc):
-        return np.hypot((lat_grid - np.float32(lat_of[sr])) * 111.32,
-                        (lon_grid - np.float32(lon_of[sc])) * 111.32 * coslat)
-
-    best = np.full(dem.shape, np.inf, dtype=np.float32)
-    nearest = np.full(dem.shape, -1, dtype=np.int8)
-    for i, (_, _, _, sr, sc, _) in enumerate(seeds):
-        d = dist_to(sr, sc)
-        closer = d < best
-        best[closer] = d[closer]
-        nearest[closer] = i
-
-    features = []
-    for i, (rid, el, en, sr, sc, top) in enumerate(seeds):
+    # 2. Each range in its own window, with every summit in that window as a watershed marker
+    features, capped = [], []
+    for i, (rid, el, en, slat, slon, top) in enumerate(seeds):
+        dem, lon_of, lat_of = window(slat, slon, WINDOW_KM)
+        dem = ndimage.gaussian_filter(dem, SMOOTH_PX)
+        h, w = dem.shape
+        sr, sc = pixel(lat_of, lon_of, slat, slon)
+        above = dem >= THRESHOLD_M
+        labels, _ = ndimage.label(above)
+        if not above[sr, sc]:
+            print(f"warning: no ground above {THRESHOLD_M} m at {en}'s summit", file=sys.stderr)
+            continue
         comp = labels == labels[sr, sc]
-        mask = comp & (nearest == i) & (dist_to(sr, sc) <= MAX_RADIUS_KM)
-        # Keep only the part connected to the seed after the split
-        lab2, _ = ndimage.label(mask)
-        mask = lab2 == lab2[sr, sc]
-        mask = ndimage.binary_closing(mask, iterations=2) & comp
-        gen = contourpy.contour_generator(z=mask.astype(float))
+
+        # Flood from the summits downhill: joined ranges meet along valleys and saddles
+        markers = []
+        for j, (_, _, _, la, lo, _) in enumerate(seeds):
+            if lat_of[-1] <= la <= lat_of[0] and lon_of[0] <= lo <= lon_of[-1]:
+                r, c = pixel(lat_of, lon_of, la, lo)
+                if comp[r, c]:
+                    markers.append((r, c, j + 1))
+        lat_g = lat_of[:, None].astype(np.float32)
+        lon_g = lon_of[None, :].astype(np.float32)
+        dist = np.hypot((lat_g - slat) * 111.32, (lon_g - slon) * 111.32 * np.cos(np.radians(lat_g)))
+        basins = flood(dem, comp, markers, comp & (dist > MAX_RADIUS_KM))
+        region = comp & (basins == i + 1)
+        if (basins == FAR).any() and ndimage.binary_dilation(region, iterations=2)[basins == FAR].any():
+            capped.append(en)  # it meets "other mountains" beyond the limit somewhere
+        lab2, _ = ndimage.label(region)
+        region = lab2 == lab2[sr, sc]
+
+        # The edge: the contour itself where the range ends on its own; a smoothed line where it was split
+        # from a neighbour (or cut by the distance limit). Growing the region a few pixels into lower ground
+        # (not into a neighbour) keeps the split line out of the way of the contour.
+        grown = ndimage.binary_dilation(region, iterations=3) & (region | ~comp)
+        split = (ndimage.gaussian_filter(grown.astype(np.float32), 1.5) - 0.5) * 400
+
+        # Trace on the zoom-12 tiles the map draws its contours from (raw heights, ~19 m pixels), so the
+        # outline lies on the map's own 1,200 m contour when zoomed in. Only the region's box is read.
+        rows, cols = np.nonzero(grown)
+        pad = 4
+        b_lat0, b_lat1 = lat_of[min(rows.max() + pad, h - 1)], lat_of[max(rows.min() - pad, 0)]
+        b_lon0, b_lon1 = lon_of[max(cols.min() - pad, 0)], lon_of[min(cols.max() + pad, w - 1)]
+        fine, fx0, fy0 = mosaic(b_lat0, b_lat1, b_lon0, b_lon1, TRACE_Z)
+        flon, flat = grid(fine, fx0, fy0, TRACE_Z)
+        # The coarse split field, sampled at the fine pixels (lat_of falls as rows go down)
+        cc = np.interp(flon, lon_of, np.arange(w))
+        rr = np.interp(-flat, -lat_of, np.arange(h))
+        split_f = ndimage.map_coordinates(split, np.meshgrid(rr, cc, indexing="ij"), order=1, mode="nearest")
+        field = np.minimum(fine - THRESHOLD_M, split_f)
+        fh, fw = field.shape
+        gen = contourpy.contour_generator(z=field)
         polys = []
-        for line in gen.lines(0.5):
+        for line in gen.lines(0.0):
             if len(line) < 4:
                 continue
-            ring = [(float(np.interp(c, np.arange(w), lon_of)), float(np.interp(r, np.arange(h), lat_of)))
+            ring = [(float(np.interp(c, np.arange(fw), flon)), float(np.interp(r, np.arange(fh), flat)))
                     for c, r in line]
             p = Polygon(ring).buffer(0)
             if p.area > 0:
@@ -200,11 +281,16 @@ def main() -> int:
         if not polys:
             print(f"warning: no outline for {en}", file=sys.stderr)
             continue
-        # Outer shells only: drop holes and slivers, keep pieces above 2 km²-ish
-        shape = unary_union([Polygon(p.exterior) for g in polys for p in getattr(g, "geoms", [g])])
-        shape = shape.simplify(SIMPLIFY_DEG, preserve_topology=True)
-        km2 = shape.area * 111.32 * 111.32 * math.cos(math.radians(lat_of[sr]))
-        # Label point: inside the largest piece, as far from its edge as possible
+        # Outer shells only (no holes); the piece with the summit plus any others over ~1 km²
+        shells = [Polygon(p.exterior) for g in polys for p in getattr(g, "geoms", [g])]
+        shape = unary_union([s for s in shells if s.area * 111.32 ** 2 * math.cos(math.radians(slat)) > 1])
+        if shape.is_empty:
+            print(f"warning: no outline for {en} (region {region.sum()} px, grown {grown.sum()} px, "
+                  f"fine field {fh}x{fw}, >0: {(field > 0).sum()} px, rings {len(polys)}, "
+                  f"largest {max(s.area for s in shells) * 111.32 ** 2:.3f} km²)", file=sys.stderr)
+            continue
+        shape = set_precision(shape.simplify(SIMPLIFY_DEG, preserve_topology=True), 1e-5)  # ~1 m
+        km2 = shape.area * 111.32 * 111.32 * math.cos(math.radians(slat))
         largest = max(getattr(shape, "geoms", [shape]), key=lambda g: g.area)
         lp = polylabel(largest, tolerance=0.002)
         features.append({
@@ -215,12 +301,15 @@ def main() -> int:
             "geometry": mapping(shape),
         })
         print(f"{en:22s} summit {top:5.0f} m  area {km2:6.0f} km²")
+    if capped:
+        print(f"ended in a valley before {MAX_RADIUS_KM} km from the summit: {', '.join(capped)}")
 
     fc = {
         "type": "FeatureCollection",
         "name": "rucksack-ranges",
-        "description": (f"Draft outlines (O-28): area above {THRESHOLD_M} m connected to each summit, "
-                        f"split by nearest summit, capped at {MAX_RADIUS_KM} km. Copernicus GLO-30 via Mapterhorn. "
+        "description": (f"Draft outlines (O-28): area above {THRESHOLD_M} m connected to each summit, edge along "
+                        f"the {THRESHOLD_M} m contour, split along valleys between joined ranges, capped at "
+                        f"{MAX_RADIUS_KM} km. Copernicus GLO-30 via Mapterhorn. "
                         "To be corrected by the author."),
         "features": features,
     }
