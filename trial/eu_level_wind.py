@@ -68,16 +68,21 @@ def estimate(t: dict, key: str) -> int:
     return t["cells"].get(key, t["by_count"].get(count_key(key), t["all"]))
 
 
-def region_days(season: int, model_dir: str | None):
-    """(level, {variant: cell key}) per region-day."""
+def region_days(season: int, model_dir: str | None, keep=lambda rid: rid not in eu_sets.APENNINES,
+                points_file: str | None = None):
+    """(level, {variant: cell key, "_ws": ..., "_id": region}) per region-day."""
     if model_dir:
         os.environ["RUCKSACK_EU_MODEL"] = os.path.abspath(model_dir)
     else:
         os.environ.pop("RUCKSACK_EU_MODEL", None)
+    if points_file:
+        os.environ["RUCKSACK_EU_POINTS"] = points_file
+    else:
+        os.environ.pop("RUCKSACK_EU_POINTS", None)
     with open(os.path.join(EU, "bulletins", f"labels-{season}.json"), encoding="utf-8") as f:
         labels = json.load(f)
     for p in points(season):
-        if p["id"] in eu_sets.APENNINES:
+        if not keep(p["id"]):
             continue
         lab = label_for(labels, p["id"])
         if not lab:
@@ -134,7 +139,7 @@ def region_days(season: int, model_dir: str | None):
                 return cell_key(d)
             named = any(t == "wind_slab" and es_in_band(p["elevations"], lo, up) for t, lo, up, *_x in entry["problems"])
             yield lv, {"old": key(n["old"]), "a": key(n["free"]), "b": key(0), "c": key(n["free_ns"]),
-                       "_ws": (named, n["old"] > 0, n["free"] > 0)}
+                       "_ws": (named, n["old"] > 0, n["free"] > 0), "_id": p["id"]}
 
 
 def es_in_band(elevations: list, lo, up) -> bool:
