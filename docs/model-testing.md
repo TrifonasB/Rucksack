@@ -1009,7 +1009,7 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 - **Data:** 2024-25 (a tuning season), 2025-26 (seen, slope by slope) and the 11 unseen regions in 2025-26. Each is reported separately; 2021-24 has no free-air wind.
 - **Needed first:** AVAPRO on the drift runs (it needs a per-slope time series), fixed and checked on the small run's output before the full round.
 
-### Holdout C: fresh test data (proposed 2026-12-31, user to approve; nothing in it has been read)
+### Holdout C: fresh test data (proposed 2026-12-31; approved by the user the same day; nothing in it has been read)
 
 **Why:** both holdouts are spent, and every season 2021-26 of the Greece-like regions has been seen. Data is fresh only if no decision has looked at it; a new folder doesn't make seen data fresh.
 
