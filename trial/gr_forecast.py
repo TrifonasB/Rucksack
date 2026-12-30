@@ -115,6 +115,9 @@ def upper_m(summit_m: float) -> int:
     return int(min(HIGH_M, (summit_m - BELOW_SUMMIT_M) // 50 * 50))
 
 
+BAND_KEYS = ("low", "mid", "high")
+
+
 def band_names(zs: list) -> list[str]:
     """The bands of a range's points, low to high: low and high, with mid between when there are three."""
     return ["low", "mid", "high"] if len(zs) == 3 else ["low", "high"]
@@ -551,6 +554,7 @@ def forecast(a) -> int:
     pts = [p for p in points() if a.range is None or p["id"] == a.range]
     setups = [v for v in asg.VARIANTS if a.setup is None or v[0] == a.setup]
     weather, first_ahead, season_end, model_end = {}, {}, {}, {}
+    season_status = {}
     for p in pts:
         for v in setups:
             done = os.path.join(season_dir(p, v[0]), "done.json")
@@ -558,6 +562,7 @@ def forecast(a) -> int:
                 raise SystemExit(f"{p['id']} {v[0]}: no season run")
             with open(done, encoding="utf-8") as f:
                 info = json.load(f)
+            season_status[(p["id"], v[0])] = info["status"]
             if not info["status"].startswith("ok"):
                 print(f"{p['id']} {v[0]}: season run {info['status']}", flush=True)
             season_end[(p["id"], v[0])] = info["end"]
@@ -641,7 +646,25 @@ def forecast(a) -> int:
         write_rows("forecasts", rows)
         write_rows("model_profiles", prof_rows)
         print(f"{len(rows)} forecasts and {len(prof_rows)} profile rows written", flush=True)
+    # The summary (2026-12-30: a setup that stops early must not pass unnoticed): every range-setup whose
+    # season or forecast run was not clean, or whose bands ran on fewer setups than all
+    print(summary(pts, setups, season_status, status, rows), flush=True)
     return 0
+
+
+def summary(pts: list, setups: list, season_status: dict, status: dict, rows: list) -> str:
+    bad = []
+    for p in pts:
+        for v in setups:
+            s, f = season_status.get((p["id"], v[0]), "?"), status.get((p["id"], v[0]), "?")
+            if not s.startswith("ok") or not f.startswith("ok"):
+                bad.append(f"  {p['id']} {v[0]}: season {s}; forecast {f}")
+    short = sorted({f"{r['range_id']} {r['valid_from'][:10]} {b} {r['bands'][b]['setups_run']} of {len(setups)}"
+                    for r in rows for b in BAND_KEYS if b in r["bands"] and r["bands"][b]["setups_run"] < len(setups)})
+    if not bad and not short:
+        return f"SUMMARY: all {len(pts) * len(setups)} range-setups ok"
+    return "\n".join([f"SUMMARY: {len(bad)} of {len(pts) * len(setups)} range-setups not clean"] + bad
+                     + ([f"  bands on fewer setups: {len(short)}"] + [f"    {x}" for x in short[:40]] if short else []))
 
 
 # ---------------------------------------------------------------- writer (step 5)
@@ -668,6 +691,7 @@ def rows_of(result: dict) -> list[dict]:
             "valid_from": athens_6am(d).isoformat(), "valid_to": athens_6am(d + timedelta(days=1)).isoformat(),
             "bands": {"split_m": result["split_m"], **{
                 b: {**{k: bands[b][k] for k in keep}, "height_m": bands[b]["height_m"],
+                    "setups_total": len(result["setups"]),
                     **({"from_m": bands[b]["from_m"]} if "from_m" in bands[b] else {}),
                     "problems": [{"type": q["type"], "aspects": q["aspects"], "confidence": q["confidence"]}
                                  for q in bands[b]["problems"]]} for b in bands},

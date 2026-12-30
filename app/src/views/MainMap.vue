@@ -709,7 +709,7 @@ async function newReport() {
         </div>
         <button class="icon-btn" :aria-label="t('close')" @click="closeRange"><Icon name="close" /></button>
       </div>
-      <!-- The forecast under test (signed-in testers): two bands, the problems on 4 aspects -->
+      <!-- The forecast under test (signed-in testers): two or three bands, the problems on 4 aspects -->
       <section v-if="forecastOf(range)" class="fc-block">
         <p class="fc-test"><Icon name="alert" size="14" />{{ t('fcUnderTest') }}</p>
         <div v-if="forecastDays(range).length > 1" class="fc-days" role="tablist">
@@ -724,6 +724,9 @@ async function newReport() {
           <span :class="['fc-level', { low: row.b.confidence === 'low' }]" :style="{ '--lvl': DANGER_COLORS[row.b.danger] }">{{ row.b.danger }}</span>
           <div class="fc-band-text">
             <b>{{ row.label }}</b> · {{ t(`dl_${row.b.danger}`) }}<template v-if="row.b.estimate"> · {{ t('fcEstimate') }}</template><template v-else-if="row.b.confidence === 'low'"> · {{ t('fcLowConf') }}</template>
+            <!-- A setup that did not run (stopped early, or its forecast ends sooner) is named, not hidden -->
+            <span v-if="row.b.setups_run < (row.b.setups_total ?? 3)" class="fc-setups">
+              <Icon name="alert" size="12" />{{ row.b.setups_run }} {{ t('fcSetupsOf') }} {{ row.b.setups_total ?? 3 }} {{ t('fcSetups') }}</span>
             <ul v-if="row.b.problems?.length" class="fc-problems">
               <li v-for="p in row.b.problems" :key="p.type">
                 <svg class="fc-rose" viewBox="0 0 24 24" role="img" :aria-label="(p.aspects || []).join(', ')">

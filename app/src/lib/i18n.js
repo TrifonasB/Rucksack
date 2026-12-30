@@ -310,6 +310,7 @@ const T = {
   dangerUnderTest: ['Πρόγνωση υπό δοκιμή — όχι δελτίο κινδύνου', 'Forecast under test — not a bulletin'],
   fcUnderTest: ['Δοκιμαστικό μοντέλο, όχι δελτίο', 'Test model, not a bulletin'],
   fcValid: ['Ισχύει', 'Valid'], fcLowConf: ['χαμηλή βεβαιότητα', 'low confidence'],
+  fcSetupsOf: ['από', 'of'], fcSetups: ['μοντέλα έτρεξαν', 'models ran'],
   fcEstimate: ['εκτίμηση μοντέλου', 'model estimate'], fcToday: ['Σήμερα', 'Today'],
   // The expected snowpack (views/ModelSnowpack.vue)
   expectedSnowpack: ['Αναμενόμενη χιονοκάλυψη', 'Expected snowpack'],
