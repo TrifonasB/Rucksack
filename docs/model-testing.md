@@ -923,6 +923,20 @@ Read:
 
 **Label gap explained, and the direction check on a wider sample (method fixed 2026-12-31, before it is run; user agreed via the app session).** In the EAWS archive the French bulletins carry no structured avalanche problems (only French text and the aspects most at risk), Andorra's only danger levels, and Romania's a multi-day Romanian text. `eu_bulletins.py` reads what is there; nothing is lost. The Italian bulletins (MeteoMont, IT-57) do carry problems with aspects. **The question:** does the direction finding (on wind-slab days, the rule fires on the bulletin's named aspects more often than on the others) hold on samples it was not found on? Same script and 16 variants; criterion 3 only, read for every variant; holds if named > other in all of them. Samples: (1) the Apennines, 2024-25; (2) the tuning regions, 2025-26 (Spain, Slovenia, seen); (3) the 11 unseen regions, 2025-26 (Slovenia, Spain, Italy, Romania). Holdouts A and B are scored and closed, so they serve here as independent samples, not as tests of the frozen sets.
 
+### Wind slab in the level table (method fixed 2026-12-31, user, before any variant is built)
+
+**Why:** the Greek forecast's level comes from a lookup table (`gr_level.py`, "level-v0"): the problems that fire (agreed by at least two setups, "+1" when another fires in one setup only) → the upper quartile of the European bulletin levels for that combination, falling back to the number of agreed problems when a cell has under 30 region-days. It was built when M4 ran on the 10 m wind and almost never fired. With the free-air wind M4 fires on most snowfalls, so the forecast lands in cells built with almost no wind-slab days. Which way of letting wind slab into the table matches the bulletins best? [Script](../trial/eu_level_wind.py), output `runs/eu/level-wind.md`; `gr_level.py` and `gr_forecast.py` are not changed.
+
+- **Problems** as gr-v1: new snow (M5, M5r), wind slab (M4), persistent weak layers (PWL-lite here, as the seasons without profiles; and M1d), wet snow (M3c). Wind slab with the free-air wind: M4's logic at 7.7 m/s, 3 h, snow in the 72 h (as the Greek forecast now), per slope, per setup (snow from the setup's model, wind from ECMWF IFS 0.25° at the band).
+- **Variants:**
+  - **(0) today:** the table built with the 10 m M4, read with the free-air M4 (what the Greek forecast does now);
+  - **(a)** the table rebuilt with the free-air M4 counted as a problem like the others;
+  - **(b)** wind slab left out of the table (it only names the slopes);
+  - **(c)** wind slab counted only on setups where new snow also fires (wind reshapes a new-snow day, it doesn't make a problem on its own).
+- **Built on** 2024-25, tuning regions (Apennines left out), with the table's own rules (upper quartile, cells of at least 30). **Judged on** 2025-26, the same regions, slope by slope (seen data; the only other season with free-air wind); 2024-25 in-sample is also shown.
+- **Measures:** share of level 3+ region-days estimated below 3 (missed); share of level 1-2 region-days estimated at 3 or more (over-warned); exact; within one.
+- **Choice (false alarms preferred over misses):** the lowest share of missed level 3+ days on 2025-26; within 1 point of the lowest, the higher exact share; then the simpler variant (b before c before a). The result goes to the app session.
+
 ### Rule sets to compare (fixed 2026-12-30, user: "find the best rule set", before any of the new sets is scored)
 
 Every set is scored the same way: a region-day is flagged when any rule of the set fires on any slope-point in any setup, judged by the final rule (level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+). The best set is the one that passes; if none passes, the one with the highest level-3+ rate whose level-1 rate is no higher, and the reverse (as the go / no-go). Tuning scores are 2021-24 without the Apennines (holdout A); 2025-26 is reported as a second look, labelled "seen"; holdouts A and B are scored once at the end.
