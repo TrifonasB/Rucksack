@@ -878,6 +878,21 @@ Read:
 - Level 4+ is caught by every set but M5 alone, on few days (13-20).
 - Limits: the Apennine 2025-26 and unseen-region samples are small (279-290 level-3+ region-days); the unseen regions share the 2025-26 weather with seen neighbours.
 
+### AVAPRO test on 2021-24 (fixed 2026-12-30, user, before the run)
+
+**Why:** AVAPRO as shipped was chosen after the holdouts, so they no longer count as unseen. AVAPRO has never been scored on 2021-24 (the combined runner kept no profiles, so its flags don't exist there): these four seasons are its clean test.
+
+- **Run:** the 44 regions, seasons 2021-22 to 2024-25, slope by slope, profiles archived, into `runs/eu/model-perslope` (2021-22 and 2022-23 with the two ECMWF setups; ICON from 2023). The European method otherwise unchanged.
+- **Test:** set 3, AVAPRO as shipped (AVnap, AVpap, AVdap, AVwap; `avapro_template.ini` unchanged), under the final rule (level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+), pooled over 2021-24 with the Apennines included (they are no longer held out for AVAPRO); also shown per season and for the Apennines alone. Set 1 (ours, frozen) is shown beside it for comparison only. Scored once, after all four seasons finish, with no change after.
+- **Decision:** AVAPRO becomes the headline signal if it passes pooled. If it misses only rule 3 (too many level-1 alarms), the result is reported as is and the user decides (false alarms are the favoured error). If it misses rule 1 or 2, it does not replace set 1.
+
+### AVAPRO on the Greek season 2025-26 (fixed 2026-12-30, user, before it is computed)
+
+**Why:** a check of how AVAPRO behaves on the Greek ranges, not a pass / fail test: the Greek labels are weak (national bulletins, few and generic, already used in tests 6-7c) and the tester reports are mock data.
+
+- **Data:** the Greek runner's 2025-26 profiles (`runs/gr/season`, read only, nothing in that folder is changed), AVAPRO as shipped at 09:00 UTC per slope and day, as in the European phase.
+- **Reported, not judged:** (1) the share of snow days on which AVAPRO fires, per range and over all ranges, set beside set 1's rate from the same profiles' stored signals where they exist; (2) the Vardousia accident (25 Dec 2025): whether AVAPRO fires on 24 or 25 Dec on the E or N slopes at 2,140-2,300 m (already true in test 2 on our own run, this checks the Greek runner's profiles); (3) AVAPRO's daily rate on the days of the Greek bulletins, by their stated level.
+
 ### Rule sets to compare (fixed 2026-12-30, user: "find the best rule set", before any of the new sets is scored)
 
 Every set is scored the same way: a region-day is flagged when any rule of the set fires on any slope-point in any setup, judged by the final rule (level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+). The best set is the one that passes; if none passes, the one with the highest level-3+ rate whose level-1 rate is no higher, and the reverse (as the go / no-go). Tuning scores are 2021-24 without the Apennines (holdout A); 2025-26 is reported as a second look, labelled "seen"; holdouts A and B are scored once at the end.
