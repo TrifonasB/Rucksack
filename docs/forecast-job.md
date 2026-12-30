@@ -31,6 +31,13 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
   range (`wind_src` names it; the 10 m wind if the fetch fails). SNOWPACK and the forecast's
   wind-loading signal (M4) still read the 10 m wind: changing them is a rule change, to test on the EU
   set first;
+- rules gr-v1.1 (author, 2026-12-31, after the EU wind-slab check in docs/model-testing.md, "Wind-slab
+  threshold for the free-air wind"): M4 reads the free wind at the slope's height. No threshold
+  separates wind-slab days from other days on it, but it places the loaded aspects well (6-12x on the
+  bulletin's aspects), so M4 only names the wind-loaded slopes: `loaded` in each band (aspects where
+  two setups or more agree), shown in the range sheet and on the "why" page. It is not a problem, not
+  in the level table cell and not in the level. SNOWPACK's input and the weak layers' "loaded by
+  wind" (`weather_loaded`) keep the 10 m wind, as in gr-v1;
 - the season (`season`, migration 0019): each height day by day from 1 October to the end of the
   forecast (new snow, rain, low, high, the free wind's mean, strongest and direction, cloud; about 15
   KB a range). The app lists the season events (`seasonEvents`): snowfalls of 10 cm or more; wind of
@@ -89,6 +96,8 @@ nothing in the app may keep rules of its own. Done when every box is ticked:
 - [ ] every page names the rule version it shows (the "why" page already does, from `bands.rules`);
 - [ ] rules the model does not use yet (crust, ice, facets) kept in the same file under the field
       rules, marked as not in the model;
+- [ ] one wind everywhere: gr-v1.1 has M4 on the free wind but the weak layers' "loaded by wind"
+      (`weather_loaded`) and SNOWPACK on the 10 m wind; the author decides which each should read;
 - [ ] the "why" page checked against a night run after the change (it reads `bands.rules`, so it
       should need nothing).
 

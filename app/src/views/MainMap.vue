@@ -465,6 +465,13 @@ function problemRows(fc) {
   return [...by.values()].map((q) => ({ ...q, aspects: ASPECTS4.filter((a) => q.aspects.has(a)),
     where: q.heights.length === rows.length && rows.length > 1 ? t('fcAllHeights') : q.heights.join(', ') }))
 }
+// The wind-loaded slopes (rules gr-v1.1: shown, not a problem and not in the level): heights and aspects
+function loadedRow(fc) {
+  const rows = bandRows(fc).filter((r) => r.b.loaded?.length)
+  if (!rows.length) return null
+  const aspects = ASPECTS4.filter((a) => rows.some((r) => r.b.loaded.includes(a)))
+  return { aspects, where: rows.length === bandRows(fc).length && rows.length > 1 ? t('fcAllHeights') : rows.map((r) => r.label).join(', ') }
+}
 const fewerSetups = (fc) => bandRows(fc).reduce((m, r) => Math.min(m, r.b.setups_run ?? 3), 3)
 const setupsTotal = (fc) => bandRows(fc).reduce((m, r) => Math.max(m, r.b.setups_total ?? 3), 0) || 3
 const fmtUntil = (iso) => new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
@@ -830,6 +837,9 @@ async function newReport() {
               <span class="rs-text"><b>{{ t(`prob_${p.type}`) }}</b><span>{{ p.where }}<template v-if="p.aspects.length"> · {{ p.aspects.join(' ') }}</template></span></span>
             </li>
           </ul>
+          <p v-if="loadedRow(forecastOf(range))" class="rs-loaded"><Icon name="wind" size="16" />
+            <span><b>{{ t('fcWindLoaded') }}</b> {{ loadedRow(forecastOf(range)).where }} · {{ loadedRow(forecastOf(range)).aspects.join(' ') }}
+              <small>{{ t('fcWindLoadedNote') }}</small></span></p>
           <p v-if="lang === 'en' ? forecastOf(range).note_en : forecastOf(range).note_el" class="rs-note">{{ lang === 'en' ? forecastOf(range).note_en : forecastOf(range).note_el }}</p>
           <!-- The forecast's status, once: under test, until when, and fewer models when some did not run -->
           <p class="rs-status"><Icon name="info" size="14" />{{ t('fcUnderTest') }} · {{ t('fcUntil') }} {{ fmtUntil(forecastOf(range).valid_to) }}<template

@@ -317,6 +317,8 @@ const T = {
   // The mountain weather (model_weather, MountainWeather.vue)
   mountainWeather: ['Καιρός στο βουνό', 'Mountain weather'],
   whyLevel: ['Γιατί αυτό το επίπεδο', 'Why this level'],
+  fcWindLoaded: ['Φόρτωση από άνεμο:', 'Wind-loaded:'],
+  fcWindLoadedNote: ['Πού φόρτωσε ο άνεμος το νέο χιόνι. Δεν μετράει στο επίπεδο.', 'Where the wind loaded the new snow. Not counted in the level.'],
   mwAbout: ['Ο καιρός του μοντέλου στα ύψη του μοντέλου: τι έγινε τις τελευταίες ημέρες και τι έρχεται. Υπολογισμός, όχι μέτρηση σταθμού.',
     'The model weather at the model heights: what happened over the last days and what is coming. Computed, not measured at a station.'],
   mwNone: ['Δεν υπάρχει ακόμα καιρός του μοντέλου για αυτό το βουνό. Έρχεται με τον επόμενο νυχτερινό υπολογισμό.',

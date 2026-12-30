@@ -86,7 +86,16 @@ ASPECTS = {a: asg.AZIMUTHS[a] for a in ("N", "E", "S", "W")}
 KEEP_DAYS = 10  # profile days kept after a season run (M1d looks back 8 days from a reading)
 AHEAD_API = "https://api.open-meteo.com/v1/forecast"
 AHEAD_DAYS = 3  # readings today and the 3 days after (author, 2026-12-30: one evaluation a day, more days)
-RULES = "gr-v1"  # signals -> problems, section 2 step 4; named in every forecast row
+RULES = "gr-v1.1"  # signals -> problems, section 2 step 4; named in every forecast row
+# gr-v1.1 (author, 2026-12-31: "go on with the recommendation"): M4 reads the free-air wind at the slope's
+# height (FREE_MODEL; the 10 m wind read about a fifth of it). On it, no threshold separates wind-slab
+# days from other days (EU 2024-25: 7.7 m/s fires on 47 % of wind-slab days and 31 % of the others, every
+# variant about 1.5x; docs/model-testing.md, "Wind-slab threshold for the free-air wind"), but on
+# wind-slab days it fires on the bulletin's aspects 6-12x as often as on the others. So M4 only names
+# the wind-loaded slopes (a band's "loaded"): it is not a problem, not in the cell, not in the level.
+# The weak layers' "loaded by wind" (weather_loaded) keeps the 10 m wind, as in gr-v1, so the level
+# does not move with the free wind through them either.
+INFO_ONLY = {"wind_slab"}
 # gr-v1 (author, 2026-12-30: "when does a weak layer stop being a danger?"): a persistent weak layer
 # (A22's persistent grain with punstable >= 0.77) counts only when it can be triggered and was loaded:
 # PWL, see pwl_state. One that is there but not so is "dormant" (PWLd): shown, not raising the level.
@@ -753,10 +762,22 @@ def pwl_state(p, when: datetime, loaded_by_weather: bool) -> dict:
     return out
 
 
+def with_free_wind(data: dict, fw: dict) -> dict:
+    """The weather with the free wind (free_wind_at, km/h) in place of the 10 m wind, in m/s; the 10 m
+    wind kept for hours the free wind lacks."""
+    h = data["hourly"]
+    ws, wd = list(h["wind_speed_10m"]), list(h["wind_direction_10m"])
+    for i, t in enumerate(h["time"]):
+        if t in fw:
+            ws[i], wd[i] = fw[t][0] / 3.6, fw[t][1]
+    return {"hourly": {**h, "wind_speed_10m": ws, "wind_direction_10m": wd}}
+
+
 def slope_signals(p: dict, setup: str, sid: str, azi: float, data: dict, days: list[date],
-                  profiles: dict | None = None) -> dict:
+                  profiles: dict | None = None, free: dict | None = None) -> dict:
     """Signals per reading day on the season profiles followed by the forecast run's. With `profiles`
-    (a dict), each day's 09:00 profile is also put there in the app's shape."""
+    (a dict), each day's 09:00 profile is also put there in the app's shape. With `free` (the range's
+    free-air wind), the signals read it in place of the 10 m wind (gr-v1.1), except weather_loaded."""
     profs = {}
     for pro in (os.path.join(season_dir(p, setup), "output", f"{sid}.pro"),
                 os.path.join(GR, "forecast", p["id"], setup, "output", f"{sid}.pro")):
@@ -766,10 +787,12 @@ def slope_signals(p: dict, setup: str, sid: str, azi: float, data: dict, days: l
             except IndexError:  # no profile in the file (a slope that stopped before the days kept)
                 pass
     wx, tmax = asg.weather_index(data), tmax_by_day(data)
+    z = next(z2 for sid2, z2, _a, _azi in stations(p) if sid2 == sid)
+    wxf = asg.weather_index(with_free_wind(data, free_wind_at(free, z))) if free else wx
     out = {}
     for d in days:
         when = datetime(d.year, d.month, d.day, 9)
-        ws = asg.weather_signals(wx, when)
+        ws = asg.weather_signals(wxf, when)
         s = asg.profile_signals(profs, when, ws, azi)
         if s is None:
             continue
@@ -814,9 +837,13 @@ def band_problems(sig: dict, p: dict, z: int, day: str, table: dict) -> dict:
                     fired[ptype].setdefault(setup, set()).add(aspect)
             if s.get("PWLd") or s.get("PWL"):
                 dormant.setdefault(aspect, set()).add(setup)
-    problems = []
+    problems, loaded = [], []
     for ptype, by_setup in fired.items():
         if not by_setup:
+            continue
+        if ptype in INFO_ONLY:  # gr-v1.1: the wind-loaded slopes, where two setups or more agree
+            count = {a: sum(a in v for v in by_setup.values()) for a in ASPECTS}
+            loaded = [a for a in ASPECTS if count[a] >= 2]
             continue
         if ptype in AGREE:  # gr-v1: only the aspects where two setups or more fire it
             count = {a: sum(a in v for v in by_setup.values()) for a in ASPECTS}
@@ -835,7 +862,7 @@ def band_problems(sig: dict, p: dict, z: int, day: str, table: dict) -> dict:
     # the estimate is always drawn as low confidence (section 3)
     return {"height_m": z, "danger": estimate(table, cell), "confidence": "low", "estimate": table["version"],
             "cell": cell, "setups_run": len(ran), "headline": headline, "problems": problems,
-            "dormant": dormant_aspects, "why": band_why(sig, p, z, day, table, fired, cell)}
+            "dormant": dormant_aspects, "loaded": loaded, "why": band_why(sig, p, z, day, table, fired, cell)}
 
 
 # ---------------------------------------------------------------- why this level (the app's "why" page)
@@ -880,7 +907,8 @@ def rules_used(table: dict) -> dict:
             "lwc_depth_cm": asg.LWC_DEPTH, "warm_k": WARM_K, "pu": asg.PU, "load_days": LOAD_DAYS,
             "load_cm": LOAD_CM, "deep_load_cm": DEEP_LOAD_CM, "pwl_top_cm": PWL_TOP_CM,
             "pwl_bottom_cm": PWL_BOTTOM_CM, "pwl_deep_cm": PWL_DEEP_CM,
-            "problems": {k: list(v) for k, v in PROBLEMS.items()}, "agree_problems": sorted(AGREE)}
+            "problems": {k: list(v) for k, v in PROBLEMS.items()}, "agree_problems": sorted(AGREE),
+            "info_only": sorted(INFO_ONLY), "wind": f"free {FREE_MODEL} {FREE_LEVELS[0]}-{FREE_LEVELS[1]} hPa"}
 
 
 def forecast(a) -> int:
@@ -955,7 +983,7 @@ def forecast(a) -> int:
     for p in pts:
         prof = {sid: {} for sid, *_x in stations(p)}
         sig = {v[0]: {sid: slope_signals(p, v[0], sid, azi, weather[(p["id"], v[1], z)], days,
-                                         prof[sid] if v[0] == PROFILE_SETUP else None)
+                                         prof[sid] if v[0] == PROFILE_SETUP else None, free.get(p["id"]))
                       for sid, z, _a, azi in stations(p)} for v in setups}
         zs, names, edges = p["elevations"], band_names(p["elevations"]), band_edges(p["elevations"])
         result = {
@@ -965,7 +993,7 @@ def forecast(a) -> int:
             "forecast_from": {f"{m} {z}": t for (r, m, z), t in first_ahead.items() if r == p["id"]},
             "split_m": p["split_m"],
             "level_table": table["version"],
-            "rules_used": rules_used(table),
+            "rules_used": {**rules_used(table), **({} if free.get(p["id"]) else {"wind": "10 m (free wind not fetched)"})},
             "days": {d.isoformat(): {b: {**band_problems(sig, p, z, d.isoformat(), table),
                                          **({"from_m": e} if e is not None else {})}
                                      for b, z, e in zip(names, zs, edges)} for d in days},
@@ -1069,7 +1097,7 @@ def rows_of(result: dict) -> list[dict]:
                 b: {**{k: bands[b][k] for k in keep}, "height_m": bands[b]["height_m"],
                     "setups_total": len(result["setups"]),
                     **({"from_m": bands[b]["from_m"]} if "from_m" in bands[b] else {}),
-                    "dormant": bands[b].get("dormant", []),
+                    "dormant": bands[b].get("dormant", []), "loaded": bands[b].get("loaded", []),
                     "problems": [{"type": q["type"], "aspects": q["aspects"], "confidence": q["confidence"]}
                                  for q in bands[b]["problems"]]} for b in bands},
                 **({"snowline": result["snowline"][day]} if day in result.get("snowline", {}) else {}),

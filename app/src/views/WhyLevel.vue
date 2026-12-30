@@ -53,10 +53,19 @@ const problems = computed(() => {
   const runs = why.value?.runs || {}
   const counted = new Map((band.value?.problems || []).map((p) => [p.type, p]))
   // agreed: found by AGREE (2) runs or more, as cell_key counts it; one run only adds the "+1"
-  return Object.keys(runs).map((type) => {
+  const info = R.value?.info_only || []
+  return Object.keys(runs).filter((type) => !info.includes(type)).map((type) => {
     const most = Math.max(...Object.values(runs[type]))
     return { type, runs: runs[type], counted: counted.get(type) || null, most, agreed: most >= (R.value?.agree ?? 2) }
   }).sort((a, b) => b.agreed - a.agreed || !!b.counted - !!a.counted)
+})
+// The wind-loaded slopes (gr-v1.1: the wind rule names them; not a problem, not in the level)
+const wind = computed(() => {
+  const runs = why.value?.runs?.wind_slab
+  if (!(R.value?.info_only || []).includes('wind_slab') || !runs || !Object.values(runs).some((n) => n > 0)) return null
+  const v = readings('wind_slab', ASPECTS4.filter((a) => runs[a] > 0))
+  const lees = [...new Set(v.map((s) => dirName(s.wx?.lee)).filter(Boolean))].join(', ')
+  return { runs, loaded: band.value?.loaded || [], lees, hours: span(v, (s) => s.wx?.transport_hours), snow: span(v, (s) => s.wx?.snow_mm) }
 })
 const agreedN = computed(() => problems.value.filter((p) => p.agreed).length)
 const singleN = computed(() => problems.value.filter((p) => !p.agreed).length)
@@ -218,6 +227,26 @@ const SETUP = { 'ecmwf_ifs_iswr_p1.2': 'ECMWF IFS · radiation', 'icon_eu_iswr_p
             <ul class="why-checks">
               <li v-for="(c, k) in checks(p)" :key="k" :class="{ off: !c.ok }">
                 <Icon :name="c.ok ? 'check' : 'info'" size="16" /><span>{{ c.text }}</span></li>
+            </ul>
+          </div>
+        </section>
+        <section v-if="wind" class="why-problem">
+          <div class="why-ph"><Icon name="wind" size="24" /><h2 class="why-h2">{{ L('Πλαγιές φορτωμένες από τον άνεμο', 'Wind-loaded slopes') }}</h2></div>
+          <div class="why-row">
+            <svg width="120" height="134" viewBox="0 0 120 134" role="img" :aria-label="ASPECTS4.map((a) => `${a} ${wind.runs[a]}`).join(', ')">
+              <g transform="translate(60 64)">
+                <g v-for="(a, i) in ASPECTS4" :key="a" :transform="`rotate(${i * 90})`">
+                  <path d="M0 0L-36 -36A51 51 0 0 1 36 -36Z" :fill="wind.loaded.includes(a) ? '#7fb0d9' : wind.runs[a] ? '#4a6a88' : '#1f3a55'" stroke="#0f2840" stroke-width="2" />
+                  <text x="0" y="-26" :transform="`rotate(${-i * 90} 0 -30)`" :class="['why-n', wind.loaded.includes(a) ? '' : wind.runs[a] ? 'r-some' : 'r-none']">{{ wind.runs[a] }}</text>
+                </g>
+                <text x="0" y="-56" class="why-tick">N</text>
+              </g>
+              <text x="60" y="130" class="why-tick">{{ L('μοντέλα που το βρήκαν', 'runs that found it') }}</text>
+            </svg>
+            <ul class="why-checks">
+              <li><Icon name="check" size="16" /><span>{{ L(`${wind.snow} χλστ. χιόνι (νερό) σε 3 ημέρες και ${wind.hours} ώρες ανέμου πάνω από ${Math.round((R?.wind_ms ?? 7.7) * 3.6)} χλμ/ώ στον ελεύθερο αέρα`, `${wind.snow} mm of snow (water) in 3 days and ${wind.hours} h of wind over ${Math.round((R?.wind_ms ?? 7.7) * 3.6)} km/h in the free air`) }}</span></li>
+              <li><Icon name="check" size="16" /><span>{{ wind.loaded.length ? L(`Φορτωμένες: ${wind.loaded.map(ptName).join(', ')} (προς ${wind.lees})`, `Loaded: ${wind.loaded.map(ptName).join(', ')} (towards ${wind.lees})`) : L('Λιγότερα από 2 μοντέλα συμφωνούν σε μια πλαγιά', 'Fewer than 2 runs agree on any slope') }}</span></li>
+              <li class="off"><Icon name="info" size="16" /><span>{{ L(`Δείχνει πού φόρτωσε ο άνεμος· δεν μετράει στο επίπεδο (κανόνες ${R?.rules}): ο άνεμος μόνος δεν ξεχωρίζει τις μέρες με συσσωρεύσεις.`, `Shows where the wind loaded the snow; not counted in the level (rules ${R?.rules}): wind alone does not tell wind-slab days apart.`) }}</span></li>
             </ul>
           </div>
         </section>
