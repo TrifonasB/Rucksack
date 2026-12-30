@@ -30,22 +30,33 @@ function setupProtocols() {
   protocolsReady = true
 }
 
-// Toned-down palette: greys darker on low ground (ELEVATION_TINT), pale water, faint forest; colour is
-// left for the ranges, overlays and pins.
+// "Night" (author, 2026-12-30: a dark map, the terrain light, the snow strong): a blue-black land with
+// faint relief, darker sea, light text; the white is kept for snow (snowTint), colour for the ranges,
+// overlays and pins.
 const C = {
-  land: '#d4d6d4', // under the elevation tint; the low-ground colour where no elevation tile has loaded yet
-  // Faint tints over the elevation tint (darker than it, so plains stay dark): forest green, towns grey
-  wood: '#9fb09a', grass: '#b4bba9', rock: '#ebe8e4', ice: '#f7f9fb', urban: '#b7b4ae',
-  water: '#b9d1e4', waterLine: '#a3bfd4', waterText: '#6f8a9c', // water bluer than the grey low ground, so the coast reads
-  road: '#ffffff', roadCase: '#d3cfc8', minor: '#e3e0da', track: '#b9ab98', path: '#9a7a5c',
-  border: '#9d97a6', text: '#4f5357', textSoft: '#7a7d80', halo: 'rgba(255,255,255,0.9)',
-  contour: '#8c7558', peak: '#6b5a48', shadow: '#55606e',
+  land: '#18222c', // under the elevation tint; the land colour where no elevation tile has loaded yet
+  // Faint tints over the elevation tint: forest a touch greener, towns a touch lighter
+  wood: '#22322a', grass: '#202a24', rock: '#2e3842', ice: '#e8f2fa', urban: '#2b333b',
+  water: '#0b131b', waterLine: '#1e3346', waterText: '#6d8aa3', // the sea darker than the land, so the coast reads
+  road: '#56616c', roadCase: '#2a333c', minor: '#3a444e', track: '#6a604f', path: '#86715a',
+  border: '#69717b', text: '#d7dee4', textSoft: '#9fadb8', halo: 'rgba(12,20,28,0.9)',
+  contour: '#9fb3c4', peak: '#c7d2db', building: '#27313a', buildingLine: '#323d47',
 }
-// Land tinted by height (author, 2026-12-30: "focus on the ranges, visually hide the plains"): low ground
-// a muted grey, lighter upwards, the high mountains near white. The steps sit where Greek terrain
-// changes: lowland to 400 m, hills to 1,000, the forest belt to the treeline at 1,800 and the alpine zone.
-const ELEVATION_TINT = ['interpolate', ['linear'], ['elevation'],
-  0, '#c6cac9', 400, '#cdd0cd', 1000, '#dcdbd5', 1400, '#e8e5de', 1800, '#f2efe9', 2300, '#faf8f5']
+// Land tinted by height: slightly lighter upwards, so the mountains stand out a little from the plains
+const NIGHT = [0, '#141d26', 600, '#1a2530', 1200, '#23313d', 1800, '#2c3b48', 2400, '#354552']
+// The tint as an expression. With a snowline (m), the ground turns white above it, a little bluer just
+// at the line and pure white on the highest ground; without one (none known, or signed out) no snow.
+export function snowTint(line) {
+  if (!line) return ['interpolate', ['linear'], ['elevation'], ...NIGHT]
+  line = Math.max(line, 900) // keeps the stops in order (the job's lowest line is 1,000 m)
+  return ['interpolate', ['linear'], ['elevation'], 0, NIGHT[1], 600, NIGHT[3],
+    line - 150, NIGHT[5], line - 30, '#5d6c79', line + 40, '#dfe8ef', line + 500, '#f2f6f9',
+    Math.max(line + 600, 2400), '#ffffff']
+}
+/** Show the snow above `line` metres on a map with the Relief base (null: no snow). */
+export function setSnowline(map, line) {
+  if (map?.getLayer('elevation-tint')) map.setPaintProperty('elevation-tint', 'color-relief-color', snowTint(line))
+}
 const FONT = ['Noto Sans Regular']
 const FONT_BOLD = ['Noto Sans Bold']
 const FONT_ITALIC = ['Noto Sans Italic']
@@ -64,7 +75,7 @@ function reliefLayers(lang) {
   const name = nameField(lang)
   const roads = (classes) => ['all', ['==', ['geometry-type'], 'LineString'], ['match', ['get', 'class'], classes, true, false]]
   return [
-    { ...R, id: 'elevation-tint', type: 'color-relief', source: 'dem', paint: { 'color-relief-color': ELEVATION_TINT } },
+    { ...R, id: 'elevation-tint', type: 'color-relief', source: 'dem', paint: { 'color-relief-color': snowTint(null) } },
     { ...R, id: 'landcover-wood', type: 'fill', source: 'omt', 'source-layer': 'landcover',
       filter: ['==', ['get', 'class'], 'wood'], paint: { 'fill-color': C.wood, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.15, 12, 0.3] } },
     { ...R, id: 'landcover-grass', type: 'fill', source: 'omt', 'source-layer': 'landcover',
@@ -83,8 +94,9 @@ function reliefLayers(lang) {
         'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.2, 8, 0.3, 11, 0.4, 13, 0.48],
         'hillshade-illumination-direction': [315, 270, 0, 225],
         'hillshade-illumination-altitude': [40, 35, 35, 30],
-        'hillshade-shadow-color': ['rgba(85,96,110,0.75)', 'rgba(85,96,110,0.45)', 'rgba(85,96,110,0.45)', 'rgba(85,96,110,0.3)'],
-        'hillshade-highlight-color': ['rgba(255,255,255,0.8)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.2)'],
+        // Dark shadows and a faint cool light: relief reads on the dark land and on the snow
+        'hillshade-shadow-color': ['rgba(0,0,0,0.6)', 'rgba(0,0,0,0.4)', 'rgba(0,0,0,0.4)', 'rgba(0,0,0,0.3)'],
+        'hillshade-highlight-color': ['rgba(200,220,235,0.22)', 'rgba(200,220,235,0.12)', 'rgba(200,220,235,0.12)', 'rgba(200,220,235,0.08)'],
       } },
     { ...R, id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': C.water } },
     { ...R, id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 9,
@@ -113,7 +125,7 @@ function reliefLayers(lang) {
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': C.road, 'line-width': lineWidth([8, 0.5, 10, 1.2, 16, 7]) } },
     { ...R, id: 'building', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 14,
-      paint: { 'fill-color': '#e2dfda', 'fill-outline-color': '#d6d2cb' } },
+      paint: { 'fill-color': C.building, 'fill-outline-color': C.buildingLine } },
     // ---- labels (the overlays are inserted below this point) ----
     { ...R, id: 'label-water', type: 'symbol', source: 'omt', 'source-layer': 'water_name',
       layout: { 'text-field': name, 'text-font': FONT_ITALIC, 'text-size': 12 },
@@ -376,10 +388,10 @@ const PITCH_3D = 50
 const MAX_PITCH_3D = 60
 export const TERRAIN_LIFT = 1.3
 const MAX_RATIO_3D = 2
-// A pale sky over the horizon, and haze on far ground when a whole range is in view; both fade out
+// A night sky over the horizon, and haze on far ground when a whole range is in view; both fade out
 // by zoom 12, so close-up terrain stays clear. Seen only when the map is tilted.
 const SKY = {
-  'sky-color': '#b9d0e4', 'horizon-color': '#eef2f5', 'fog-color': C.land,
+  'sky-color': '#0d1824', 'horizon-color': '#2a3a4a', 'fog-color': C.land,
   'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7,
   'fog-ground-blend': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 12, 1],
   'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 10, 1, 12, 0],

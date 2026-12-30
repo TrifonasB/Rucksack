@@ -591,6 +591,7 @@ def forecast(a) -> int:
                                      "high": band_problems(sig, p, high_z, d.isoformat(), table)} for d in days},
             "signals": sig,
         }
+        result["snowline"] = snowlines(p, prof, [d.isoformat() for d in days])
         with open(os.path.join(log_dir, f"{p['id']}.json"), "w", encoding="utf-8") as f:
             json.dump(result, f, indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o))
         rows += rows_of(result)
@@ -639,7 +640,8 @@ def rows_of(result: dict) -> list[dict]:
             "bands": {"split_m": result["split_m"], **{
                 b: {**{k: bands[b][k] for k in keep}, "height_m": bands[b]["height_m"],
                     "problems": [{"type": q["type"], "aspects": q["aspects"], "confidence": q["confidence"]}
-                                 for q in bands[b]["problems"]]} for b in ("low", "high")}},
+                                 for q in bands[b]["problems"]]} for b in ("low", "high")},
+                **({"snowline": result["snowline"][day]} if day in result.get("snowline", {}) else {})},
             "model": f"{result['rules']} {result['level_table']}; " + ", ".join(
                 f"{k} to {v['season_end']}" for k, v in result["setups"].items()),
             "note_el": NOTE_EL, "note_en": NOTE_EN,
@@ -662,6 +664,48 @@ def profile_rows(p: dict, result: dict, prof: dict) -> list[dict]:
                          "setup": PROFILE_SETUP, "model": f"{PROFILE_SETUP} to {result['setups'].get(PROFILE_SETUP, {}).get('season_end')}",
                          "split_m": p["split_m"], "slopes": slopes})
     return rows
+
+
+# ---------------------------------------------------------------- snowline (the dark map, 2026-12-30)
+
+SNOW_CM = 5  # snow on the ground from this depth (cm): the map's white starts here
+SNOWLINE_BELOW_M = 600  # how far below the low point the line may be extrapolated
+
+
+def aspect_line(z1: int, h1: float, z2: int, h2: float) -> int | None:
+    """The height where the snow depth reaches SNOW_CM, from the depths at the low (z1) and high (z2)
+    points of one aspect; None when neither point has snow. Below z1 the depths' gradient is carried
+    down, at most SNOWLINE_BELOW_M; a slope with more snow low than high puts the line at z1."""
+    if h1 < SNOW_CM and h2 < SNOW_CM:
+        return None
+    if h1 >= SNOW_CM and h2 < SNOW_CM:
+        return z1
+    if h1 < SNOW_CM:
+        return round(z1 + (SNOW_CM - h1) / (h2 - h1) * (z2 - z1))
+    grad = (h2 - h1) / (z2 - z1)
+    z = z1 - (h1 - SNOW_CM) / grad if grad > 0 else z1 - SNOWLINE_BELOW_M
+    return round(max(z, z1 - SNOWLINE_BELOW_M))
+
+
+def snowlines(p: dict, prof: dict, days) -> dict:
+    """Per reading day {"m": the range's line (median of the aspects, to 50 m) or None for no snow,
+    "aspects": {N: m or None, ...}}, from the modelled snow depths; days without both points left out."""
+    low_z, high_z = p["elevations"]
+    out = {}
+    for day in days:
+        aspects = {}
+        for aspect in ASPECTS:
+            lo = prof.get(f"{p['prefix']}{low_z}{aspect}", {}).get(day)
+            hi = prof.get(f"{p['prefix']}{high_z}{aspect}", {}).get(day)
+            if lo is not None and hi is not None:
+                aspects[aspect] = aspect_line(low_z, lo["hs"], high_z, hi["hs"])
+        if not aspects:
+            continue
+        found = sorted(v for v in aspects.values() if v is not None)
+        # Most aspects bare: no snowline on the map (the snow is in patches at most)
+        m = None if len(found) * 2 < len(aspects) else int(round(found[len(found) // 2] / 50) * 50)
+        out[day] = {"m": m, "aspects": aspects}
+    return out
 
 
 def rest_url(url: str, path: str) -> str:

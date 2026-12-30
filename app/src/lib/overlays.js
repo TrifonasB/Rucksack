@@ -131,18 +131,20 @@ const PAINTERS = {
 
 /**
  * A small picture of the Relief map for the background picker: shaded relief from one elevation tile
- * on the Relief style's land colour, with the sea pale blue. Returns a JPEG data URL.
+ * on the Relief style's dark land colour, white above 1,600 m as a hint of the snow, the sea darker.
+ * Returns a JPEG data URL.
  */
 export function reliefThumbnail(tile, z, y, out = 128) {
   const { data: h, width: size } = tile
   const img = new ImageData(size, size)
-  const land = [243, 242, 239], sea = [205, 221, 232], shadow = [85, 96, 110]
+  const ground = [44, 59, 72], snow = [236, 242, 247], sea = [11, 19, 27], shadow = [8, 12, 16]
   const az = (315 * Math.PI) / 180, zen = Math.PI / 4
   gradient(blur(h, size, 1), size, z, y, (i, slope, aspect) => {
     if (h[i] <= 0) { set(img.data, i, sea); return }
     const s = (slope * Math.PI) / 180
     const lit = Math.cos(zen) * Math.cos(s) + Math.sin(zen) * Math.sin(s) * Math.cos(az - (aspect * Math.PI) / 180)
     const t = Math.max(0, Math.min(1, (Math.cos(zen) - lit) * 1.6)) // 0 = lit, 1 = deep shade
+    const land = h[i] >= 1600 ? snow : ground
     set(img.data, i, [0, 1, 2].map((k) => Math.round(land[k] + (shadow[k] - land[k]) * t * 0.75)))
   })
   const full = new OffscreenCanvas(size, size)

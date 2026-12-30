@@ -5,7 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, featureBounds, gpsElement, initialBase, maplibregl,
-  orbiting, pinElement, rememberBase, setBase as showBase, setMap3d, setMapLang, startOrbit, stopOrbit, stored3d,
+  orbiting, pinElement, rememberBase, setBase as showBase, setMap3d, setMapLang, setSnowline, startOrbit, stopOrbit, stored3d,
 } from '../lib/mapbase.js'
 import { ASPECTS, FLAT_MAX, FLAT_RGB, SLOPE_CLASSES, addOverlay, removeOverlay } from '../lib/overlays.js'
 import AspectDial from '../components/AspectDial.vue'
@@ -280,10 +280,12 @@ function onPopupClick(e) {
 // Names are map labels in dark pills: MapLibre hides the ones that would overlap (higher ranges win),
 // and only a tap on a name opens the range, so taps on the map itself still pan and zoom.
 const RANGE_COLOR = '#c4703f'
-// On our pale Relief map the tint is bold when zoomed out (the ranges are what you look for there) and
-// fades to the same light tint as elsewhere as you zoom in; Topo and Satellite have their own colours.
+// On our dark Relief map (author, 2026-12-30: "night and snowline") a range is an orange outline over a
+// faint tint, so the snow inside it stays white; on Topo and Satellite the tint is bold when zoomed out
+// (the ranges are what you look for there) and fades as you zoom in.
+const RANGE_LINE = '#e8925a'
 const RANGE_STOPS = {
-  relief: [5, 0.85, 7, 0.75, 8, 0.55, 10, 0.3, 11, 0.18, 14, 0.08],
+  relief: [5, 0.16, 10, 0.1, 14, 0.05],
   other: [5, 0.55, 8, 0.38, 11, 0.18, 14, 0.08],
 }
 function rangeOpacity(dim) {
@@ -318,9 +320,13 @@ async function drawRanges() {
     map.addSource('range-labels', { type: 'geojson', data: points })
     map.addLayer({ id: 'ranges-fill', type: 'fill', source: 'ranges',
       paint: { 'fill-color': RANGE_COLOR, 'fill-opacity': rangeOpacity(anyOverlay() ? 0.3 : 1) } }, 'water')
-    // A thin white hairline (not a border style) so neighbouring ranges read as separate
-    map.addLayer({ id: 'ranges-edge', type: 'line', source: 'ranges', minzoom: 6.5,
-      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.6, 12, 1.2], 'line-opacity': 0.7 } }, 'water')
+    // Relief: the orange outline is the range. Elsewhere a thin white hairline (not a border style), so
+    // neighbouring ranges read as separate
+    map.addLayer(base.value === 'relief'
+      ? { id: 'ranges-edge', type: 'line', source: 'ranges',
+        paint: { 'line-color': RANGE_LINE, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1, 12, 2], 'line-opacity': 0.9 } }
+      : { id: 'ranges-edge', type: 'line', source: 'ranges', minzoom: 6.5,
+        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.6, 12, 1.2], 'line-opacity': 0.7 } }, 'water')
     const pill = pillImage()
     if (!map.hasImage('rk-pill')) map.addImage('rk-pill', pill.image, pill.options)
     map.addLayer({ id: 'ranges-label', type: 'symbol', source: 'range-labels', minzoom: 5.5,
@@ -370,8 +376,18 @@ async function refreshForecasts() {
   try { forecasts.value = session.value ? await loadForecasts() : new Map() } catch (e) { console.warn('forecasts', e.message); forecasts.value = new Map() }
   drawForecast()
 }
+// The snow on the Relief map: one snowline for the country, the median of the ranges' lines for now
+// (the forecast job's bands.snowline, from the modelled snow depths); none known or signed out: no snow
+// (a function, not a computed: rangeFeatures is not reactive)
+function countrySnowline() {
+  const lines = rangeFeatures.map((f) => nowForecast(f)?.bands?.snowline).filter(Boolean)
+  const found = lines.map((s) => s.m).filter((m) => m != null).sort((a, b) => a - b)
+  if (!lines.length || found.length * 2 < lines.length) return null // none known, or most ranges bare
+  return found[Math.floor(found.length / 2)]
+}
 function drawForecast() {
   if (!map || !rangeFeatures.length || !map.getSource('ranges')) return
+  setSnowline(map, countrySnowline())
   const features = rangeFeatures.map((f) => {
     const fc = nowForecast(f)
     const lv = fc && mapLevel(fc)

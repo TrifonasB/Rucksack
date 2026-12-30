@@ -8,6 +8,10 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
 - `trial/gr_daily.ps1`: the daily task on the author's PC (option B2, once a day at 04:00);
 - the expected snowpack per range (`model_profiles`, migration 0012; the app's "Expected snowpack" screen);
 - a published pit beside the model point of its band, nearest aspect and day (mock-up 3.4);
+- the snowline per range and day (`bands.snowline` in each `forecasts` row: `m`, and `aspects` N, E, S,
+  W): where the modelled snow depth reaches 5 cm between the two points, carried down at most 600 m
+  below the low point; `m` is the aspects' median, or null when most aspects are bare. The app's dark
+  Relief map turns white above the median of the ranges' lines (signed-in testers, as the forecast);
 - the daily evaluation log (`forecast_checks`, migration 0013; `gr_forecast.py check`): each night the
   last 7 days' forecasts, leads 0–3, beside the reports in each range and band: expert-opinion levels
   and problems, reports with signs of instability or avalanches, pits. The log prints the model's
