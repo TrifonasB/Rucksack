@@ -986,6 +986,41 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 - **It doesn't place the slopes:** on wind-slab days the wind-loaded weak layer fires on named aspects about as often as on the others (Slovenia 57-60 against 57-70 %; Spain better, 47-75 against 16-41 %), since weak layers lie on many aspects.
 - Rule rates here count stored M4 on any band, slope and setup, so gr-v1's M4 rates are higher than in the top-band country table.
 
+### European drift round, small run first (method fixed 2026-12-31, user, before any drift run)
+
+**Why:** the European runs have drift off (A-11) and wind slab is the Greek mountains' main problem. The user's order: the AVAPRO rerun first, then SNOWPACK with drift on the free-air wind; a small run proves it before the full round (about 1-1.5 days).
+
+**Runner** ([script](../trial/eu_drift.py), output `runs/eu/model-drift/`): the Greek drift runner unchanged ([test 7c-v5](#test-7c-v5-method-test-7c-rerun-with-the-v5-runner-fixed-2026-12-05-before-the-run): v5, restart only where a run breaks), at the European points.
+- Per region, season, setup and band: two SNOWPACK runs, each a flat station plus 4 virtual slopes at 30° with snow erosion and redistribution on: N/E/S/W, and NE/SE/SW/NW with the drift direction turned by −45°.
+- Setups: ECMWF and ICON-EU (`iswr`, +1.2 °C), as in the Greek drift tests; Tirol is not run with drift.
+- **Drift wind:** the free-air wind at the band's height (ECMWF IFS 0.25°, 850-700 hPa, as in the wind checks) as `VW_DRIFT` and `DW`; the 10 m wind still drives the energy balance. No drift at or above +1.2 °C (test 7c's switch).
+- **Seasons with free-air wind only:** 2024-25 and 2025-26 (plus the 11 unseen regions in 2025-26).
+- Signals: the same per-slope signals as the round (`eu_round.signals`), so every rule set can be scored on them, plus test 7b's drift surplus against the same slope and setup without drift: **WSf** ≥ 10 cm more snow ≤ 3 days old, **WSo** ≥ 20 cm more snow ≤ 14 days old. AVAPRO is not computed (it needs a per-slope time series the virtual slopes don't write).
+
+**Small run:** 2025-26, 4 tuning regions whose bulletins name wind slab with aspects: SI-3, SI-6, ES-CT-PA, ES-CT-RF; both setups.
+- **Runner passes:** ≥ 95 % of runs complete the season, and days without drift ≤ 1 % of run-days (test 8c's criteria 1-2).
+- **Drift helps (go for the full round)** if both hold, on these regions' region-days, against the free-air M4 (7.7 m/s, 3 h, 72 h) on the same days: (1) WSf's rate on wind-slab days divided by its rate on other snow days is higher than M4's; (2) on wind-slab days with named aspects, WSf's named-to-other ratio is at least M4's. Reported too: WSo, and each rule's rate on wind-slab days.
+- **If it fails:** no full round; report and the user decides.
+
+### French wind-slab labels (method fixed 2026-12-31, user, before any label is read into a score)
+
+**Why:** Météo-France's bulletins in the EAWS archive carry danger levels but no structured problems; wind slab appears only in the French text. Reading it adds a third country with aspects to the wind-slab checks, which now rest on Spain and Slovenia ([script](../trial/eu_fr_windslab.py), output `runs/eu/bulletins/labels-fr-ws-<season>.json`; the scored labels files are not changed).
+- **Bulletin day:** as the other labels (the bulletin in force at 09:00 UTC, latest publication).
+- **Wind slab named** if the bulletin's `avalancheActivity.comment` (case and accents ignored) contains any of: "plaque(s) à vent", "neige(s) ventée(s)", "sous le vent", "à l'abri du vent", "accumulation(s)", "congère(s)", "transport", "soufflée". A bare "plaque" doesn't count: French bulletins use it for any slab.
+- **Aspects:** `customData.MeteoFrance.avalancheProneLocation.aspects`. These are the bulletin's prone slopes for all problems, not only wind slab, so the named-vs-other check is coarser for France than for Spain and Slovenia. **Band:** the whole region (no elevation on the text).
+- **Hand check before use:** 30 region-days with a match and 30 without, drawn at random (fixed seed) from 2024-25 and 2025-26, read by me against the full comment. Used only if at least 25 of 30 in each group are read the same way; the count is reported.
+
+**v1 result (2026-12-31, seed 1; `runs/eu/fr-windslab-sample.md`): fails, not used.** Wind slab on 64-66 % of French region-days.
+- **With a match, 25 of 30 agree.** The 5 that don't: "accumulation" in spring gliding or wet-snow text (3), and storm-snow slabs with no wind (2).
+- **Without a match, only 19 of 30 agree.** The 11 misses all describe slabs built by the wind in loose phrases ("plaques… avec le vent fort d'ouest", "neige récente ventée", "là où le vent a déposé"), which the fixed phrases don't catch.
+
+**v2 (fixed 2026-12-31 after v1's result, before its sample is drawn):** a sentence names wind slab if it contains "plaque(s)" and any of: "vent", "venté(e)(s)", "foehn", "souffl…", "transport…", "accumul…", "congère(s)", "chasse-neige". The day is labelled if any sentence of `avalancheActivity.comment` does. v1's phrases are dropped: "plaque" is required in the same sentence, which removes v1's spring false matches. Same aspects, band and hand check, on a fresh sample (seed 2, which excludes the region-days already read in seed 1).
+
+**v2 result (2026-12-31, seed 2; `runs/eu/fr-windslab-sample-v2.md`): misses the bar by one, not used.** Wind slab on 61-62 % of French region-days.
+- **With a match, 30 of 30 agree:** every matched day describes slabs built by the wind.
+- **Without a match, 24 of 30 agree (needs 25).** The 6 misses name the wind and the slab in different sentences ("rares plaques en neige dure. Formées lors des épisodes de foehn"), or say "accumulations" or "instabilités" for the slab.
+- **Reading:** the labels are reliable where they say wind slab, but about one "no wind slab" day in five is really a wind-slab day. Used as labels, that would make wind rules look less selective in France than they are. Whether to accept v2 as it is, with that caveat, is the user's call. A third word list would be tuning to two samples already read.
+
 ### Rule sets to compare (fixed 2026-12-30, user: "find the best rule set", before any of the new sets is scored)
 
 Every set is scored the same way: a region-day is flagged when any rule of the set fires on any slope-point in any setup, judged by the final rule (level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+). The best set is the one that passes; if none passes, the one with the highest level-3+ rate whose level-1 rate is no higher, and the reverse (as the go / no-go). Tuning scores are 2021-24 without the Apennines (holdout A); 2025-26 is reported as a second look, labelled "seen"; holdouts A and B are scored once at the end.
