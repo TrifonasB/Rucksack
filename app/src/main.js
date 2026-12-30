@@ -32,7 +32,7 @@ const router = createRouter({
     { path: '/consent', component: Consent },
     { path: '/credits', component: Credits },
     { path: '/rules', component: Rules },
-    { path: '/snowpack/:id', component: ModelSnowpack, props: true },
+    { path: '/snowpack/:id', component: ModelSnowpack, props: true, meta: { bare: true } }, // the floating back button
     // Addresses from earlier versions
     { path: '/draft/:id', redirect: (to) => `/report/${to.params.id}` },
     { path: '/capture/:id', redirect: (to) => `/report/${to.params.id}` },

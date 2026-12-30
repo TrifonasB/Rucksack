@@ -2,7 +2,7 @@
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, featureBounds, gpsElement, initialBase, maplibregl,
   orbiting, pinElement, rememberBase, setBase as showBase, loadSnow, setMap3d, setRangeGlow, setMapLang, startOrbit, stopOrbit, stored3d,
@@ -25,6 +25,7 @@ import { aspectName } from '../lib/terrain.js'
 import { lang, setLang, t } from '../lib/i18n.js'
 
 const router = useRouter()
+const route = useRoute()
 const mapEl = ref(null)
 const period = ref('d7')
 const periodPicked = ref(false) // the observer chose the period: never widen it on their behalf
@@ -223,6 +224,43 @@ watch(() => sheet.value, (s) => {
   if (map && map.getPadding().bottom) map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 })
 })
 
+// The phone's back gesture (author, 2026-12-30): the range sheet keeps its state in the address
+// (?range=id, &open=1 when pulled up, &obs=id for a report opened from it), one history entry per
+// step, so back folds an open sheet down, then closes it, and coming back from the expected snowpack
+// finds the sheet as it was. The sheet's own controls go back through those entries too.
+const sheetLevel = computed(() => (sheet.value === 'range' && range.value ? (rangeOpen.value ? 2 : 1)
+  : sheet.value === 'obs' && obsFromRange.value && range.value ? 3 : 0))
+const sheetQuery = () => {
+  const n = sheetLevel.value
+  return n ? { range: range.value.properties.id, ...(n >= 2 ? { open: '1' } : {}), ...(n === 3 ? { obs: String(obsOpen.value?.id) } : {}) } : {}
+}
+let historyDepth = 0 // our entries above the plain map
+let fromHistory = false
+watch([sheetLevel, () => range.value?.properties.id], ([n, id], [o, oid]) => {
+  if (fromHistory) return
+  if (n > o) { router.push({ query: sheetQuery() }); historyDepth += n - o }
+  else if (n < o) {
+    const steps = Math.min(historyDepth, o - n)
+    if (steps) { historyDepth -= steps; router.go(-steps) } else router.replace({ query: sheetQuery() })
+  } else if (n && id !== oid) router.replace({ query: sheetQuery() })
+})
+function applySheetQuery(q) {
+  const want = q.range ? (q.obs ? 3 : q.open ? 2 : 1) : 0
+  if (want === sheetLevel.value && (!want || q.range === range.value?.properties.id)) return
+  const f = want ? rangeFeatures.find((x) => x.properties.id === q.range) : null
+  if (want && !f) return // ranges not loaded yet: drawRanges calls this again
+  fromHistory = true
+  if (!want) { if (sheet.value === 'range' || sheet.value === 'obs') sheet.value = null }
+  else {
+    if (sheet.value === 'obs' && want < 3) closeObs()
+    if (range.value !== f || (sheet.value !== 'range' && sheet.value !== 'obs')) openRange(f)
+    if (want < 3) rangeOpen.value = want === 2 // a report is not reopened from the address: its range is
+  }
+  historyDepth = Math.min(want, 2)
+  nextTick(() => { fromHistory = false })
+}
+watch(() => route.query, (q) => applySheetQuery(q))
+
 // The range under the view's centre, offered as a chip while no panel is open: zoomed in, the labels
 // give way to the reports, so the range stays one tap away (author, 2026-12-30)
 const hereRange = ref(null)
@@ -320,6 +358,7 @@ async function drawRanges() {
   try {
     const fc = await loadRanges()
     rangeFeatures = fc.features
+    nextTick(() => applySheetQuery(route.query)) // back from the expected snowpack: the sheet as it was
     const points = { type: 'FeatureCollection', features: fc.features.map((f, i) => ({
       type: 'Feature', id: i, properties: { i, name_el: f.properties.name_el, name_en: f.properties.name_en, summit_m: f.properties.summit_m },
       geometry: { type: 'Point', coordinates: f.properties.label } })) }
