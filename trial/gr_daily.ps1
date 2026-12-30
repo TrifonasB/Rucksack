@@ -32,8 +32,9 @@ function Invoke-Step($label, [string]$arguments) {
   }
 }
 
-Invoke-Step 'season run' 'season --workers 4'
-Invoke-Step 'forecast' 'forecast --workers 4 --write'
+# 8 workers (author, 2026-12-30): 16 cores, shared with the EU queue at night
+Invoke-Step 'season run' 'season --workers 8'
+Invoke-Step 'forecast' 'forecast --workers 8 --write'
 # The daily evaluation (migration 0013): the last 7 days' forecasts beside the testers' reports
 Invoke-Step 'check' 'check --write'
 # The snowline map (migration 0015): the satellite's snow cover, corrected by the model in the ranges
