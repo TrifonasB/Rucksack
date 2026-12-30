@@ -12,6 +12,7 @@ import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { rememberSaved, saveRange, savedRanges } from '../lib/offline.js'
+import { ASPECTS4, DANGER_COLORS, addDangerPatterns, loadForecasts, mapLevel, patternOf } from '../lib/danger.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
 import { downloadFile, exportObservation } from '../lib/report.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
@@ -95,13 +96,14 @@ const SWITCH_ZOOM = 9
 function storedShow() {
   try { return JSON.parse(localStorage.getItem('mapShow')) || {} } catch { return {} }
 }
-const show = ref({ labels: true, highlight: true, reports: true, ...storedShow() })
+const show = ref({ labels: true, highlight: true, reports: true, forecast: true, ...storedShow() })
 const both = () => show.value.labels && show.value.reports
 
 function applyShow() {
   if (!map) return
   const vis = (on) => (on ? 'visible' : 'none')
   for (const id of ['ranges-fill', 'ranges-edge']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(show.value.highlight))
+  if (map.getLayer('forecast-fill')) map.setLayoutProperty('forecast-fill', 'visibility', vis(show.value.forecast))
   if (map.getLayer('ranges-label')) {
     map.setLayoutProperty('ranges-label', 'visibility', vis(show.value.labels))
     map.setLayerZoomRange('ranges-label', 5.5, both() ? SWITCH_ZOOM : 24)
@@ -300,11 +302,46 @@ async function drawRanges() {
     })
     map.on('mouseenter', 'ranges-label', () => { map.getCanvas().style.cursor = 'pointer' })
     map.on('mouseleave', 'ranges-label', () => { map.getCanvas().style.cursor = '' })
+    drawForecast()
     applyShow()
   } catch (e) {
     error.value = e.message
   }
 }
+// The danger forecast under test (lib/danger.js): signed-in testers only (O-19, testing phase). Each
+// range with a valid forecast is painted in its highest level's EAWS colour, hatched when that level's
+// confidence is low, over the range tint and under water, contours, roads and labels.
+const forecasts = ref(new Map())
+const forecastOf = (f) => (f ? forecasts.value.get(f.properties.id) : null)
+async function refreshForecasts() {
+  try { forecasts.value = session.value ? await loadForecasts() : new Map() } catch (e) { console.warn('forecasts', e.message); forecasts.value = new Map() }
+  drawForecast()
+}
+function drawForecast() {
+  if (!map || !rangeFeatures.length || !map.getSource('ranges')) return
+  const features = rangeFeatures.map((f) => {
+    const fc = forecastOf(f)
+    const lv = fc && mapLevel(fc)
+    return lv ? { type: 'Feature', geometry: f.geometry, properties: { id: f.properties.id, pat: patternOf(lv) } } : null
+  }).filter(Boolean)
+  const data = { type: 'FeatureCollection', features }
+  if (map.getSource('forecast')) { map.getSource('forecast').setData(data); return }
+  addDangerPatterns(map)
+  map.addSource('forecast', { type: 'geojson', data })
+  map.addLayer({ id: 'forecast-fill', type: 'fill', source: 'forecast',
+    layout: { visibility: show.value.forecast ? 'visible' : 'none' },
+    paint: { 'fill-pattern': ['get', 'pat'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 9, 0.55, 12, 0.3, 14, 0.15] } }, 'water')
+}
+watch(session, refreshForecasts, { immediate: true })
+// The forecast's time, as on bulletins
+const fmtWhen = (iso) => new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
+  { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const bandRows = (fc) => {
+  const split = fc.bands?.split_m
+  return [['high', `${t('above')} ${split ?? '?'} m`], ['low', `${t('below')} ${split ?? '?'} m`]]
+    .map(([k, label]) => ({ k, label, b: fc.bands?.[k] })).filter((r) => r.b?.danger)
+}
+
 watch(lang, (l) => {
   if (!map) return
   if (map.getLayer('ranges-label')) map.setLayoutProperty('ranges-label', 'text-field', ['get', l === 'en' ? 'name_en' : 'name_el'])
@@ -501,7 +538,11 @@ async function newReport() {
       </div>
     </div>
 
-    <div class="rating-banner"><Icon name="clock" size="13" />{{ t('noDangerYet') }}</div>
+    <div class="rating-banner">
+      <template v-if="!session"><Icon name="user" size="13" />{{ t('dangerSignIn') }}</template>
+      <template v-else-if="forecasts.size"><Icon name="alert" size="13" />{{ t('dangerUnderTest') }}</template>
+      <template v-else><Icon name="clock" size="13" />{{ t('noDangerYet') }}</template>
+    </div>
     <div v-if="error" class="status err map-msg">{{ error }}</div>
     <div v-else-if="show.reports && widened && !sheet" class="status map-msg">
       <template v-if="observations.length">{{ t('noReportsWidened') }} {{ t(period) }} ({{ observations.length }})</template>
@@ -523,7 +564,7 @@ async function newReport() {
       </div>
 
       <!-- What the map shows -->
-      <div v-for="row in [['labels', 'tag', 'showLabels'], ['highlight', 'area', 'showHighlight'], ['reports', 'pin', 'showReports']]"
+      <div v-for="row in [['labels', 'tag', 'showLabels'], ['highlight', 'area', 'showHighlight'], ['reports', 'pin', 'showReports'], ...(session ? [['forecast', 'alert', 'showForecast']] : [])]"
         :key="row[0]" class="show-row">
         <span class="row-label"><Icon :name="row[1]" size="18" class="muted" />{{ t(row[2]) }}</span>
         <button :class="['switch', { on: show[row[0]] }]" role="switch" :aria-checked="show[row[0]]" :aria-label="t(row[2])"
@@ -586,7 +627,29 @@ async function newReport() {
     <div v-if="sheet === 'range' && range" class="sheet">
       <h1>{{ rangeName(range, lang) }}</h1>
       <p class="hint">{{ t('summitApprox') }} {{ range.properties.summit_m }} m · {{ range.properties.area_km2 }} km²</p>
-      <p class="r-note"><Icon name="clock" size="16" />{{ t('noRatingYet') }} — {{ t('noRatingWhy') }}</p>
+      <!-- The forecast under test (signed-in testers): two bands, the problems on 4 aspects -->
+      <section v-if="forecastOf(range)" class="fc-block">
+        <p class="fc-test"><Icon name="alert" size="14" />{{ t('fcUnderTest') }}</p>
+        <p class="hint">{{ t('fcValid') }} {{ fmtWhen(forecastOf(range).valid_from) }} – {{ fmtWhen(forecastOf(range).valid_to) }}</p>
+        <div v-for="row in bandRows(forecastOf(range))" :key="row.k" class="fc-band">
+          <span :class="['fc-level', { low: row.b.confidence === 'low' }]" :style="{ '--lvl': DANGER_COLORS[row.b.danger] }">{{ row.b.danger }}</span>
+          <div class="fc-band-text">
+            <b>{{ row.label }}</b> · {{ t(`dl_${row.b.danger}`) }}<template v-if="row.b.confidence === 'low'"> · {{ t('fcLowConf') }}</template>
+            <ul v-if="row.b.problems?.length" class="fc-problems">
+              <li v-for="p in row.b.problems" :key="p.type">
+                <svg class="fc-rose" viewBox="0 0 24 24" role="img" :aria-label="(p.aspects || []).join(', ')">
+                  <path v-for="(a, i) in ASPECTS4" :key="a" :d="'M12 12 L5 5 A10 10 0 0 1 19 5 Z'" :transform="`rotate(${i * 90} 12 12)`"
+                    :class="{ on: (p.aspects || []).includes(a) }" />
+                </svg>
+                {{ t(`prob_${p.type}`) }}<small v-if="p.aspects?.length" class="muted"> · {{ p.aspects.join(' ') }}</small>
+              </li>
+            </ul>
+          </div>
+        </div>
+        <p v-if="lang === 'en' ? forecastOf(range).note_en : forecastOf(range).note_el" class="fc-note">{{ lang === 'en' ? forecastOf(range).note_en : forecastOf(range).note_el }}</p>
+      </section>
+      <p v-else-if="!session" class="r-note"><Icon name="user" size="16" />{{ t('dangerSignIn') }}</p>
+      <p v-else class="r-note"><Icon name="clock" size="16" />{{ t('noRatingYet') }} — {{ t('noRatingWhy') }}</p>
       <button class="btn-sm wide-sm r-gap" @click="zoomToRange"><Icon name="expand" size="16" />{{ t('zoomToRange') }}</button>
       <button class="btn-sm wide-sm r-gap save-range" :disabled="!!saving" @click="saveThisRange">
         <Icon name="download" size="16" />

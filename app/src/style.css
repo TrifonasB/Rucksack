@@ -533,6 +533,21 @@ a.acct-row { text-decoration: none; }
 .save-range:disabled { opacity: 1; }
 .save-bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width .2s; }
 .save-note { color: var(--danger); }
+/* The danger forecast under test, in the range sheet */
+.fc-block { margin: 8px 0 12px; }
+.fc-test { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: var(--fs-sm); color: var(--accent); font-weight: 600; }
+.fc-band { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); }
+.fc-level { flex-shrink: 0; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: var(--fs-md); color: #15202b; background: var(--lvl); }
+/* Low confidence: the level hatched, as on the map */
+.fc-level.low { background: repeating-linear-gradient(135deg, var(--lvl) 0 5px, rgba(255, 255, 255, .85) 5px 8px); }
+.fc-band-text { flex: 1; min-width: 0; font-size: var(--fs-sm); }
+.fc-problems { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.fc-problems li { display: flex; align-items: center; gap: 6px; }
+.fc-rose { width: 22px; height: 22px; flex-shrink: 0; }
+.fc-rose path { fill: transparent; stroke: var(--muted); stroke-width: 1; }
+.fc-rose path.on { fill: var(--accent); stroke: var(--accent); }
+.fc-note { font-size: var(--fs-sm); margin: 6px 0 0; }
 
 /* Report location map (O-21) */
 .locmap { position: relative; height: 230px; border-radius: 16px; overflow: hidden; margin: 4px 0 6px; }
