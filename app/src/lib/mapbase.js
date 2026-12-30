@@ -68,10 +68,14 @@ function reliefLayers(lang) {
       filter: ['match', ['get', 'class'], ['residential', 'suburb', 'neighbourhood', 'commercial', 'industrial'], true, false],
       paint: { 'fill-color': C.urban, 'fill-opacity': 0.7 } },
     { ...R, id: 'hillshade', type: 'hillshade', source: 'dem',
+      // Several lights (main one from the north-west), so ridges and valleys read from every side
       paint: {
-        'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.12, 8, 0.2, 11, 0.3, 13, 0.38],
-        'hillshade-shadow-color': C.shadow, 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': C.shadow,
-        'hillshade-illumination-direction': 315,
+        'hillshade-method': 'multidirectional',
+        'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 5, 0.2, 8, 0.3, 11, 0.4, 13, 0.48],
+        'hillshade-illumination-direction': [315, 270, 0, 225],
+        'hillshade-illumination-altitude': [40, 35, 35, 30],
+        'hillshade-shadow-color': ['rgba(85,96,110,0.75)', 'rgba(85,96,110,0.45)', 'rgba(85,96,110,0.45)', 'rgba(85,96,110,0.3)'],
+        'hillshade-highlight-color': ['rgba(255,255,255,0.8)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.2)'],
       } },
     { ...R, id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': C.water } },
     { ...R, id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 9,
