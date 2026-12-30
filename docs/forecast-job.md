@@ -8,8 +8,16 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
 - `trial/gr_daily.ps1`: the daily task on the author's PC (option B2, once a day at 04:00);
 - the expected snowpack per range (`model_profiles`, migration 0012; the app's "Expected snowpack" screen);
 - a published pit beside the model point of its band, nearest aspect and day (mock-up 3.4);
+- the season chart, "how it was built" (`model_seasons`, migration 0017; mock-up 3.3): the season run
+  keeps each slope's 09:00 UTC column (grains from the ground up, weak layers) in `season.json` before
+  its profiles are trimmed; the forecast run adds its own days up to today and each height's daily
+  snow and rain from the model weather, one row a range. The app names today's weak layers with the
+  day each was buried (followed back to when it lay at the surface);
+- the run summary: the forecast run ends with a `SUMMARY` line in the nightly log naming every
+  range-setup that did not run cleanly and the bands that rest on fewer setups; the range sheet shows
+  "2 of 3 models ran" on such a band (`setups_total` in each band);
 - the snowline per range and day (`bands.snowline` in each `forecasts` row: `m`, and `aspects` N, E, S,
-  W): where the modelled snow depth reaches 5 cm between the two points, carried down at most 600 m
+  W): where the modelled snow depth reaches 5 cm between the points, carried down at most 600 m
   below the low point; `m` is the aspects' median, or null when most aspects are bare;
 - the snowline map (`snowlines`, migration 0015; `gr_forecast.py snow`, `trial/gr_snow.py`), last step
   of the daily task: NASA GIBS snow cover (VIIRS NOAA-20, about 375 m) of the last 3 days combined, on

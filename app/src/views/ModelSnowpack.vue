@@ -13,6 +13,7 @@ import { session, supabase } from '../lib/supabase.js'
 import Icon from '../components/Icon.vue'
 import PitProfile from '../components/PitProfile.vue'
 import RangePlan from '../components/RangePlan.vue'
+import SeasonChart from '../components/SeasonChart.vue'
 import SnowProfileChart from '../components/SnowProfileChart.vue'
 import WarnMark from '../components/WarnMark.vue'
 
@@ -44,6 +45,21 @@ async function load() {
     .sort((a, b) => new Date(a.valid_at) - new Date(b.valid_at))
 }
 watch(session, load, { immediate: true })
+
+// The season so far for each slope (mock-up 3.3, migration 0017): one row a range, loaded with the page
+const season = ref(null)
+async function loadSeason() {
+  season.value = null
+  if (!session.value) return
+  const { data } = await supabase.from('model_seasons').select('issued_at, slopes, precip').eq('range_id', props.id).maybeSingle()
+  season.value = data || null
+}
+watch(session, () => loadSeason().catch(() => {}), { immediate: true })
+const seasonOf = computed(() => {
+  const s = season.value, p = pick.value
+  const sl = s?.slopes?.find((x) => x.band === p.band && x.aspect === p.aspect)
+  return sl ? { days: sl.days, precip: s.precip?.[String(sl.height_m)] || {} } : null
+})
 
 const dayIdx = ref(0)
 const day = computed(() => days.value[Math.min(dayIdx.value, days.value.length - 1)] || null)
@@ -129,6 +145,13 @@ watch(expert, (v) => { try { localStorage.setItem('snowpackExpert', v ? '1' : '0
           </ul>
         </template>
         <p class="hint">{{ t('mspAbout') }}</p>
+      </section>
+
+      <!-- 3.3: how the chosen point's snowpack was built since 1 October -->
+      <section v-if="slope" class="acct-card">
+        <strong>{{ t('seasonTitle') }} · {{ slope.height_m }} m · {{ slope.aspect }}</strong>
+        <SeasonChart v-if="seasonOf" :days="seasonOf.days" :precip="seasonOf.precip" />
+        <p v-else class="hint">{{ t('seasonNone') }}</p>
       </section>
     </template>
   </div>

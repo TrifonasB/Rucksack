@@ -293,6 +293,10 @@ def run_season(p: dict, setup: tuple, start: date, last_day: date, weather: dict
         crashed = [sid for sid, *_x in stations(p)
                    if not run(["-s", sid], os.path.join(dirs["output"], f"snowpack-{sid}.log"))]
         status = f"stopped early on {', '.join(crashed)}" if crashed else "ok (per slope)"
+    if name == PROFILE_SETUP:  # the season chart's columns, before the profiles are trimmed
+        cols = {sid: season_columns(os.path.join(dirs["output"], f"{sid}.pro"), last_day) for sid, *_x in stations(p)}
+        with open(os.path.join(base, "season.json"), "w", encoding="utf-8") as f:
+            json.dump(cols, f, separators=(",", ":"))
     keep_from = datetime.combine(last_day, datetime.min.time()) - timedelta(days=KEEP_DAYS - 1)
     for pro in glob.glob(os.path.join(dirs["output"], "*.pro")):
         trim_pro(pro, keep_from)
@@ -487,6 +491,75 @@ def caaml_profile(p, when: datetime) -> dict | None:
     return {"hs": round(hs, 1), "layers": layers, "temps": temps}
 
 
+# ---------------------------------------------------------------- the season chart (mock-up 3.3, 2026-12-30)
+
+def season_columns(pro: str, last: date) -> dict:
+    """{day: [hs, [[top cm, IACS primary grain, weak 0/1], ...]]}: each day's 09:00 UTC profile up to
+    `last`, as columns from the ground up, neighbouring elements of the same grain and weakness merged."""
+    import numpy as np
+    try:
+        profs = snowpro.read_pro(pro, res="3h")[0]
+    except (IndexError, FileNotFoundError):
+        return {}
+    out = {}
+    for when in sorted(profs):
+        if when.hour != 9 or when.date() > last:
+            continue
+        p = profs[when]
+        h = np.asarray(p.get("height", []), dtype=float) if p else np.array([])
+        if h.size == 0:
+            out[when.date().isoformat()] = [0, []]
+            continue
+        _h, g, pu = asg.score(p)
+        codes = p["grain type (Swiss Code F1F2F3)"]
+        col = []
+        for i in range(h.size):  # ground up
+            f1 = iacs(codes[i])[0] or "?"
+            weak = int(bool(asg.is_persistent(g[i]) and np.isfinite(pu[i]) and pu[i] >= asg.PU))
+            if col and col[-1][1] == f1 and col[-1][2] == weak:
+                col[-1][0] = round(float(h[i]), 1)
+            else:
+                col.append([round(float(h[i]), 1), f1, weak])
+        out[when.date().isoformat()] = [round(float(h[-1]), 1), col]
+    return out
+
+
+def daily_precip(data: dict, last: date) -> dict:
+    """{day: [snow mm, rain mm]} from the hourly weather: snow at 1 °C or colder (SNOWPACK's threshold
+    is near it), water equivalent; Greek day not needed, UTC days as the profiles."""
+    hr = data["hourly"]
+    out = {}
+    for t, pr, ta in zip(hr["time"], hr["precipitation"], hr["temperature_2m"]):
+        d = t[:10]
+        if pr is None or ta is None or date.fromisoformat(d) > last:
+            continue
+        s = out.setdefault(d, [0.0, 0.0])
+        s[0 if ta <= 1.0 else 1] += pr
+    return {d: [round(a, 1), round(b, 1)] for d, (a, b) in out.items()}
+
+
+def season_row(p: dict, weather: dict, model: str, issued: str, today: date) -> dict | None:
+    """The model_seasons row (migration 0017): the profile setup's season columns of every slope, from
+    the season run (kept in season.json before its profiles are trimmed) and the forecast run up to
+    today, with each height's daily snow and rain."""
+    path = os.path.join(season_dir(p, PROFILE_SETUP), "season.json")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        season = json.load(f)
+    name = dict(zip(p["elevations"], band_names(p["elevations"])))
+    slopes = []
+    for sid, z, aspect, _azi in stations(p):
+        cols = dict(season.get(sid, {}))
+        cols.update(season_columns(os.path.join(GR, "forecast", p["id"], PROFILE_SETUP, "output", f"{sid}.pro"), today))
+        if cols:
+            slopes.append({"band": name[z], "height_m": z, "aspect": aspect, "days": dict(sorted(cols.items()))})
+    if not slopes:
+        return None
+    return {"range_id": p["id"], "issued_at": issued, "setup": PROFILE_SETUP, "slopes": slopes,
+            "precip": {str(z): daily_precip(weather[(p["id"], model, z)], today) for z in p["elevations"]}}
+
+
 def slope_signals(p: dict, setup: str, sid: str, azi: float, data: dict, days: list[date],
                   profiles: dict | None = None) -> dict:
     """Signals per reading day on the season profiles followed by the forecast run's. With `profiles`
@@ -606,7 +679,7 @@ def forecast(a) -> int:
         table = json.load(f)
     log_dir = os.path.join(GR, "log", now.strftime("%Y-%m-%dT%H"))
     os.makedirs(log_dir, exist_ok=True)
-    rows, prof_rows = [], []
+    rows, prof_rows, season_rows = [], [], []
     for p in pts:
         prof = {sid: {} for sid, *_x in stations(p)}
         sig = {v[0]: {sid: slope_signals(p, v[0], sid, azi, weather[(p["id"], v[1], z)], days,
@@ -630,6 +703,11 @@ def forecast(a) -> int:
             json.dump(result, f, indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o))
         rows += rows_of(result)
         prof_rows += profile_rows(p, result, prof)
+        prof_model = next((v[1] for v in setups if v[0] == PROFILE_SETUP), None)
+        if prof_model:
+            sr = season_row(p, weather, prof_model, result["issued_at"], today)
+            if sr:
+                season_rows.append(sr)
         for d in days:
             day = result["days"][d.isoformat()]
             text = "; ".join(f"{b} {day[b]['height_m']} m: level {day[b]['danger']}, " + (", ".join(
@@ -640,12 +718,18 @@ def forecast(a) -> int:
         json.dump(rows, f, indent=1)
     with open(os.path.join(log_dir, "profile-rows.json"), "w", encoding="utf-8") as f:
         json.dump(prof_rows, f)
+    with open(os.path.join(log_dir, "season-rows.json"), "w", encoding="utf-8") as f:
+        json.dump(season_rows, f, separators=(",", ":"))
     if a.write:
         if a.setup or a.range:
             raise SystemExit("a check run (--range or --setup) is never written")
         write_rows("forecasts", rows)
         write_rows("model_profiles", prof_rows)
         print(f"{len(rows)} forecasts and {len(prof_rows)} profile rows written", flush=True)
+        if season_rows:  # one row a range, replaced every run (migration 0017)
+            for sr in season_rows:
+                upsert_rows("model_seasons", [sr], "range_id")
+            print(f"{len(season_rows)} season rows written", flush=True)
     # The summary (2026-12-30: a setup that stops early must not pass unnoticed): every range-setup whose
     # season or forecast run was not clean, or whose bands ran on fewer setups than all
     print(summary(pts, setups, season_status, status, rows), flush=True)
