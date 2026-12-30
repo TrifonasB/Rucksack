@@ -140,26 +140,35 @@ def main() -> int:
     ap.add_argument("--season", type=int, nargs="+", required=True)
     ap.add_argument("--model-dir", help="model folder (default runs/eu/model)")
     ap.add_argument("--with-apennines", action="store_true", help="include holdout A (end-of-phase score only)")
+    ap.add_argument("--only-apennines", action="store_true", help="holdout A alone (end-of-phase score only)")
+    ap.add_argument("--points", help="another points file in runs/eu/regions (holdout B)")
+    ap.add_argument("--sets", nargs="+", help="only these sets, by number (e.g. 1 9d 10)")
     ap.add_argument("--label", default="")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     if a.model_dir:
         os.environ["RUCKSACK_EU_MODEL"] = os.path.abspath(a.model_dir)
+    if a.points:
+        os.environ["RUCKSACK_EU_POINTS"] = a.points
     es.MAP.update(FIELD)
     es.MAP["ALWAYS"] = ()
     es.load_signals = load_with_field
     rows = es.score(a.season)["rows"]
-    if not a.with_apennines:
+    if a.only_apennines:
+        rows = [r for r in rows if r[2][1] in APENNINES]
+    elif not a.with_apennines:
         rows = [r for r in rows if r[2][1] not in APENNINES]
+    sets = [s for s in SETS if not a.sets or s[0].split(".")[0] in a.sets]
     names = [f"{s}-{(s + 1) % 100:02d}" for s in a.season]
     where = os.environ.get("RUCKSACK_EU_MODEL", os.path.join(EU, "model"))
     lines = [f"# Rule sets, {', '.join(names)}{' (' + a.label + ')' if a.label else ''}", "",
              f"Model folder: `{os.path.relpath(where, EU)}`; Apennines (holdout A) "
-             + ("included" if a.with_apennines else "left out") + f"; {len(rows)} region-setup-days.", "",
+             + ("only" if a.only_apennines else "included" if a.with_apennines else "left out")
+             + (f"; points `{a.points}`" if a.points else "") + f"; {len(rows)} region-setup-days.", "",
              "Level 3+ / level 4+ / level 1 region-days flagged (%), any setup; ✓ = passes the final rule "
              "(≥ 90, ≥ 98, level 1 ≤ ⅔ of level 3+). n/a = the set's rules are not in that season's files.", "",
              "| Set | Rules | Pooled | " + " | ".join(names) + " |", "|---|---|---|" + "---|" * len(names)]
-    for label, ks in SETS:
+    for label, ks in sets:
         per = [cell([r for r in rows if r[2][0] == s], ks, [s]) for s in a.season]
         lines.append(f"| {label} | {', '.join(ks)} | {cell(rows, ks, a.season, 1)} | " + " | ".join(per) + " |")
     text = "\n".join(lines) + "\n"
