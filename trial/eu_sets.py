@@ -59,6 +59,7 @@ SETS = [
     ("9b. Hybrid: ours with north thin weak layers", ("M2", "M5", "M5r", "E6", "M3c")),
     ("9c. Hybrid: ours plus wind and warming", OURS_I + ("E3", "E4")),
     ("9d. Hybrid: gr-v1-lite plus wind and warming", ("M2", "M5", "M5r", "PWLl", "M3c", "E3", "E4")),
+    ("9e. Hybrid: 9d plus a basal weak layer at any time", ("M2", "M5", "M5r", "PWLl", "M3c", "E3", "E4", "M6")),
     ("10. gr-v1 headline", ("M2", "M5", "M5r", "PWL", "M3c")),
 ]
 PRESENT: dict[int, set] = {}  # season -> signal keys found in its files

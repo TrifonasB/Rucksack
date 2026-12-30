@@ -882,6 +882,7 @@ Every set is scored the same way: a region-day is flagged when any rule of the s
 | 9b | Hybrid: ours with north thin weak layers | M2, M5, M5r, E6, M3c: A-22 and M6 replaced by E6 | all seasons |
 | 9c | Hybrid: ours plus wind and warming | set 1 + E3, E4 | all seasons |
 | 9d | Hybrid: gr-v1-lite plus wind and warming | 9a + E3, E4 | all seasons |
+| 9e | Hybrid: 9d plus a weak layer at the base at any time (fixed 2026-12-30, after 9a-9d were scored, before 9e) | 9d + M6, loaded or not: a basal weak layer (depth hoar on the ground) counts even without fresh load, one higher up only when loaded. (A loaded M6 would add nothing: M6 fires only with A-22, so it is inside PWL-lite.) | all seasons |
 | 10 | gr-v1 headline (added 2026-12-30, user, before anything was scored) | M2, M5, M5r, PWL, M3c: the Greek forecast's rules gr-v1 (commit dd309d4), where A-22 and M6 are replaced by PWL, a persistent weak layer (persistent grain, punstable ≥ 0.77) with its top 20-94 cm deep (150 cm after 50 cm of new snow) and loaded in the last 7 days (20 cm of new snow, wind loading on the slope or rain). Used as written in `gr_forecast.py`; the runner refuses a later rules version. gr-v1's two-setup agreement applies to its problems, not its headline, so it is not part of this set | 2025-26 slope by slope (PWL added from the archived profiles, `eu_round.py --add-pwl`) and holdout B; 2021-24 only after a rerun |
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
