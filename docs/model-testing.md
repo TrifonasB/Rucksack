@@ -839,6 +839,8 @@ Every set is scored the same way: a region-day is flagged when any rule of the s
 - **E3 wind with snow:** wind during the snowfall or 1-3 days after, "even 10 cm": ≥ 10 cm new snow in 72 h and 10 m wind ≥ 7.7 m/s (`LI-1997`) for ≥ 3 h on that day or in the 72 h before (new snow, wind slab).
 - **E4 warming or rain after snowfall:** ≥ 10 cm new snow (younger than 3 days) at the day's or the previous day's 09:00 UTC reading, and on the day (UTC) either ≥ 3 rain hours (air above the setup's rain line, ≥ 0.5 mm/h) or a highest air temperature at slope height above 0 °C and ≥ 5 °C above the day before (wet snow, gliding snow; new snow).
 - **E5 snow on an ice crust** → M1d. **E6 weak layers, north and thin snow:** A-22 on N, NE or NW slopes with snow depth ≤ 100 cm (persistent weak layers).
+- **PWL-lite (`PWLl`, added 2026-12-30 with the hybrids):** gr-v1's PWL without the profiles, for the seasons whose profiles were not kept: A-22 on the slope, and the slope loaded in the 7 days to the reading: daily new snow (`hn24`) summing to ≥ 20 cm over the day and the 6 before, or M4 (wind loading on this slope) on the day or the 4 before, or ≥ 3 rain hours in the 7 days (as gr-v1's `weather_loaded`). It cannot check gr-v1's depth window (top 20-94 cm, 150 cm after 50 cm of new snow), so it fires at least as often as PWL. Whether it stands in for PWL is checked on 2025-26 and holdout B, where both exist.
+- **Hypotheses first on a small set (user, 2026-12-30):** a rule that needs a full rerun (about 2 days) is first checked on a small run; the full rerun follows only if the small run supports it. For gr-v1 the small check is PWL-lite against the exact PWL on 2025-26.
 - E3, E4 and E6 are computed from the stored signals (new snow, snow depth, A-22) and the cached weather at slope height ([`trial/eu_sets.py`](../trial/eu_sets.py)), so they can be scored on all seasons without SNOWPACK.
 
 | # | Set | What fires | Data it needs |
@@ -853,7 +855,11 @@ Every set is scored the same way: a region-day is flagged when any rule of the s
 | 6b | Field rules, weather only, without our numbers | E1, E2 (M5, M5r) | all seasons |
 | 7 | Baseline: new snow only | M5 | all seasons |
 | 8 | Baseline: always on | every day | for reference: shows what rule 3 rules out |
-| 9 | Hybrids | built from the best parts of 1-6 once they are scored, each fixed here before it is scored | as its parts |
+| 9 | Hybrids | built from the best parts of 1-6 once they are scored, each fixed here before it is scored (9a-9d below) | as its parts |
+| 9a | Hybrid: ours with gr-v1-lite (fixed 2026-12-30, after sets 1-8 were scored on 2021-24, before any hybrid) | M2, M5, M5r, PWLl, M3c: set 10 with PWL-lite in place of PWL | all seasons |
+| 9b | Hybrid: ours with north thin weak layers | M2, M5, M5r, E6, M3c: A-22 and M6 replaced by E6 | all seasons |
+| 9c | Hybrid: ours plus wind and warming | set 1 + E3, E4 | all seasons |
+| 9d | Hybrid: gr-v1-lite plus wind and warming | 9a + E3, E4 | all seasons |
 | 10 | gr-v1 headline (added 2026-12-30, user, before anything was scored) | M2, M5, M5r, PWL, M3c: the Greek forecast's rules gr-v1 (commit dd309d4), where A-22 and M6 are replaced by PWL, a persistent weak layer (persistent grain, punstable ≥ 0.77) with its top 20-94 cm deep (150 cm after 50 cm of new snow) and loaded in the last 7 days (20 cm of new snow, wind loading on the slope or rain). Used as written in `gr_forecast.py`; the runner refuses a later rules version. gr-v1's two-setup agreement applies to its problems, not its headline, so it is not part of this set | 2025-26 slope by slope (PWL added from the archived profiles, `eu_round.py --add-pwl`) and holdout B; 2021-24 only after a rerun |
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)

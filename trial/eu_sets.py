@@ -19,6 +19,8 @@ Implements docs/model-testing.md, "Rule sets to compare" and "Holdouts for the t
        or a highest air temperature above 0 C and >= 5 C above the day before (days in UTC).
     E6 weak layers, north and thin snow: A22 on N, NE or NW with snow depth <= 100 cm.
   E1 = M5, E2 = M5r, E5 = M1d (stored).
+  PWL-lite (PWLl): A22 and, in the 7 days to the reading, >= 20 cm of daily new snow (hn24), M4 on the
+    day or the 4 before, or >= 3 rain hours: gr-v1's PWL without its depth window.
   Holdout A: the Apennine regions are left out unless --with-apennines (the end-of-phase score).
   A set whose rules are not in a season's signals (AVAPRO, P77, LWCi outside the slope-by-slope
   2025-26 run) is shown as n/a for that season, not as "never fires".
@@ -38,7 +40,8 @@ from eu_round import EU, fetch, variants
 APENNINES = tuple(f"IT-MeteoMont-{r}" for r in ("10-2", "11-1", "11-2", "11-3", "11-5", "12-1", "13-3", "14-1"))
 LOAD_CM, WIND_MS, WIND_H, RAIN_H, WET_MM, WARM_K, THIN_CM = 10.0, 7.7, 3, 3, 0.5, 5.0, 100.0
 NORTH = ("N", "NE", "NW")
-FIELD = {"PWL": ("persistent_weak_layers",), "E3": ("new_snow", "wind_slab"), "E4": ("wet_snow", "gliding_snow", "new_snow"),
+LOAD_DAYS, PWL_LOAD_CM = 7, 20.0  # PWL-lite, as gr-v1 (gr_forecast.py LOAD_DAYS, LOAD_CM)
+FIELD = {"PWL": ("persistent_weak_layers",), "PWLl": ("persistent_weak_layers",), "E3": ("new_snow", "wind_slab"), "E4": ("wet_snow", "gliding_snow", "new_snow"),
          "E6": ("persistent_weak_layers",)}
 OURS_I = es.HEADLINE_BASE + ("M3c",)
 SETS = [
@@ -52,6 +55,10 @@ SETS = [
     ("6b. Weather only without our numbers (E1, E2)", ("M5", "M5r")),
     ("7. Baseline: new snow only (M5)", ("M5",)),
     ("8. Baseline: always on", ("ALWAYS",)),
+    ("9a. Hybrid: ours with gr-v1-lite", ("M2", "M5", "M5r", "PWLl", "M3c")),
+    ("9b. Hybrid: ours with north thin weak layers", ("M2", "M5", "M5r", "E6", "M3c")),
+    ("9c. Hybrid: ours plus wind and warming", OURS_I + ("E3", "E4")),
+    ("9d. Hybrid: gr-v1-lite plus wind and warming", ("M2", "M5", "M5r", "PWLl", "M3c", "E3", "E4")),
     ("10. gr-v1 headline", ("M2", "M5", "M5r", "PWL", "M3c")),
 ]
 PRESENT: dict[int, set] = {}  # season -> signal keys found in its files
@@ -102,7 +109,14 @@ def load_with_field(p: dict, season: int, name: str) -> dict | None:
             warm = t1 is not None and t0 is not None and t1 > 0.0 and t1 - t0 >= WARM_K
             s["E4"] = loaded and (rain >= RAIN_H or warm)
             s["E6"] = bool(s.get("A22")) and aspect in NORTH and (s.get("hs") or 0.0) <= THIN_CM
-    keys.update(("E3", "E4", "E6", "ALWAYS"))
+            # PWL-lite: A22 on a slope loaded in the 7 days to the reading (gr-v1 without its depth window)
+            back = [days.get((d0 - timedelta(days=k)).date().isoformat()) or {} for k in range(LOAD_DAYS)]
+            snow7 = sum(b.get("hn24") or 0.0 for b in back)
+            wind5 = any(b.get("M4") for b in back[:LOAD_DAYS - 2])
+            rain7 = sum(w["ta"][i] is not None and w["ta"][i] >= rain_t and (w["p"][i] or 0.0) >= WET_MM
+                        for i in _hours(w, when - timedelta(days=LOAD_DAYS), 24 * LOAD_DAYS))
+            s["PWLl"] = bool(s.get("A22")) and (snow7 >= PWL_LOAD_CM or wind5 or rain7 >= RAIN_H)
+    keys.update(("E3", "E4", "E6", "PWLl", "ALWAYS"))
     return sig
 
 
