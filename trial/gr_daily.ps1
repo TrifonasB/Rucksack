@@ -1,6 +1,7 @@
 # Rucksack: the daily forecast job (docs/forecast-job.md, option B2: the author's PC).
 # The season run from 1 October (state saved), then the forecast for today and the 3 days after,
-# written to Supabase (forecasts, model_profiles). Run by a Windows scheduled task once a day.
+# written to Supabase (forecasts, model_profiles), then the evaluation of the last 7 days
+# (forecast_checks). Run by a Windows scheduled task once a day.
 # Needs the user environment variables RUCKSACK_SUPABASE_URL and RUCKSACK_SUPABASE_SERVICE_KEY
 # (the service key stays on this PC: never in the repository).
 # Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
@@ -33,4 +34,6 @@ function Invoke-Step($label, [string]$arguments) {
 
 Invoke-Step 'season run' 'season --workers 4'
 Invoke-Step 'forecast' 'forecast --workers 4 --write'
+# The daily evaluation (migration 0013): the last 7 days' forecasts beside the testers' reports
+Invoke-Step 'check' 'check --write'
 "$(Get-Date -Format s) done" | Out-File -Append -Encoding utf8 $log

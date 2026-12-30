@@ -41,6 +41,7 @@ Steps 2-6: the forecast run (once a day for now, author 2026-12-30; section 4 al
 Usage:  .venv/Scripts/python trial/gr_forecast.py season [--range vardousia] [--setup ecmwf_ifs_iswr_p1.2]
             [--to 2026-12-28] [--workers 4]
         .venv/Scripts/python trial/gr_forecast.py forecast [--range vardousia] [--setup ...] [--workers 4]
+        .venv/Scripts/python trial/gr_forecast.py check [--write] [--today 2027-01-05]
 """
 
 import argparse
@@ -679,6 +680,154 @@ def write_rows(table: str, rows: list[dict]) -> None:
             raise SystemExit(f"Supabase answered {resp.status}")
 
 
+def supabase_get(path: str) -> list:
+    """GET from Supabase's REST API with the service key (environment only)."""
+    url, key = os.environ.get("RUCKSACK_SUPABASE_URL"), os.environ.get("RUCKSACK_SUPABASE_SERVICE_KEY")
+    if not url or not key:
+        raise SystemExit("set RUCKSACK_SUPABASE_URL and RUCKSACK_SUPABASE_SERVICE_KEY to check")
+    req = urllib.request.Request(url.rstrip("/") + "/rest/v1/" + path,
+                                 headers={"apikey": key, "Authorization": f"Bearer {key}"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+# ---------------------------------------------------------------- daily evaluation (section 3)
+
+CHECK_DAYS = 7  # days rewritten each night: late reports still count
+SEEN = ("whumpf", "cracks", "recent_avalanches", "remote_trigger")  # app/src/lib/signs.js SEEN
+
+
+def in_ring(lon: float, lat: float, ring: list) -> bool:
+    inside, j = False, len(ring) - 1
+    for i in range(len(ring)):
+        xi, yi = ring[i][:2]
+        xj, yj = ring[j][:2]
+        if (yi > lat) != (yj > lat) and lon < (xj - xi) * (lat - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def range_of(feats: list, lat: float, lon: float) -> str | None:
+    """The model range a point lies in (as app/src/lib/ranges.js inRange)."""
+    for ft in feats:
+        g = ft["geometry"]
+        polys = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+        if any(in_ring(lon, lat, p[0]) for p in polys):
+            return ft["properties"]["id"]
+    return None
+
+
+def forecast_day(iso: str) -> date:
+    """The forecast day a time belongs to: 06:00 to 06:00 Greek time (rows_of)."""
+    from zoneinfo import ZoneInfo
+    t = datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/Athens"))
+    return (t - timedelta(hours=6)).date()
+
+
+def check_rows(forecasts: list, reports: list, feats: list, split_m: int, today: date) -> list[dict]:
+    """forecast_checks rows (migration 0013) for the last CHECK_DAYS days before today."""
+    from zoneinfo import ZoneInfo
+    first = today - timedelta(days=CHECK_DAYS)
+    # The latest forecast per range, day and lead
+    best = {}
+    for f in forecasts:
+        day = forecast_day(f["valid_from"])
+        issued = datetime.fromisoformat(f["issued_at"].replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/Athens")).date()
+        lead = (day - issued).days
+        if not (first <= day < today) or not 0 <= lead <= 3:
+            continue
+        k = (f["range_id"], day, lead)
+        if k not in best or f["issued_at"] > best[k]["issued_at"]:
+            best[k] = f
+    # Reports per range, day and band (no elevation: both bands)
+    seen = {}
+    for o in reports:
+        if o.get("lat") is None or o.get("lon") is None:
+            continue
+        rid = range_of(feats, float(o["lat"]), float(o["lon"]))
+        if not rid:
+            continue
+        day = forecast_day(o["observed_at"])
+        z = o.get("elevation_m")
+        for band in (["low", "high"] if z is None else ["high" if z >= split_m else "low"]):
+            seen.setdefault((rid, day, band), []).append(o)
+    rows = []
+    for (rid, day, lead), f in sorted(best.items()):
+        for band in ("low", "high"):
+            b = f["bands"].get(band) or {}
+            obs = seen.get((rid, day, band), [])
+            ops = [o["assessment"] for o in obs if isinstance(o.get("assessment"), dict)]
+            rows.append({
+                "range_id": rid, "day": day.isoformat(), "band": band, "lead_days": lead,
+                "model_level": b.get("danger"), "model_problems": sorted({q["type"] for q in b.get("problems", [])}),
+                "model": f.get("model"), "reports": len(obs),
+                "opinion_levels": [a["danger"] for a in ops if isinstance(a.get("danger"), int)],
+                "opinion_problems": sorted({p for a in ops for p in (a.get("problems") or [])}),
+                "seen_signs": sum(1 for o in obs if set(o.get("signs") or []) & set(SEEN)),
+                "avalanche_reports": sum(1 for o in obs if o.get("avalanches")),
+                "pits": sum(1 for o in obs if o.get("kind") == "pit"),
+                "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            })
+    return rows
+
+
+def score(rows: list[dict]) -> list[str]:
+    """Plain counts for the log: the model's level against the testers' (the median opinion) per lead."""
+    out = []
+    for lead in sorted({r["lead_days"] for r in rows}):
+        pairs = []
+        for r in rows:
+            if r["lead_days"] == lead and r["model_level"] and r["opinion_levels"]:
+                ops = sorted(r["opinion_levels"])
+                pairs.append((r["model_level"], ops[len(ops) // 2]))
+        if not pairs:
+            out.append(f"lead {lead}: no expert opinions yet")
+            continue
+        n = len(pairs)
+        exact = sum(m == o for m, o in pairs)
+        near = sum(abs(m - o) <= 1 for m, o in pairs)
+        low = sum(m < o for m, o in pairs)
+        out.append(f"lead {lead}: {n} band-days with opinions, same level {exact} ({100 * exact // n} %), "
+                   f"within one {near}, model lower {low}, higher {n - exact - low}")
+    return out
+
+
+def check(a) -> int:
+    with open(RANGES, encoding="utf-8") as f:
+        feats = [ft for ft in json.load(f)["features"] if ft["properties"].get("model")]
+    today = datetime.now(timezone.utc).date() if not a.today else date.fromisoformat(a.today)
+    since = athens_6am(today - timedelta(days=CHECK_DAYS)).isoformat()
+    until = athens_6am(today).isoformat()
+    q = urllib.parse.quote
+    forecasts = supabase_get(f"forecasts?select=range_id,issued_at,valid_from,bands,model"
+                             f"&valid_from=gte.{q(since)}&valid_from=lt.{q(until)}&limit=5000")
+    reports = supabase_get(f"published_observations?select=lat,lon,observed_at,elevation_m,kind,assessment,signs,avalanches"
+                           f"&observed_at=gte.{q(since)}&observed_at=lt.{q(until)}&limit=5000")
+    rows = check_rows(forecasts, reports, feats, SPLIT_M, today)
+    print(f"check: {len(forecasts)} forecasts, {len(reports)} reports, {len(rows)} rows "
+          f"for {today - timedelta(days=CHECK_DAYS)} to {today - timedelta(days=1)}", flush=True)
+    for line in score(rows):
+        print(line, flush=True)
+    if a.write and rows:
+        upsert_rows("forecast_checks", rows, "range_id,day,band,lead_days")
+        print(f"{len(rows)} check rows written", flush=True)
+    return 0
+
+
+def upsert_rows(table: str, rows: list[dict], on_conflict: str) -> None:
+    """Insert or update by key; only the columns sent change (bulletin_level, typed by hand, stays)."""
+    url, key = os.environ["RUCKSACK_SUPABASE_URL"], os.environ["RUCKSACK_SUPABASE_SERVICE_KEY"]
+    req = urllib.request.Request(url.rstrip("/") + f"/rest/v1/{table}?on_conflict={on_conflict}",
+                                 data=json.dumps(rows).encode("utf-8"), method="POST",
+                                 headers={"apikey": key, "Authorization": f"Bearer {key}",
+                                          "Content-Type": "application/json",
+                                          "Prefer": "resolution=merge-duplicates,return=minimal"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        if resp.status not in (200, 201, 204):
+            raise SystemExit(f"Supabase answered {resp.status}")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -695,9 +844,14 @@ def main() -> int:
     fc.add_argument("--days", type=int, default=AHEAD_DAYS, help="days ahead after today")
     fc.add_argument("--write", action="store_true", help="write the rows to Supabase (else only to the log)")
     sub.add_parser("points", help="list the points")
+    ck = sub.add_parser("check", help="the daily evaluation: the last 7 days' forecasts beside the reports")
+    ck.add_argument("--write", action="store_true", help="write the rows to forecast_checks (else only print)")
+    ck.add_argument("--today", help="as if run on this day (YYYY-MM-DD)")
     a = ap.parse_args()
     if a.cmd == "forecast":
         return forecast(a)
+    if a.cmd == "check":
+        return check(a)
     if a.cmd == "points":
         for p in points():
             print(f"{p['id']:10s} {p['prefix']} summit {p['summit_m']} m: points {p['elevations']}, split {p['split_m']}")

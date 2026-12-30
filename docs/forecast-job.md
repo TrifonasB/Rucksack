@@ -6,7 +6,13 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
 - `trial/gr_forecast.py`: season run, forecast run (today and 3 days ahead), signals, problems, v0 level, writer, log;
 - `trial/gr_level.py` with `gr_level_v0.json`: the level table;
 - `trial/gr_daily.ps1`: the daily task on the author's PC (option B2, once a day at 04:00);
-- the expected snowpack per range (`model_profiles`, migration 0012; the app's "Expected snowpack" screen).
+- the expected snowpack per range (`model_profiles`, migration 0012; the app's "Expected snowpack" screen);
+- a published pit beside the model point of its band, nearest aspect and day (mock-up 3.4);
+- the daily evaluation log (`forecast_checks`, migration 0013; `gr_forecast.py check`): each night the
+  last 7 days' forecasts, leads 0–3, beside the reports in each range and band: expert-opinion levels
+  and problems, reports with signs of instability or avalanches, pits. `bulletin_level` is typed in by
+  hand from the Avalanche Safety in Greece bulletin; the job never overwrites it. The log prints the
+  model's level against the median expert opinion per lead.
 
 Not yet done: the restart test of section 4.
 
