@@ -14,7 +14,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import mlcontour from 'maplibre-contour'
 
 maplibregl.setWorkerUrl(workerUrl)
-import { DEM_ATTRIBUTION, DEM_MAX_Z, DEM_URL, registerTerrainProtocol, reliefThumbnail } from './overlays.js'
+import { DEM_ATTRIBUTION, DEM_MAX_Z, DEM_URL, registerTerrainProtocol, reliefThumbnail, setSnowGrid } from './overlays.js'
 
 export const GREECE = [22.0, 39.0] // [lon, lat]
 export const START_ZOOM = 6
@@ -31,8 +31,8 @@ function setupProtocols() {
 }
 
 // "Night" (author, 2026-12-30: a dark map, the terrain light, the snow strong): a blue-black land with
-// faint relief, darker sea, light text; the white is kept for snow (snowTint), colour for the ranges,
-// overlays and pins.
+// faint relief, darker sea, light text; the white is kept for the snow (the `snow` layer), colour for the
+// ranges, overlays and pins.
 const C = {
   land: '#18222c', // under the elevation tint; the land colour where no elevation tile has loaded yet
   // Faint tints over the elevation tint: forest a touch greener, towns a touch lighter
@@ -43,19 +43,23 @@ const C = {
   contour: '#9fb3c4', peak: '#c7d2db', building: '#27313a', buildingLine: '#323d47',
 }
 // Land tinted by height: slightly lighter upwards, so the mountains stand out a little from the plains
-const NIGHT = [0, '#141d26', 600, '#1a2530', 1200, '#23313d', 1800, '#2c3b48', 2400, '#354552']
-// The tint as an expression. With a snowline (m), the ground turns white above it, a little bluer just
-// at the line and pure white on the highest ground; without one (none known, or signed out) no snow.
-export function snowTint(line) {
-  if (!line) return ['interpolate', ['linear'], ['elevation'], ...NIGHT]
-  line = Math.max(line, 900) // keeps the stops in order (the job's lowest line is 1,000 m)
-  return ['interpolate', ['linear'], ['elevation'], 0, NIGHT[1], 600, NIGHT[3],
-    line - 150, NIGHT[5], line - 30, '#5d6c79', line + 40, '#dfe8ef', line + 500, '#f2f6f9',
-    Math.max(line + 600, 2400), '#ffffff']
-}
-/** Show the snow above `line` metres on a map with the Relief base (null: no snow). */
-export function setSnowline(map, line) {
-  if (map?.getLayer('elevation-tint')) map.setPaintProperty('elevation-tint', 'color-relief-color', snowTint(line))
+const ELEVATION_TINT = ['interpolate', ['linear'], ['elevation'],
+  0, '#141d26', 600, '#1a2530', 1200, '#23313d', 1800, '#2c3b48', 2400, '#354552']
+
+// The snow: white above the day's snowline, painted in the browser from the elevation tiles (the
+// `snow` painter in overlays.js) so it is sharp at every zoom and the line can differ from place to
+// place. The line comes from the forecast job's snowlines row (migration 0015): the satellite's,
+// corrected by the model inside the ranges. Until one is loaded, no snow.
+const SNOW_TILES = (v) => [`rk-terrain://snow/{z}/{x}/{y}?v=${v}`]
+/** Load the latest snowline map (today's, or the day before's) and paint it; false when none. */
+export async function loadSnow(map, supabase) {
+  const since = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)
+  const { data, error } = await supabase.from('snowlines').select('day, grid').gte('day', since)
+    .order('day', { ascending: false }).limit(1)
+  if (error || !data?.length) return false
+  setSnowGrid(data[0].grid)
+  map.getSource('snow')?.setTiles(SNOW_TILES(data[0].day))
+  return true
 }
 const FONT = ['Noto Sans Regular']
 const FONT_BOLD = ['Noto Sans Bold']
@@ -75,7 +79,7 @@ function reliefLayers(lang) {
   const name = nameField(lang)
   const roads = (classes) => ['all', ['==', ['geometry-type'], 'LineString'], ['match', ['get', 'class'], classes, true, false]]
   return [
-    { ...R, id: 'elevation-tint', type: 'color-relief', source: 'dem', paint: { 'color-relief-color': snowTint(null) } },
+    { ...R, id: 'elevation-tint', type: 'color-relief', source: 'dem', paint: { 'color-relief-color': ELEVATION_TINT } },
     { ...R, id: 'landcover-wood', type: 'fill', source: 'omt', 'source-layer': 'landcover',
       filter: ['==', ['get', 'class'], 'wood'], paint: { 'fill-color': C.wood, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.15, 12, 0.3] } },
     { ...R, id: 'landcover-grass', type: 'fill', source: 'omt', 'source-layer': 'landcover',
@@ -87,6 +91,8 @@ function reliefLayers(lang) {
     { ...R, id: 'landuse-urban', type: 'fill', source: 'omt', 'source-layer': 'landuse', minzoom: 9,
       filter: ['match', ['get', 'class'], ['residential', 'suburb', 'neighbourhood', 'commercial', 'industrial'], true, false],
       paint: { 'fill-color': C.urban, 'fill-opacity': 0.45 } },
+    { ...R, id: 'snow', type: 'raster', source: 'snow',
+      paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } },
     { ...R, id: 'hillshade', type: 'hillshade', source: 'dem',
       // Several lights (main one from the north-west), so ridges and valleys read from every side
       paint: {
@@ -242,6 +248,9 @@ function buildStyle(lang) {
         contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level', overzoom: 1,
       })],
     },
+    // Painted from the elevation tiles once a snowline map is loaded (loadSnow); empty until then
+    snow: { type: 'raster', tiles: SNOW_TILES(0), tileSize: 512, maxzoom: DEM_MAX_Z,
+      attribution: 'Snow: <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a> (VIIRS)' },
   }
   const rasterLayers = []
   for (const [key, r] of Object.entries(RASTERS)) {

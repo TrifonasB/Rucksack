@@ -10,8 +10,15 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
 - a published pit beside the model point of its band, nearest aspect and day (mock-up 3.4);
 - the snowline per range and day (`bands.snowline` in each `forecasts` row: `m`, and `aspects` N, E, S,
   W): where the modelled snow depth reaches 5 cm between the two points, carried down at most 600 m
-  below the low point; `m` is the aspects' median, or null when most aspects are bare. The app's dark
-  Relief map turns white above the median of the ranges' lines (signed-in testers, as the forecast);
+  below the low point; `m` is the aspects' median, or null when most aspects are bare;
+- the snowline map (`snowlines`, migration 0015; `gr_forecast.py snow`, `trial/gr_snow.py`), last step
+  of the daily task: NASA GIBS snow cover (VIIRS NOAA-20, about 375 m) of the last 3 days combined, on
+  the elevation tiles. Clouds are transparent in those tiles like bare ground, so the line is the
+  lowest height from which the share of snow stays at least half of the best share higher up (cloud
+  lowers every height alike); the best share is the confidence. Outside the ranges the satellite's
+  line alone, per 0.25° cell, on a 0.05° grid; inside each range the model's line and the satellite's,
+  the satellite weighted by its confidence (at most 0.9). Read by everyone; the app's dark Relief map
+  paints the ground white above the line, in the browser, from the elevation tiles;
 - the daily evaluation log (`forecast_checks`, migration 0013; `gr_forecast.py check`): each night the
   last 7 days' forecasts, leads 0–3, beside the reports in each range and band: expert-opinion levels
   and problems, reports with signs of instability or avalanches, pits. The log prints the model's

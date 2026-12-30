@@ -94,8 +94,50 @@ export const SLOPE_CLASSES = [
   { from: 45, to: 91, color: [140, 60, 170] },
 ]
 
-// Painters: (heights, size, z, y, params, out RGBA)
+// The day's snowline map (snowlines.grid, migration 0015): int16 metres on a lon/lat grid, row 0 north
+let snowGrid = null
+export function setSnowGrid(g) {
+  const bytes = Uint8Array.from(atob(g.data), (ch) => ch.charCodeAt(0))
+  snowGrid = { ...g, m: new Int16Array(bytes.buffer) } // little-endian, as every browser
+}
+// The line at a point: bilinear between the grid's cell centres
+function lineAt(g, lon, lat) {
+  const gx = Math.min(Math.max((lon - g.west) / g.step - 0.5, 0), g.nx - 1)
+  const gy = Math.min(Math.max((g.north - lat) / g.step - 0.5, 0), g.ny - 1)
+  const x0 = Math.floor(gx), y0 = Math.floor(gy)
+  const x1 = Math.min(x0 + 1, g.nx - 1), y1 = Math.min(y0 + 1, g.ny - 1)
+  const tx = gx - x0, ty = gy - y0, m = g.m
+  const top = m[y0 * g.nx + x0] * (1 - tx) + m[y0 * g.nx + x1] * tx
+  const bot = m[y1 * g.nx + x0] * (1 - tx) + m[y1 * g.nx + x1] * tx
+  return top * (1 - ty) + bot * ty
+}
+const SNOW_EDGE = 40 // metres each side of the line over which the snow fades in
+const SNOW_LOW = [200, 216, 230], SNOW_HIGH = [246, 249, 252] // a little blue at the line, white higher up
+
+// Painters: (heights, size, z, y, params, out RGBA, x)
 const PAINTERS = {
+  // White above the snowline, fading in across the line and whitest 600 m above it; nothing where the
+  // grid says no snow. Heights unsmoothed: the edge follows the ground exactly.
+  snow(h, size, z, y, p, out, x) {
+    const g = snowGrid
+    if (!g) return
+    const lons = new Float64Array(size)
+    for (let c = 0; c < size; c++) lons[c] = ((x + (c + 0.5) / size) / 2 ** z) * 360 - 180
+    for (let r = 0; r < size; r++) {
+      const lat = rowLat(z, y, r + 0.5, size)
+      for (let c = 0; c < size; c++) {
+        const i = r * size + c
+        if (h[i] <= 0) continue
+        const line = lineAt(g, lons[c], lat)
+        if (line >= g.no_snow - 400) continue
+        const d = h[i] - line
+        if (d < -SNOW_EDGE) continue
+        const a = Math.min(1, (d + SNOW_EDGE) / (2 * SNOW_EDGE))
+        const t = Math.min(1, Math.max(0, d / 600))
+        set(out, i, [0, 1, 2].map((k) => Math.round(SNOW_LOW[k] + (SNOW_HIGH[k] - SNOW_LOW[k]) * t)), Math.round(a * 240))
+      }
+    }
+  },
   // Slope angle in classes, whatever the aspect; from the same lightly smoothed heights as the filter
   slopes(h, size, z, y, p, out) {
     gradient(blur(h, size, 1), size, z, y, (i, slope) => {
@@ -173,6 +215,7 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
   maplibregl.addProtocol('rk-terrain', async (req, abort) => {
     const u = new URL(req.url.replace('rk-terrain://', 'http://x/'))
     const [kind, z, x, y] = u.pathname.split('/').filter(Boolean)
+    if (kind === 'snow' && !snowGrid) return empty() // no snowline map loaded (yet)
     let tile
     try {
       tile = await getDemTile(Number(z), Number(x), Number(y), abort)
@@ -182,7 +225,7 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
     }
     const size = tile.width
     const img = new ImageData(size, size)
-    PAINTERS[kind](tile.data, size, Number(z), Number(y), u.searchParams, img.data)
+    PAINTERS[kind](tile.data, size, Number(z), Number(y), u.searchParams, img.data, Number(x))
     const canvas = new OffscreenCanvas(size, size)
     canvas.getContext('2d').putImageData(img, 0, 0)
     const blob = await canvas.convertToBlob({ type: 'image/png' })

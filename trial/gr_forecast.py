@@ -871,6 +871,45 @@ def check(a) -> int:
     return 0
 
 
+def model_snowlines(forecasts: list, today: date) -> dict:
+    """Range id -> bands.snowline of today's latest forecast (rows without one are left out)."""
+    best = {}
+    for f in forecasts:
+        line = (f.get("bands") or {}).get("snowline")
+        if line is None or forecast_day(f["valid_from"]) != today:
+            continue
+        if f["range_id"] not in best or f["issued_at"] > best[f["range_id"]][0]:
+            best[f["range_id"]] = (f["issued_at"], line)
+    return {k: v[1] for k, v in best.items()}
+
+
+def snow(a) -> int:
+    """Today's snowline map (gr_snow.py): the satellite everywhere, corrected by the model in the ranges."""
+    import gr_snow
+    with open(RANGES, encoding="utf-8") as f:
+        feats = json.load(f)["features"]
+    from zoneinfo import ZoneInfo
+    today = date.fromisoformat(a.today) if a.today else (datetime.now(ZoneInfo("Europe/Athens")) - timedelta(hours=6)).date()
+    model = {}
+    if not a.no_model:
+        q = urllib.parse.quote
+        since = athens_6am(today).isoformat()
+        model = model_snowlines(supabase_get(f"forecasts?select=range_id,issued_at,valid_from,bands"
+                                             f"&valid_from=eq.{q(since)}&limit=1000"), today)
+    row = gr_snow.build(feats, model, today)
+    print(f"snow {today}: satellite days {row['sources']['days'] or 'none'}, model lines for {len(model)} ranges", flush=True)
+    for rid, r in sorted(row["ranges"].items()):
+        print(f"  {rid:12s} model {r['model']}, satellite {r['sat']} (confidence {r['conf']}) -> {r['m']}", flush=True)
+    log_dir = os.path.join(GR, "log", "snow")
+    os.makedirs(log_dir, exist_ok=True)
+    with open(os.path.join(log_dir, f"{today}.json"), "w", encoding="utf-8") as f:
+        json.dump(row, f)
+    if a.write:
+        upsert_rows("snowlines", [{**row, "issued_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}], "day")
+        print("snowline row written", flush=True)
+    return 0
+
+
 def upsert_rows(table: str, rows: list[dict], on_conflict: str) -> None:
     """Insert or update by key; only the columns sent change (bulletin_level, typed by hand, stays)."""
     url, key = os.environ["RUCKSACK_SUPABASE_URL"], os.environ["RUCKSACK_SUPABASE_SERVICE_KEY"]
@@ -901,7 +940,13 @@ def main() -> int:
     ck = sub.add_parser("check", help="the daily evaluation: the last 7 days' forecasts beside the reports")
     ck.add_argument("--write", action="store_true", help="write the rows to forecast_checks (else only print)")
     ck.add_argument("--today", help="as if run on this day (YYYY-MM-DD)")
+    sn = sub.add_parser("snow", help="today's snowline map: satellite snow cover, corrected by the model in the ranges")
+    sn.add_argument("--write", action="store_true", help="write the row to snowlines (else only the log)")
+    sn.add_argument("--today", help="as if run on this day (YYYY-MM-DD)")
+    sn.add_argument("--no-model", action="store_true", help="the satellite alone (no Supabase key needed)")
     a = ap.parse_args()
+    if a.cmd == "snow":
+        return snow(a)
     if a.cmd == "forecast":
         return forecast(a)
     if a.cmd == "check":

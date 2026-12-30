@@ -5,7 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, featureBounds, gpsElement, initialBase, maplibregl,
-  orbiting, pinElement, rememberBase, setBase as showBase, setMap3d, setMapLang, setSnowline, startOrbit, stopOrbit, stored3d,
+  orbiting, pinElement, rememberBase, setBase as showBase, loadSnow, setMap3d, setMapLang, startOrbit, stopOrbit, stored3d,
 } from '../lib/mapbase.js'
 import { ASPECTS, FLAT_MAX, FLAT_RGB, SLOPE_CLASSES, addOverlay, removeOverlay } from '../lib/overlays.js'
 import AspectDial from '../components/AspectDial.vue'
@@ -376,18 +376,8 @@ async function refreshForecasts() {
   try { forecasts.value = session.value ? await loadForecasts() : new Map() } catch (e) { console.warn('forecasts', e.message); forecasts.value = new Map() }
   drawForecast()
 }
-// The snow on the Relief map: one snowline for the country, the median of the ranges' lines for now
-// (the forecast job's bands.snowline, from the modelled snow depths); none known or signed out: no snow
-// (a function, not a computed: rangeFeatures is not reactive)
-function countrySnowline() {
-  const lines = rangeFeatures.map((f) => nowForecast(f)?.bands?.snowline).filter(Boolean)
-  const found = lines.map((s) => s.m).filter((m) => m != null).sort((a, b) => a - b)
-  if (!lines.length || found.length * 2 < lines.length) return null // none known, or most ranges bare
-  return found[Math.floor(found.length / 2)]
-}
 function drawForecast() {
   if (!map || !rangeFeatures.length || !map.getSource('ranges')) return
-  setSnowline(map, countrySnowline())
   const features = rangeFeatures.map((f) => {
     const fc = nowForecast(f)
     const lv = fc && mapLevel(fc)
@@ -484,6 +474,8 @@ onMounted(async () => {
     map.addLayer({ id: 'blur-line', type: 'line', source: 'blur', paint: { 'line-color': '#ffcc33', 'line-width': 1 } })
     applyOverlays()
     drawRanges()
+    // The snow on the Relief map, for everyone (migration 0015: public); none loaded, the map stays bare
+    loadSnow(map, supabase).catch((e) => console.warn('snow', e.message))
     load()
     if (is3d.value) setMap3d(map, true, { tilt: 0 }) // all of Greece in view: flat until zoomed in
   })
