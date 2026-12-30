@@ -415,7 +415,7 @@ onMounted(async () => {
     applyOverlays()
     drawRanges()
     load()
-    if (is3d.value) setMap3d(map, true)
+    if (is3d.value) setMap3d(map, true, { tilt: 0 }) // all of Greece in view: flat until zoomed in
   })
   draftCount.value = (await listDrafts()).filter((d) => d.status !== 'submitted').length
 })

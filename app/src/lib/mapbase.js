@@ -385,7 +385,9 @@ export function weakDevice() {
   if (n.deviceMemory && n.deviceMemory < 4) return true
   return false // a value the browser doesn't give means "not weak"
 }
-export function setMap3d(map, on, { remember = true, light = weakDevice() } = {}) {
+// `tilt`: the pitch to ease to. The app opens on all of Greece, where a tilt shows the horizon as far as
+// Austria, so it opens in 3D flat (tilt 0) and tilts on zooming to a range (author, 2026-12-30).
+export function setMap3d(map, on, { remember = true, light = weakDevice(), tilt = PITCH_3D } = {}) {
   if (remember) try { localStorage.setItem('map3d', on ? '1' : '0') } catch { /* private mode */ }
   map.getContainer().classList.toggle('map-3d', on)
   const was3d = !!map._rkLift
@@ -413,7 +415,7 @@ export function setMap3d(map, on, { remember = true, light = weakDevice() } = {}
     map.dragRotate.enable()
     map.touchZoomRotate.enableRotation()
     map.keyboard.enableRotation()
-    map.easeTo({ pitch: PITCH_3D, duration: 800 })
+    if (tilt) map.easeTo({ pitch: tilt, duration: 800 })
   } else {
     map.setTerrain(null)
     if (map._rkFullRatio && map.getPixelRatio() !== map._rkFullRatio) map.setPixelRatio(map._rkFullRatio)
