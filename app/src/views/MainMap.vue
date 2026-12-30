@@ -7,12 +7,12 @@ import {
   BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, featureBounds, gpsElement, initialBase, maplibregl,
   orbiting, pinElement, rememberBase, setBase as showBase, loadSnow, setMap3d, setRangeGlow, setMapLang, startOrbit, stopOrbit, stored3d,
 } from '../lib/mapbase.js'
-import { ASPECTS, FLAT_MAX, FLAT_RGB, SLOPE_CLASSES, addOverlay, removeOverlay } from '../lib/overlays.js'
+import { ASPECTS, DEM_MAX_Z, FLAT_MAX, FLAT_RGB, SLOPE_CLASSES, addOverlay, removeOverlay, setDangerRanges } from '../lib/overlays.js'
 import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { rememberSaved, saveRange, savedRanges } from '../lib/offline.js'
-import { ASPECTS4, DANGER_COLORS, addDangerPatterns, loadForecasts, mapLevel, patternOf } from '../lib/danger.js'
+import { ASPECTS4, DANGER_COLORS, loadForecasts, mapLevel } from '../lib/danger.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
 import { downloadFile, exportObservation } from '../lib/report.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
@@ -365,9 +365,10 @@ async function drawRanges() {
     error.value = e.message
   }
 }
-// The danger forecast under test (lib/danger.js): signed-in testers only (O-19, testing phase). Each
-// range with a valid forecast is painted in its highest level's EAWS colour, hatched when that level's
-// confidence is low, over the range tint and under water, contours, roads and labels.
+// The danger forecast under test (lib/danger.js): signed-in testers only (O-19, testing phase). Painted
+// ground by ground from the elevation tiles (overlays.js `danger`): each band's level above and below the
+// split height, stronger on the problems' aspects, striped when the confidence is low, only on the snow;
+// translucent, over the snow and the glow, under water, contours, roads and labels.
 const forecasts = ref(new Map())
 // The map shows the first day (now); the range sheet lets the day be chosen
 const forecastDays = (f) => (f ? forecasts.value.get(f.properties.id) || [] : [])
@@ -380,20 +381,19 @@ async function refreshForecasts() {
   try { forecasts.value = session.value ? await loadForecasts() : new Map() } catch (e) { console.warn('forecasts', e.message); forecasts.value = new Map() }
   drawForecast()
 }
+let dangerVersion = 0
 function drawForecast() {
   if (!map || !rangeFeatures.length || !map.getSource('ranges')) return
-  const features = rangeFeatures.map((f) => {
+  setDangerRanges(rangeFeatures.map((f) => {
     const fc = nowForecast(f)
-    const lv = fc && mapLevel(fc)
-    return lv ? { type: 'Feature', geometry: f.geometry, properties: { id: f.properties.id, pat: patternOf(lv) } } : null
-  }).filter(Boolean)
-  const data = { type: 'FeatureCollection', features }
-  if (map.getSource('forecast')) { map.getSource('forecast').setData(data); return }
-  addDangerPatterns(map)
-  map.addSource('forecast', { type: 'geojson', data })
-  map.addLayer({ id: 'forecast-fill', type: 'fill', source: 'forecast',
+    return fc && mapLevel(fc) ? { geometry: f.geometry, bands: fc.bands } : null
+  }).filter(Boolean))
+  const tiles = [`rk-terrain://danger/{z}/{x}/{y}?v=${++dangerVersion}`]
+  if (map.getSource('forecast')) { map.getSource('forecast').setTiles(tiles); return }
+  map.addSource('forecast', { type: 'raster', tiles, tileSize: 512, maxzoom: DEM_MAX_Z })
+  map.addLayer({ id: 'forecast-fill', type: 'raster', source: 'forecast',
     layout: { visibility: show.value.forecast ? 'visible' : 'none' },
-    paint: { 'fill-pattern': ['get', 'pat'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 9, 0.55, 12, 0.3, 14, 0.15] } }, 'water')
+    paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } }, 'water')
 }
 watch(session, refreshForecasts, { immediate: true })
 // The forecast's time, as on bulletins
@@ -479,7 +479,8 @@ onMounted(async () => {
     applyOverlays()
     drawRanges()
     // The snow on the Relief map, for everyone (migration 0015: public); none loaded, the map stays bare
-    loadSnow(map, supabase).catch((e) => console.warn('snow', e.message))
+    // (the danger is drawn only on the snow, so it is repainted once the snow is known)
+    loadSnow(map, supabase).then((ok) => { if (ok) drawForecast() }).catch((e) => console.warn('snow', e.message))
     load()
     if (is3d.value) setMap3d(map, true, { tilt: 0 }) // all of Greece in view: flat until zoomed in
   })

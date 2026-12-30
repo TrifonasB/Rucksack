@@ -41,26 +41,5 @@ export function mapLevel(f) {
   return { danger: top.danger, low: bands.some((b) => b.danger === top.danger && b.confidence === 'low') }
 }
 
-// Fill patterns for the map, one per level, plain and hatched (white diagonal stripes for low
-// confidence). 16 px at pixel ratio 2, so the stripes stay fine on phones.
-export function addDangerPatterns(map) {
-  for (const [lvl, color] of Object.entries(DANGER_COLORS)) {
-    for (const low of [false, true]) {
-      const id = `danger-${lvl}${low ? '-low' : ''}`
-      if (map.hasImage(id)) continue
-      const s = 16
-      const c = document.createElement('canvas')
-      c.width = c.height = s
-      const g = c.getContext('2d')
-      g.fillStyle = color
-      g.fillRect(0, 0, s, s)
-      if (low) {
-        g.strokeStyle = 'rgba(255,255,255,0.85)'
-        g.lineWidth = 3
-        for (const o of [-s, 0, s]) { g.beginPath(); g.moveTo(o, s); g.lineTo(o + s, 0); g.stroke() }
-      }
-      map.addImage(id, g.getImageData(0, 0, s, s), { pixelRatio: 2 })
-    }
-  }
-}
-export const patternOf = (lv) => `danger-${lv.danger}${lv.low ? '-low' : ''}`
+// The map paints the levels ground by ground from the elevation tiles (overlays.js `danger`), in these
+// colours: stronger on the problems' aspects, white stripes for low confidence.

@@ -173,8 +173,80 @@ function rangeMask(z, x, y, size) {
   return out
 }
 
+// The danger forecast under test, ground by ground (author, 2026-12-30: "different estimates per aspect
+// and elevation"; "the danger stays on the snow, the snow shows under it"): each pixel of a range takes
+// its band's level (above or below the forecast's split height) in the EAWS colour, stronger on the
+// aspects where that band's problems are, light elsewhere, white stripes when the level's confidence
+// is low. Only on the snow when a snowline map is loaded (no snow, no avalanche danger). Translucent,
+// over the snow. Set by the main map (setDangerRanges) for signed-in testers.
+let dangerRanges = null
+const DANGER_RGB = { 1: [204, 255, 102], 2: [255, 255, 0], 3: [255, 153, 0], 4: [255, 0, 0], 5: [139, 0, 0] } // danger.js DANGER_COLORS
+const DANGER_ON = 0.55, DANGER_OFF = 0.22 // opacity on a problem aspect, and on the band's other ground
+const DANGER_BELOW_LINE = 100 // metres below the snowline the danger still shows (patchy snow at the line)
+const SECTOR = ['N', 'E', 'S', 'W'] // 90° sectors around each aspect
+/** ranges: [{ geometry, bands }] (a forecasts row's bands), or null for none. */
+export function setDangerRanges(ranges) {
+  dangerRanges = ranges && ranges.map(({ geometry: g, bands }) => {
+    const rings = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map((p) => p[0])
+    const pts = rings.flat()
+    const band = (b) => b?.danger && { danger: b.danger, low: b.confidence === 'low',
+      aspects: new Set((b.problems || []).flatMap((q) => q.aspects || [])) }
+    return { rings, split: bands.split_m ?? 1800, low: band(bands.low), high: band(bands.high),
+      bbox: [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])),
+        Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))] }
+  })
+}
+export const dangerActive = () => !!dangerRanges?.length
+
+// Each range drawn in its own colour (red = index + 1), so a pixel knows its range; alpha is the cover
+function rangeIndexMask(list, z, x, y, size) {
+  const c = new OffscreenCanvas(size, size)
+  const g = c.getContext('2d')
+  list.forEach((r, k) => {
+    g.fillStyle = `rgb(${k + 1},0,0)`
+    g.beginPath()
+    for (const ring of r.rings) {
+      ring.forEach(([lon, lat], j) => {
+        const px = mercX(lon, z, x, size), py = mercY(lat, z, y, size)
+        if (j) g.lineTo(px, py); else g.moveTo(px, py)
+      })
+      g.closePath()
+    }
+    g.fill()
+  })
+  return g.getImageData(0, 0, size, size).data
+}
+
 // Painters: (heights, size, z, y, params, out RGBA, x)
 const PAINTERS = {
+  danger(h, size, z, y, p, out, x) {
+    if (!dangerRanges) return
+    const n = 2 ** z
+    const west = (x / n) * 360 - 180, east = ((x + 1) / n) * 360 - 180
+    const north = rowLat(z, y, 0, size), south = rowLat(z, y, size, size)
+    const hit = dangerRanges.filter((r) => r.bbox[0] < east && r.bbox[2] > west && r.bbox[1] < north && r.bbox[3] > south)
+    if (!hit.length) return
+    const idx = rangeIndexMask(hit, z, x, y, size)
+    const g = snowGrid
+    const lons = new Float64Array(size)
+    for (let c = 0; c < size; c++) lons[c] = ((x + (c + 0.5) / size) / n) * 360 - 180
+    const stripe = Math.max(3, size / 64) // stripe width in pixels (low confidence)
+    gradient(blur(h, size, 1), size, z, y, (i, slope, aspect) => {
+      const cover = idx[i * 4 + 3]
+      if (!cover || h[i] <= 0) return
+      const r = hit[idx[i * 4] - 1]
+      if (!r) return
+      const b = h[i] >= r.split ? r.high : r.low
+      if (!b) return
+      const row = Math.floor(i / size), col = i % size
+      if (g && h[i] < lineAt(g, lons[col], rowLat(z, y, row + 0.5, size)) - DANGER_BELOW_LINE) return
+      const onProblem = slope >= NO_ASPECT_BELOW && b.aspects.has(SECTOR[Math.round(aspect / 90) % 4])
+      let a = onProblem ? DANGER_ON : DANGER_OFF
+      let rgb = DANGER_RGB[b.danger]
+      if (b.low && Math.floor((x * size + col + y * size + row) / stripe) % 3 === 0) { rgb = [255, 255, 255]; a = Math.max(a, 0.45) }
+      set(out, i, rgb, Math.round(a * cover))
+    })
+  },
   // The ranges' glow, then white above the snowline over it (fading in across the line, whitest 600 m
   // above it; nothing where the grid says no snow). Heights unsmoothed: the edges follow the ground.
   snow(h, size, z, y, p, out, x) {
@@ -290,6 +362,7 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
     const u = new URL(req.url.replace('rk-terrain://', 'http://x/'))
     const [kind, z, x, y] = u.pathname.split('/').filter(Boolean)
     if (kind === 'snow' && !terrainPaintActive()) return empty() // no snowline map and no glow (yet)
+    if (kind === 'danger' && !dangerActive()) return empty() // signed out, or no forecast
     let tile
     try {
       tile = await getDemTile(Number(z), Number(x), Number(y), abort)
