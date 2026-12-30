@@ -1009,6 +1009,22 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 - **Data:** 2024-25 (a tuning season), 2025-26 (seen, slope by slope) and the 11 unseen regions in 2025-26. Each is reported separately; 2021-24 has no free-air wind.
 - **Needed first:** AVAPRO on the drift runs (it needs a per-slope time series), fixed and checked on the small run's output before the full round.
 
+### Holdout C: fresh test data (proposed 2026-12-31, user to approve; nothing in it has been read)
+
+**Why:** both holdouts are spent, and every season 2021-26 of the Greece-like regions has been seen. Data is fresh only if no decision has looked at it; a new folder doesn't make seen data fresh.
+
+**What the archive holds** ([script](../trial/eu_inventory.py), `runs/eu/holdout-c/inventory.md`). One day per season was read for its region ids only, with no danger level, problem or text kept:
+- **No season before 2021-22:** the EAWS archive starts there. Older seasons can't be used.
+- **The Greece-like pool is used up.** The Greece-like regions we haven't scored (Marche and Umbria in IT-57, some MeteoMont, SI and RO ids) were left out by the 2,000 m rule, or are renamed ids of regions already used.
+- **Never scored:** the Carpathians (Slovakia 5-8 regions, Poland 1-3, Czechia 2), the Alps (Austria, Switzerland, Bavaria, the Italian and French Alps, the Alpine MeteoMont regions), Norway, Sweden, Finland, Iceland and Scotland.
+
+**Proposal:**
+- **Holdout C = the Carpathians,** 2022-23 to 2025-26. The nearest climate to Greece among the fresh regions: inland, around 49° N, with tops at 2,000-2,650 m in the Tatras. Regions pass by the same 2,000 m rule (eu_regions.py), which likely leaves the Tatras regions of Slovakia and Poland and drops Czechia's Krkonoše (1,603 m). Free-air wind and drift only for 2024-26.
+- **Opened once,** after the drift round's choice, on the shortlisted models fixed in the docs before opening. Scored by the final rule; no change after.
+- **The Alpine comparison stays as fixed** (after the freeze; a different snow climate, reported apart, never used to change a rule). The Nordic regions and Scotland are left out: maritime or arctic, mostly below 2,000 m.
+- **Forward test:** the 2026-27 season, frozen models scored at fixed dates.
+- **Sealed now:** `eu_bulletins.py` refuses to download the Carpathian and Alpine providers unless they're named in `RUCKSACK_UNSEAL`.
+
 ### French wind-slab labels (method fixed 2026-12-31, user, before any label is read into a score)
 
 **Why:** Météo-France's bulletins in the EAWS archive carry danger levels but no structured problems; wind slab appears only in the French text. Reading it adds a third country with aspects to the wind-slab checks, which now rest on Spain and Slovenia ([script](../trial/eu_fr_windslab.py), output `runs/eu/bulletins/labels-fr-ws-<season>.json`; the scored labels files are not changed).

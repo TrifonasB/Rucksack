@@ -42,9 +42,15 @@ PROVIDERS = ("FR", "SI", "RO", "AD", "ES", "ES-CT", "ES-CT-L", "IT-57", "IT-Mete
 # season -> role in the forward rounds (docs/model-testing.md, section 1); only development
 # seasons may be read freely; a test season is opened once, after its round's freeze.
 ROLE = {2021: "development", 2022: "test", 2023: "test", 2024: "test", 2025: "gold"}
+# Sealed providers (2026-12-31): never read before their opening. Holdout C (the Carpathians) and the
+# Alpine comparison (docs/model-testing.md); download() refuses them unless RUCKSACK_UNSEAL names them.
+SEALED = ("SK", "PL", "PL-12", "CZ", "AT-02", "AT-03", "AT-04", "AT-05", "AT-06", "AT-07", "AT-08", "CH", "DE-BY",
+          "IT-21", "IT-23", "IT-25", "IT-32-BZ", "IT-32-TN", "IT-34", "IT-36")
 
 
 def download(day: date, provider: str, season: int):
+    if provider in SEALED and provider not in os.environ.get("RUCKSACK_UNSEAL", "").split(","):
+        raise PermissionError(f"{provider} is sealed (holdout C or the Alpine comparison); see docs/model-testing.md")
     folder = os.path.join(OUT, str(season), day.isoformat())
     path = os.path.join(folder, f"{provider}.json")
     if os.path.exists(path):
