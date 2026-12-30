@@ -1002,6 +1002,19 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 - **Drift helps (go for the full round)** if both hold, on these regions' region-days, against the free-air M4 (7.7 m/s, 3 h, 72 h) on the same days: (1) WSf's rate on wind-slab days divided by its rate on other snow days is higher than M4's; (2) on wind-slab days with named aspects, WSf's named-to-other ratio is at least M4's. Reported too: WSo, and each rule's rate on wind-slab days.
 - **If it fails:** no full round; report and the user decides.
 
+**Small-run result (2026-12-31, 01:05-02:40; [scorer](../trial/eu_drift_score.py), `runs/eu/drift-small.md`):**
+- **Runner: fails.** 21 of 24 runs complete the season (88 %, needs ≥ 95 %). The 3 failures are all ICON-EU in Spain, silent SNOWPACK crashes (ES-CT-RF 2,000 m on 24 Dec and 2,300 m on 5 Jan; ES-CT-PA 2,300 m on 30 Mar). Every ECMWF run completes. Days without drift: 15 of 5,064 (0.3 %, passes).
+- **Drift helps: yes**, on 572 region-days (a failed run counts up to the day it broke):
+
+| Rule (plain meaning) | Wind-slab days | Other snow days | Ratio | Named vs other aspects | Aspect ratio |
+|---|---|---|---|---|---|
+| WSf: ≥ 10 cm more snow ≤ 3 days old than without drift | 19.5 % | 6.7 % | 2.93 | 5.4 vs 1.3 % | 4.04 |
+| WSo: ≥ 20 cm more snow ≤ 14 days old | 15.8 % | 0.0 % | — | 4.5 vs 1.3 % | 3.35 |
+| M4 (free air): snow, then ≥ 3 h of wind ≥ 7.7 m/s, lee slopes | 53.3 % | 50.0 % | 1.07 | 23.7 vs 8.5 % | 2.80 |
+
+- **Read with care:** only 30 other snow days, so the day ratio is uncertain; WSf separates better but fires on only a fifth of wind-slab days, so it would add to M4 rather than replace it.
+- **Decision for the user:** the go rule needs both parts; the runner part failed. Options: a full round on ECMWF only (all ECMWF runs completed), or keep both setups and accept the ICON-EU crashes (each counts up to its break).
+
 **After the full round: every variation re-scored (user, 2026-12-31, fixed before the round runs).** Not only AVAPRO: every set scored so far is scored again with drift, against the same set without drift.
 - **Sets:** 1-10 and the hybrids 9a-9e (set 10 is gr-v1's weak-layer rule, PWL-lite in 9a-9e), AVAPRO's four flags, and the literature signals (P77, LWCi). All are scored by the same final rule: level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+.
 - **Fair pairs:** drift runs only the ECMWF and ICON-EU setups, so each "without drift" row uses the same two setups from the stored runs. The usual three-setup row is shown beside it for reference.
