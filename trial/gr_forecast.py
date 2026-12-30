@@ -18,8 +18,29 @@ Step 1 of docs/forecast-job.md, section 2: the season run (section 4, the nightl
     end, for the forecast runs to start from. Profiles are cut to the last KEEP_DAYS days, which is
     all the signals read; the time series are not written.
 
+Steps 2-6: the forecast run (once a day for now, author 2026-12-30; section 4 allows every 3 hours).
+
+  Weather: the season run's hours, then the Forecast API's hours after them (the settled hours since
+    the season run, then the forecast), to the last reading day. The first hour from a model run not
+    yet in the record is logged as the start of the forecast.
+  Run: from each slope's saved state (no -b: SNOWPACK starts at the state's ProfileDate) to 15:00 UTC
+    of the last reading day (AHEAD_DAYS after today), the end of the wet-snow reading. A model whose
+    forecast ends sooner (ICON-EU, about 5 days) runs to its last whole day; later days rest on the
+    other setups (setups_run in each band). Thrown away by the next run.
+  Signals: as the tests (asg_mechanisms.profile_signals, eu_round.m1d, M3c as eu_round), read at
+    09:00 UTC each day, on the season run's profiles followed by the forecast run's.
+  Level: the v0 estimate (gr_level.py's table, gr_level_v0.json), always low confidence.
+  Writer: one forecasts row per range and day, valid 06:00 to 06:00 Greek time, only with --write
+    and the service key in the environment (RUCKSACK_SUPABASE_URL, RUCKSACK_SUPABASE_SERVICE_KEY).
+  Problems (section 2, step 4, fixed before the first run): M5 or M5r new snow; M4 wind slab; A22,
+    M6 or M1d persistent weak layers; M3c wet snow. A problem's aspects are the slopes it fired on in
+    any setup; its confidence is low when only one setup fires. Each band also carries the headline
+    ("danger can't be ruled out": M2, M5, M5r, M6, A22 or M3c on any slope in any setup).
+  Log: runs/gr/log/<issued, UTC hour>/<range>.json, every signal and the problems (D-14).
+
 Usage:  .venv/Scripts/python trial/gr_forecast.py season [--range vardousia] [--setup ecmwf_ifs_iswr_p1.2]
             [--to 2026-12-28] [--workers 4]
+        .venv/Scripts/python trial/gr_forecast.py forecast [--range vardousia] [--setup ...] [--workers 4]
 """
 
 import argparse
@@ -39,8 +60,11 @@ from datetime import date, datetime, timedelta, timezone
 from openavy.config_writer import write_ini, write_sno
 from openavy.smet_reader import Station
 
+from snowpacktools.snowpro import snowpro
+
 import asg_mechanisms as asg
 from drift_run import run_watched
+from eu_round import TRACE, WARM_K, m1d, tmax_by_day
 from vardousia_tirol import tirol_ini
 from vardousia_trial import API, HOURLY, ROOT, patch_ini, write_smet
 
@@ -50,6 +74,35 @@ SNOWPACK = r"C:\Program Files\Snowpack\bin\snowpack.exe"
 SPLIT_M, LOW_M, HIGH_M, BELOW_SUMMIT_M = 1800, 1600, 2200, 150
 ASPECTS = {a: asg.AZIMUTHS[a] for a in ("N", "E", "S", "W")}
 KEEP_DAYS = 10  # profile days kept after a season run (M1d looks back 8 days from a reading)
+AHEAD_API = "https://api.open-meteo.com/v1/forecast"
+AHEAD_DAYS = 3  # readings today and the 3 days after (author, 2026-12-30: one evaluation a day, more days)
+RULES = "gr-v0"  # signals -> problems, section 2 step 4; named in every forecast row
+PROBLEMS = {"new_snow": ("M5", "M5r"), "wind_slab": ("M4",), "persistent_weak_layers": ("A22", "M6", "M1d"),
+            "wet_snow": ("M3c",)}
+HEADLINE = ("M2", "M5", "M5r", "M6", "A22", "M3c")
+LEVEL_TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gr_level_v0.json")  # gr_level.py
+
+
+def cell_key(setups_per_problem: dict) -> str:
+    """{problem: setups firing} -> the level table's cell: 'agreed problems[+1]', e.g.
+    'new_snow,wind_slab+1' or 'none'. Agreed: fired by at least two setups; +1: another problem fired
+    in one setup only."""
+    agreed = sorted(k for k, n in setups_per_problem.items() if n >= 2)
+    weak = any(n == 1 for n in setups_per_problem.values())
+    return (",".join(agreed) or "none") + ("+1" if weak else "")
+
+
+def count_key(key: str) -> str:
+    base = key.removesuffix("+1")
+    return f"{0 if base == 'none' else len(base.split(','))} agreed" + ("+1" if key.endswith("+1") else "")
+
+
+def estimate(table: dict, key: str) -> int:
+    """The level of the cell; a sparse cell falls back to its number of agreed problems, then to all."""
+    for part, k in (("cells", key), ("by_count", count_key(key))):
+        if k in table[part]:
+            return table[part][k]["level"]
+    return table["all"]["level"]
 
 
 def upper_m(summit_m: float) -> int:
@@ -94,7 +147,9 @@ def fetch(p: dict, model: str, z: int, start: date, end: date, api: str = API) -
     os.makedirs(cache, exist_ok=True)
     kind = "past" if api == API else "ahead"
     stem = f"{p['id']}_{model}_{z}_{kind}_"
-    path = os.path.join(cache, f"{stem}{start}_{end}.json")
+    # the Forecast API changes with every model run: its copies are kept for the hour only
+    tag = "" if api == API else datetime.now(timezone.utc).strftime("_%Y%m%dT%H")
+    path = os.path.join(cache, f"{stem}{start}_{end}{tag}.json")
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             return json.load(f)
@@ -156,14 +211,15 @@ def trim_pro(path: str, keep_from: datetime) -> None:
     os.replace(tmp, path)
 
 
-def set_output(ini: str, state_dir: str) -> None:
-    """Write each slope's state at the run's end into state_dir; no time series."""
+def set_output(ini: str, state_dir: str | None) -> None:
+    """Write each slope's state at the run's end into state_dir (None: no state); no time series."""
     import configparser
     cfg = configparser.ConfigParser(delimiters=("=",), interpolation=None)
     cfg.optionxform = str
     cfg.read(ini, encoding="utf-8")
-    cfg["Output"]["SNOW_WRITE"] = "TRUE"
-    cfg["Output"]["SNOWPATH"] = state_dir
+    cfg["Output"]["SNOW_WRITE"] = "TRUE" if state_dir else "FALSE"
+    if state_dir:
+        cfg["Output"]["SNOWPATH"] = state_dir
     cfg["Output"]["TS_WRITE"] = "FALSE"
     with open(ini, "w", encoding="utf-8") as f:
         cfg.write(f)
@@ -256,6 +312,373 @@ def season(a) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- forecast run
+
+def merge(past: dict, ahead: dict) -> tuple[dict, str | None]:
+    """The past record, then the Forecast API's hours after its last hour. Also the first such hour."""
+    hp, ha = past["hourly"], ahead["hourly"]
+    last = hp["time"][-1]
+    out = {k: list(v) for k, v in hp.items()}
+    first = None
+    for i, t in enumerate(ha["time"]):
+        if t > last:
+            first = first or t
+            for k in out:
+                out[k].append(ha[k][i])
+    return {"hourly": out}, first
+
+
+def run_forecast(p: dict, setup: tuple, weather: dict, run_end: datetime) -> str:
+    name, model, lw, rain, tirol = setup
+    src = season_dir(p, name)
+    base = os.path.join(GR, "forecast", p["id"], name)
+    shutil.rmtree(base, ignore_errors=True)
+    dirs = {d: os.path.join(base, d) for d in ("smet", "sno", "ini", "output")}
+    for d in dirs.values():
+        os.makedirs(d)
+    for f in glob.glob(os.path.join(src, "state", "*")):
+        shutil.copy2(f, dirs["sno"])
+    angle = 38.0 if tirol else 30.0
+    ini = None
+    for sid, z, _aspect, azi in stations(p):
+        write_smet(os.path.join(dirs["smet"], f"{sid}.smet"), sid, z, azi, angle, weather[(model, z)],
+                   with_ilwr=(lw == "cloud"), with_tau_cld=tirol, lat=p["lat"], lon=p["lon"])
+        st = Station(sid, p["lat"], p["lon"], float(z), azi, angle, False)
+        ini = write_ini(st, dirs["smet"], dirs["sno"], dirs["output"], dirs["ini"], wind_drift=False)
+        patch_ini(ini, rain)
+        set_output(ini, None)  # a forecast run's end state is never used
+    run_ini = ini
+    if tirol:
+        run_ini = os.path.join(dirs["ini"], "tirol.ini")
+        tirol_ini(run_ini, dirs["smet"], dirs["sno"], dirs["output"], ini)
+    end = run_end.strftime("%Y-%m-%dT%H:%M")
+
+    def run(extra: list, log: str) -> bool:
+        rc = run_watched([SNOWPACK, "-e", end, "-c", run_ini] + extra, log, dirs["ini"])
+        with open(log, encoding="utf-8", errors="replace") as lf:
+            return rc == 0 and not any(ln.startswith("[E]") for ln in lf)
+
+    if run([], os.path.join(dirs["output"], "snowpack.log")):
+        return "ok"
+    crashed = [sid for sid, *_x in stations(p)
+               if not run(["-s", sid], os.path.join(dirs["output"], f"snowpack-{sid}.log"))]
+    return f"stopped early on {', '.join(crashed)}" if crashed else "ok (per slope)"
+
+
+# ---------------------------------------------------------------- expected snowpack (mock-ups 3.1, 3.2)
+
+PROFILE_SETUP = "ecmwf_ifs_iswr_p1.2"  # the profiles shown: one setup, the first chosen (on Vardousia)
+SWISS = {0: "PPgp", 1: "PP", 2: "DF", 3: "RG", 4: "FC", 5: "DH", 6: "SH", 7: "MF", 8: "IF", 9: "FCxr"}
+HAND = ["F", "4F", "1F", "P", "K", "I"]
+
+
+def iacs(code) -> tuple[str | None, str | None]:
+    """SNOWPACK's Swiss grain code F1F2F3 -> IACS (Fierz et al. 2009) primary and secondary form."""
+    c = int(code)
+    if c == 772:
+        return "MFcr", None
+    f1, f2 = SWISS.get(c // 100), SWISS.get((c // 10) % 10)
+    return f1, (f2 if f2 != f1 else None)
+
+
+def hand(x) -> str | None:
+    """SNOWPACK's hand-hardness index (1 F … 6 I) to the nearest half step, e.g. 2.5 -> '4F-1F'."""
+    try:
+        v = abs(float(x))  # .pro files write it negative (drawn to the left)
+    except (TypeError, ValueError):
+        return None
+    if v != v or v == 0:
+        return None
+    v = min(6.0, max(1.0, round(v * 2) / 2))
+    i = int(v)
+    return HAND[i - 1] if v == i else f"{HAND[i - 1]}-{HAND[i]}"
+
+
+def wetness(lwc: float) -> str:
+    """Liquid water (% by volume) -> CAAML wetness class (Fierz et al. 2009, Table 3.4)."""
+    return "D" if lwc < TRACE else "M" if lwc < 3 else "W" if lwc < 8 else "V" if lwc < 15 else "S"
+
+
+def caaml_profile(p, when: datetime) -> dict | None:
+    """One modelled profile as the app's CAAML shape: layers from the surface down (neighbouring
+    elements with the same grain forms, hardness and wetness merged), temperatures at layer middles,
+    and the persistent weak layers (A22: persistent grain, punstable >= 0.77) marked."""
+    import numpy as np
+    h = np.asarray(p.get("height", []), dtype=float) if p else np.array([])
+    if h.size == 0:
+        return {"hs": 0, "layers": [], "temps": []}
+    n = h.size
+    col = lambda k: np.asarray(p.get(k, [np.nan] * n), dtype=float)
+    rho, temp, lwc, gs, hard = (col(k) for k in ("density", "temperature", "lwc", "grain size (mm)", "hand hardness"))
+    codes = p["grain type (Swiss Code F1F2F3)"]
+    _h, g, pu = asg.score(p)
+    weak = [bool(asg.is_persistent(g[k]) and np.isfinite(pu[k]) and pu[k] >= asg.PU) for k in range(n)]
+    hs = float(h[-1])
+    elems = []
+    for i in range(n - 1, -1, -1):  # surface first
+        bottom = h[i - 1] if i > 0 else 0.0
+        f1, f2 = iacs(codes[i])
+        elems.append({"top": hs - h[i], "th": h[i] - bottom, "f1": f1, "f2": f2, "hard": hand(hard[i]),
+                      "wet": wetness(float(lwc[i]) if np.isfinite(lwc[i]) else 0.0), "weak": weak[i],
+                      "gs": float(gs[i]) if np.isfinite(gs[i]) else None,
+                      "rho": float(rho[i]) if np.isfinite(rho[i]) else None,
+                      "t": float(temp[i]) if np.isfinite(temp[i]) else None})
+    merged = []
+    for e in elems:
+        m = merged[-1] if merged else None
+        same = m and all(m[k] == e[k] for k in ("f1", "f2", "hard", "wet", "weak")) and (
+            m["gs"] is None or e["gs"] is None or abs(m["gs"] - e["gs"]) < 0.5)
+        if not same:
+            merged.append({**e, "parts": [e]})
+            continue
+        m["parts"].append(e)
+        m["th"] += e["th"]
+    layers, temps = [], []
+    for m in merged:
+        parts, th = m["parts"], m["th"]
+        wavg = lambda k: (sum(x[k] * x["th"] for x in parts if x[k] is not None) / sum(x["th"] for x in parts if x[k] is not None)
+                          if any(x[k] is not None for x in parts) else None)
+        gsz, dens, t = wavg("gs"), wavg("rho"), wavg("t")
+        layer = {"depthTop": round(m["top"], 1), "thickness": round(th, 1), "hardness": m["hard"],
+                 "grainFormPrimary": m["f1"], "wetness": m["wet"]}
+        if m["f2"]:
+            layer["grainFormSecondary"] = m["f2"]
+        if gsz is not None:
+            layer["grainSize"] = {"avg": round(gsz, 1)}
+        if dens is not None:
+            layer["density"] = int(round(dens))
+        if m["weak"]:
+            layer["weak"] = True
+        layers.append(layer)
+        if t is not None:
+            temps.append({"depth": round(m["top"] + th / 2, 1), "snowTemp": round(t, 1)})
+    return {"hs": round(hs, 1), "layers": layers, "temps": temps}
+
+
+def slope_signals(p: dict, setup: str, sid: str, azi: float, data: dict, days: list[date],
+                  profiles: dict | None = None) -> dict:
+    """Signals per reading day on the season profiles followed by the forecast run's. With `profiles`
+    (a dict), each day's 09:00 profile is also put there in the app's shape."""
+    profs = {}
+    for pro in (os.path.join(season_dir(p, setup), "output", f"{sid}.pro"),
+                os.path.join(GR, "forecast", p["id"], setup, "output", f"{sid}.pro")):
+        if os.path.exists(pro):
+            try:
+                profs.update(snowpro.read_pro(pro, res="1h")[0])
+            except IndexError:  # no profile in the file (a slope that stopped before the days kept)
+                pass
+    wx, tmax = asg.weather_index(data), tmax_by_day(data)
+    out = {}
+    for d in days:
+        when = datetime(d.year, d.month, d.day, 9)
+        s = asg.profile_signals(profs, when, asg.weather_signals(wx, when), azi)
+        if s is None:
+            continue
+        if profiles is not None:
+            profiles[d.isoformat()] = caaml_profile(profs.get(when), when)
+        if s.get("snow"):
+            s["M1d"] = m1d(profs, when)
+            prev = [tmax.get((d - timedelta(days=k)).isoformat()) for k in (1, 2, 3)]
+            today = tmax.get(d.isoformat())
+            s["M3c"] = bool(s["M3"] and today is not None and all(x is not None for x in prev)
+                            and today >= sum(prev) / 3 + WARM_K)
+        out[d.isoformat()] = s
+    return out
+
+
+def band_problems(sig: dict, p: dict, z: int, day: str, table: dict) -> dict:
+    """{setup: {sid: {day: signals}}} -> one band's problems on one day."""
+    fired: dict = {k: {} for k in PROBLEMS}
+    headline = False
+    ran = set()
+    for setup, slopes in sig.items():
+        for sid, z2, aspect, _azi in stations(p):
+            s = slopes.get(sid, {}).get(day)
+            if z2 == z and s:
+                ran.add(setup)
+            if z2 != z or not s or not s.get("snow"):
+                continue
+            headline |= any(s.get(k) for k in HEADLINE)
+            for ptype, keys in PROBLEMS.items():
+                if any(s.get(k) for k in keys):
+                    fired[ptype].setdefault(setup, set()).add(aspect)
+    problems = []
+    for ptype, by_setup in fired.items():
+        if by_setup:
+            aspects = set().union(*by_setup.values())
+            problems.append({"type": ptype, "aspects": [a for a in ASPECTS if a in aspects],
+                             "setups": len(by_setup), "confidence": "low" if len(by_setup) == 1 else "normal"})
+    cell = cell_key({q["type"]: q["setups"] for q in problems})
+    # the estimate is always drawn as low confidence (section 3)
+    return {"height_m": z, "danger": estimate(table, cell), "confidence": "low", "estimate": table["version"],
+            "cell": cell, "setups_run": len(ran), "headline": headline, "problems": problems}
+
+
+def forecast(a) -> int:
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0, tzinfo=None)
+    today = now.date()
+    days = [today + timedelta(days=k) for k in range(a.days + 1)]
+    run_end = datetime.combine(days[-1], datetime.min.time()) + timedelta(hours=15)
+    pts = [p for p in points() if a.range is None or p["id"] == a.range]
+    setups = [v for v in asg.VARIANTS if a.setup is None or v[0] == a.setup]
+    weather, first_ahead, season_end, model_end = {}, {}, {}, {}
+    for p in pts:
+        for v in setups:
+            done = os.path.join(season_dir(p, v[0]), "done.json")
+            if not os.path.exists(done):
+                raise SystemExit(f"{p['id']} {v[0]}: no season run")
+            with open(done, encoding="utf-8") as f:
+                info = json.load(f)
+            if not info["status"].startswith("ok"):
+                print(f"{p['id']} {v[0]}: season run {info['status']}", flush=True)
+            season_end[(p["id"], v[0])] = info["end"]
+        for model in sorted({v[1] for v in setups}):
+            ends = {season_end[(p["id"], v[0])] for v in setups if v[1] == model}
+            if len(ends) != 1:
+                raise SystemExit(f"{p['id']} {model}: setups' season runs end at different hours")
+            last_day = datetime.fromisoformat(ends.pop()).date()
+            start = date(asg.season_of(last_day), 10, 1)
+            for z in p["elevations"]:
+                past = fetch(p, model, z, start, last_day)
+                ahead = fetch(p, model, z, last_day - timedelta(days=1), days[-1], api=AHEAD_API)
+                data, first = merge(past, ahead)
+                lc = last_complete(data)
+                # a model whose forecast ends sooner (ICON-EU: about 5 days) runs to its last whole
+                # reading day; later days rest on the other setups
+                end = run_end
+                while lc is not None and end > lc:
+                    end -= timedelta(days=1)
+                if lc is None or end.date() < today:
+                    raise SystemExit(f"{p['id']} {model} {z} m: weather complete only to {lc}")
+                key = (p["id"], model)
+                model_end[key] = min(model_end.get(key, end), end)
+                weather[(p["id"], model, z)] = data
+                first_ahead[(p["id"], model, z)] = first
+    ends = sorted({f"{m} {e:%Y-%m-%d %H:%M}" for (_r, m), e in model_end.items()})
+    print(f"weather ready: {len(pts)} ranges, runs to {', '.join(ends)} UTC", flush=True)
+    jobs = [(p, v) for p in pts for v in setups]
+    status = {}
+    with ProcessPoolExecutor(max_workers=a.workers) as ex:
+        futs = {ex.submit(run_forecast, p, v, {(m, z): w for (r, m, z), w in weather.items() if r == p["id"]},
+                          model_end[(p["id"], v[1])]): (p, v) for p, v in jobs}
+        for fu in as_completed(futs):
+            p, v = futs[fu]
+            try:
+                status[(p["id"], v[0])] = fu.result()
+            except Exception as e:  # report and go on
+                status[(p["id"], v[0])] = f"RUNNER ERROR {type(e).__name__}: {e}"
+            print(f"{p['id']} {v[0]}: {status[(p['id'], v[0])]}", flush=True)
+    with open(LEVEL_TABLE, encoding="utf-8") as f:
+        table = json.load(f)
+    log_dir = os.path.join(GR, "log", now.strftime("%Y-%m-%dT%H"))
+    os.makedirs(log_dir, exist_ok=True)
+    rows, prof_rows = [], []
+    for p in pts:
+        prof = {sid: {} for sid, *_x in stations(p)}
+        sig = {v[0]: {sid: slope_signals(p, v[0], sid, azi, weather[(p["id"], v[1], z)], days,
+                                         prof[sid] if v[0] == PROFILE_SETUP else None)
+                      for sid, z, _a, azi in stations(p)} for v in setups}
+        low_z, high_z = p["elevations"]
+        result = {
+            "range_id": p["id"], "issued_at": now.isoformat() + "Z", "rules": RULES,
+            "setups": {v[0]: {"season_end": season_end[(p["id"], v[0])], "run": status[(p["id"], v[0])],
+                              "run_end": model_end[(p["id"], v[1])].isoformat()} for v in setups},
+            "forecast_from": {f"{m} {z}": t for (r, m, z), t in first_ahead.items() if r == p["id"]},
+            "split_m": p["split_m"],
+            "level_table": table["version"],
+            "days": {d.isoformat(): {"low": band_problems(sig, p, low_z, d.isoformat(), table),
+                                     "high": band_problems(sig, p, high_z, d.isoformat(), table)} for d in days},
+            "signals": sig,
+        }
+        with open(os.path.join(log_dir, f"{p['id']}.json"), "w", encoding="utf-8") as f:
+            json.dump(result, f, indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o))
+        rows += rows_of(result)
+        prof_rows += profile_rows(p, result, prof)
+        for d in days:
+            day = result["days"][d.isoformat()]
+            text = "; ".join(f"{b} {day[b]['height_m']} m: level {day[b]['danger']}, " + (", ".join(
+                f"{q['type']} {''.join(q['aspects'])} ({q['setups']})" for q in day[b]["problems"]) or "none")
+                + (" [headline]" if day[b]["headline"] else "") for b in ("low", "high"))
+            print(f"{p['id']} {d}: {text}", flush=True)
+    with open(os.path.join(log_dir, "rows.json"), "w", encoding="utf-8") as f:
+        json.dump(rows, f, indent=1)
+    with open(os.path.join(log_dir, "profile-rows.json"), "w", encoding="utf-8") as f:
+        json.dump(prof_rows, f)
+    if a.write:
+        if a.setup or a.range:
+            raise SystemExit("a check run (--range or --setup) is never written")
+        write_rows("forecasts", rows)
+        write_rows("model_profiles", prof_rows)
+        print(f"{len(rows)} forecasts and {len(prof_rows)} profile rows written", flush=True)
+    return 0
+
+
+# ---------------------------------------------------------------- writer (step 5)
+
+# The app already says "Test model, not a bulletin" above every forecast (i18n fcUnderTest): the row's
+# note stays free for a remark on one run
+NOTE_EL = NOTE_EN = None
+
+
+def athens_6am(d: date) -> datetime:
+    """06:00 in Greece on day d, in UTC (EET +2, EEST +3 from the last Sunday of March to the last of October)."""
+    from zoneinfo import ZoneInfo
+    return datetime(d.year, d.month, d.day, 6, tzinfo=ZoneInfo("Europe/Athens")).astimezone(timezone.utc)
+
+
+def rows_of(result: dict) -> list[dict]:
+    """One forecasts row per reading day, valid 06:00 to 06:00 Greek time (migration 0011's shape)."""
+    rows = []
+    for day, bands in result["days"].items():
+        d = date.fromisoformat(day)
+        keep = ("danger", "confidence", "estimate", "headline", "setups_run")
+        rows.append({
+            "range_id": result["range_id"], "issued_at": result["issued_at"],
+            "valid_from": athens_6am(d).isoformat(), "valid_to": athens_6am(d + timedelta(days=1)).isoformat(),
+            "bands": {"split_m": result["split_m"], **{
+                b: {**{k: bands[b][k] for k in keep}, "height_m": bands[b]["height_m"],
+                    "problems": [{"type": q["type"], "aspects": q["aspects"], "confidence": q["confidence"]}
+                                 for q in bands[b]["problems"]]} for b in ("low", "high")}},
+            "model": f"{result['rules']} {result['level_table']}; " + ", ".join(
+                f"{k} to {v['season_end']}" for k, v in result["setups"].items()),
+            "note_el": NOTE_EL, "note_en": NOTE_EN,
+        })
+    return rows
+
+
+def profile_rows(p: dict, result: dict, prof: dict) -> list[dict]:
+    """One model_profiles row per reading day (migration 0012): the 8 slopes' profiles at 09:00 UTC."""
+    rows = []
+    low_z, _high_z = p["elevations"]
+    for day in result["days"]:
+        slopes = []
+        for sid, z, aspect, _azi in stations(p):
+            pr = prof.get(sid, {}).get(day)
+            if pr is not None:
+                slopes.append({"band": "low" if z == low_z else "high", "height_m": z, "aspect": aspect, **pr})
+        if slopes:
+            rows.append({"range_id": p["id"], "issued_at": result["issued_at"], "valid_at": f"{day}T09:00:00Z",
+                         "setup": PROFILE_SETUP, "model": f"{PROFILE_SETUP} to {result['setups'].get(PROFILE_SETUP, {}).get('season_end')}",
+                         "split_m": p["split_m"], "slopes": slopes})
+    return rows
+
+
+def write_rows(table: str, rows: list[dict]) -> None:
+    """POST to Supabase with the service key, from the environment only (never in the repository)."""
+    url, key = os.environ.get("RUCKSACK_SUPABASE_URL"), os.environ.get("RUCKSACK_SUPABASE_SERVICE_KEY")
+    if not url or not key:
+        raise SystemExit("set RUCKSACK_SUPABASE_URL and RUCKSACK_SUPABASE_SERVICE_KEY to write")
+    if not rows:
+        return
+    req = urllib.request.Request(url.rstrip("/") + f"/rest/v1/{table}", data=json.dumps(rows).encode("utf-8"),
+                                 method="POST", headers={"apikey": key, "Authorization": f"Bearer {key}",
+                                                         "Content-Type": "application/json",
+                                                         "Prefer": "return=minimal"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        if resp.status not in (200, 201, 204):
+            raise SystemExit(f"Supabase answered {resp.status}")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -265,8 +688,16 @@ def main() -> int:
     s.add_argument("--setup", help="one setup name (a check run)")
     s.add_argument("--to", help="last day of the run (default: the day before yesterday, UTC)")
     s.add_argument("--workers", type=int, default=4)
+    fc = sub.add_parser("forecast", help="from the season run's state through tomorrow, signals and problems")
+    fc.add_argument("--range", help="one range id (a check run)")
+    fc.add_argument("--setup", help="one setup name (a check run)")
+    fc.add_argument("--workers", type=int, default=4)
+    fc.add_argument("--days", type=int, default=AHEAD_DAYS, help="days ahead after today")
+    fc.add_argument("--write", action="store_true", help="write the rows to Supabase (else only to the log)")
     sub.add_parser("points", help="list the points")
     a = ap.parse_args()
+    if a.cmd == "forecast":
+        return forecast(a)
     if a.cmd == "points":
         for p in points():
             print(f"{p['id']:10s} {p['prefix']} summit {p['summit_m']} m: points {p['elevations']}, split {p['split_m']}")

@@ -10,16 +10,26 @@ import { supabase } from './supabase.js'
 export const DANGER_COLORS = { 1: '#ccff66', 2: '#ffff00', 3: '#ff9900', 4: '#ff0000', 5: '#8b0000' }
 export const ASPECTS4 = ['N', 'E', 'S', 'W']
 
-/** The latest valid forecast of each range: Map rangeId → row. Empty when signed out or none. */
+/**
+ * Each range's forecast days: Map rangeId → rows, one per day, earliest first. Empty when signed out or
+ * none. The job writes a row per day (today and the days ahead, 06:00 to 06:00 Greek time); of rows for
+ * the same day the latest issued is kept. Only days not yet over are read, so the first row is the one
+ * for now (or, before 06:00, the coming day).
+ */
 export async function loadForecasts() {
   const { data, error } = await supabase.from('forecasts')
-    .select('range_id, issued_at, valid_from, valid_to, bands, note_el, note_en')
+    .select('range_id, issued_at, valid_from, valid_to, bands, model, note_el, note_en')
     .gt('valid_to', new Date().toISOString())
     .order('issued_at', { ascending: false })
-    .limit(500)
+    .limit(1000)
   if (error) throw error
   const out = new Map()
-  for (const r of data || []) if (!out.has(r.range_id)) out.set(r.range_id, r)
+  for (const r of data || []) {
+    const days = out.get(r.range_id) || []
+    if (!days.some((d) => d.valid_from === r.valid_from)) days.push(r)
+    out.set(r.range_id, days)
+  }
+  for (const days of out.values()) days.sort((a, b) => new Date(a.valid_from) - new Date(b.valid_from))
   return out
 }
 

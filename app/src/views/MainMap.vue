@@ -191,7 +191,7 @@ function zoomToRange() {
   if (is3d.value) map.once('moveend', (e) => { if (!e.originalEvent) orbit() })
 }
 
-function openRange(f) { range.value = f; sheet.value = 'range'; saveNote.value = '' }
+function openRange(f) { range.value = f; sheet.value = 'range'; saveNote.value = ''; fcDay.value = 0 }
 
 // "Save this range" for use with no signal (lib/offline.js): one range's elevation and map tiles,
 // kept by the service worker. The button shows the progress, then when it was last saved.
@@ -312,7 +312,13 @@ async function drawRanges() {
 // range with a valid forecast is painted in its highest level's EAWS colour, hatched when that level's
 // confidence is low, over the range tint and under water, contours, roads and labels.
 const forecasts = ref(new Map())
-const forecastOf = (f) => (f ? forecasts.value.get(f.properties.id) : null)
+// The map shows the first day (now); the range sheet lets the day be chosen
+const forecastDays = (f) => (f ? forecasts.value.get(f.properties.id) || [] : [])
+const fcDay = ref(0)
+const forecastOf = (f) => { const d = forecastDays(f); return d.length ? d[Math.min(fcDay.value, d.length - 1)] : null }
+const nowForecast = (f) => forecastDays(f)[0] || null
+const fmtFcDay = (iso) => new Date(iso).toLocaleDateString(lang.value === 'en' ? 'en-GB' : 'el-GR',
+  { weekday: 'short', day: 'numeric', timeZone: 'Europe/Athens' })
 async function refreshForecasts() {
   try { forecasts.value = session.value ? await loadForecasts() : new Map() } catch (e) { console.warn('forecasts', e.message); forecasts.value = new Map() }
   drawForecast()
@@ -320,7 +326,7 @@ async function refreshForecasts() {
 function drawForecast() {
   if (!map || !rangeFeatures.length || !map.getSource('ranges')) return
   const features = rangeFeatures.map((f) => {
-    const fc = forecastOf(f)
+    const fc = nowForecast(f)
     const lv = fc && mapLevel(fc)
     return lv ? { type: 'Feature', geometry: f.geometry, properties: { id: f.properties.id, pat: patternOf(lv) } } : null
   }).filter(Boolean)
@@ -630,11 +636,18 @@ async function newReport() {
       <!-- The forecast under test (signed-in testers): two bands, the problems on 4 aspects -->
       <section v-if="forecastOf(range)" class="fc-block">
         <p class="fc-test"><Icon name="alert" size="14" />{{ t('fcUnderTest') }}</p>
+        <div v-if="forecastDays(range).length > 1" class="fc-days" role="tablist">
+          <button v-for="(d, i) in forecastDays(range)" :key="d.valid_from" role="tab"
+            :aria-selected="Math.min(fcDay, forecastDays(range).length - 1) === i"
+            :class="{ on: Math.min(fcDay, forecastDays(range).length - 1) === i }" @click="fcDay = i">
+            {{ i === 0 ? t('fcToday') : fmtFcDay(d.valid_from) }}
+          </button>
+        </div>
         <p class="hint">{{ t('fcValid') }} {{ fmtWhen(forecastOf(range).valid_from) }} – {{ fmtWhen(forecastOf(range).valid_to) }}</p>
         <div v-for="row in bandRows(forecastOf(range))" :key="row.k" class="fc-band">
           <span :class="['fc-level', { low: row.b.confidence === 'low' }]" :style="{ '--lvl': DANGER_COLORS[row.b.danger] }">{{ row.b.danger }}</span>
           <div class="fc-band-text">
-            <b>{{ row.label }}</b> · {{ t(`dl_${row.b.danger}`) }}<template v-if="row.b.confidence === 'low'"> · {{ t('fcLowConf') }}</template>
+            <b>{{ row.label }}</b> · {{ t(`dl_${row.b.danger}`) }}<template v-if="row.b.estimate"> · {{ t('fcEstimate') }}</template><template v-else-if="row.b.confidence === 'low'"> · {{ t('fcLowConf') }}</template>
             <ul v-if="row.b.problems?.length" class="fc-problems">
               <li v-for="p in row.b.problems" :key="p.type">
                 <svg class="fc-rose" viewBox="0 0 24 24" role="img" :aria-label="(p.aspects || []).join(', ')">
@@ -650,6 +663,8 @@ async function newReport() {
       </section>
       <p v-else-if="!session" class="r-note"><Icon name="user" size="16" />{{ t('dangerSignIn') }}</p>
       <p v-else class="r-note"><Icon name="clock" size="16" />{{ t('noRatingYet') }} — {{ t('noRatingWhy') }}</p>
+      <router-link v-if="session && range.properties.model" :to="`/snowpack/${range.properties.id}`" class="btn-sm wide-sm r-gap">
+        <Icon name="pit" size="16" />{{ t('expectedSnowpack') }}</router-link>
       <button class="btn-sm wide-sm r-gap" @click="zoomToRange"><Icon name="expand" size="16" />{{ t('zoomToRange') }}</button>
       <button class="btn-sm wide-sm r-gap save-range" :disabled="!!saving" @click="saveThisRange">
         <Icon name="download" size="16" />

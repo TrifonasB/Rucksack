@@ -1,6 +1,14 @@
 # The forecast job: from the trial model to the app's forecast layer (plan)
 
-Written 2026-12-30, for D-29. Nothing here is built yet. Two decisions are the author's (section 1); the rest follows from them.
+Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the rest follows from them.
+
+**Built (2026-12-30):**
+- `trial/gr_forecast.py`: season run, forecast run (today and 3 days ahead), signals, problems, v0 level, writer, log;
+- `trial/gr_level.py` with `gr_level_v0.json`: the level table;
+- `trial/gr_daily.ps1`: the daily task on the author's PC (option B2, once a day at 04:00);
+- the expected snowpack per range (`model_profiles`, migration 0012; the app's "Expected snowpack" screen).
+
+Not yet done: the restart test of section 4.
 
 ## What exists
 

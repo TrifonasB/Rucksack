@@ -16,6 +16,7 @@ import Review from './views/Review.vue'
 import Consent from './views/Consent.vue'
 import Credits from './views/Credits.vue'
 import Rules from './views/Rules.vue'
+import ModelSnowpack from './views/ModelSnowpack.vue'
 
 const router = createRouter({
   history: createWebHashHistory(), // GitHub Pages has no server-side routing
@@ -31,6 +32,7 @@ const router = createRouter({
     { path: '/consent', component: Consent },
     { path: '/credits', component: Credits },
     { path: '/rules', component: Rules },
+    { path: '/snowpack/:id', component: ModelSnowpack, props: true },
     // Addresses from earlier versions
     { path: '/draft/:id', redirect: (to) => `/report/${to.params.id}` },
     { path: '/capture/:id', redirect: (to) => `/report/${to.params.id}` },

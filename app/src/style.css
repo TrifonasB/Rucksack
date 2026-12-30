@@ -536,6 +536,10 @@ a.acct-row { text-decoration: none; }
 /* The danger forecast under test, in the range sheet */
 .fc-block { margin: 8px 0 12px; }
 .fc-test { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: var(--fs-sm); color: var(--accent); font-weight: 600; }
+.fc-days { display: flex; gap: 6px; overflow-x: auto; margin: 6px 0; }
+.fc-days button { flex-shrink: 0; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line);
+  background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); text-transform: capitalize; }
+.fc-days button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 .fc-band { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); }
 .fc-level { flex-shrink: 0; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: var(--fs-md); color: #15202b; background: var(--lvl); }
