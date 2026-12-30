@@ -21,7 +21,8 @@ export const START_ZOOM = 6
 
 // One elevation source shared by contours, hillshade and the overlays (cached once)
 // sparse: Mapterhorn leaves out tiles over open sea (404); fall back to a lower zoom instead of failing
-const dem = new mlcontour.DemSource({ url: DEM_URL, encoding: 'terrarium', maxzoom: DEM_MAX_Z, minzoom: 0, sparse: true, worker: true, cacheSize: 200 })
+const dem = new mlcontour.DemSource({ url: DEM_URL, encoding: 'terrarium', maxzoom: DEM_MAX_Z, minzoom: 0, sparse: true, worker: true, cacheSize: 200,
+  timeoutMs: 30000 }) // the default 10 s dropped tiles on a busy phone (blank squares in the 3D view)
 /** An elevation tile from the shared cache: { width, height, data: Float32Array of metres }. */
 export const getDemTile = (z, x, y, abort) => dem.getDemTile(z, x, y, abort)
 let protocolsReady = false

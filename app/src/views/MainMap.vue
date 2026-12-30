@@ -545,7 +545,7 @@ onMounted(async () => {
     drawRanges()
     // The snow on the Relief map, for everyone (migration 0015: public); none loaded, the map stays bare
     // (the danger is drawn only on the snow, so it is repainted once the snow is known)
-    loadSnow(map, supabase).then((ok) => { if (ok) drawForecast() }).catch((e) => console.warn('snow', e.message))
+    loadSnow(map, supabase).then((ok) => { if (ok) { drawForecast(); if (ov.value.avalanche) applyOverlays() } }).catch((e) => console.warn('snow', e.message))
     load()
     if (is3d.value) setMap3d(map, true, { tilt: 0 }) // all of Greece in view: flat until zoomed in
   })

@@ -166,6 +166,7 @@ let dangerRanges = null
 const DANGER_RGB = { 1: [204, 255, 102], 2: [255, 255, 0], 3: [255, 153, 0], 4: [255, 0, 0], 5: [139, 0, 0] } // danger.js DANGER_COLORS
 const DANGER_ON = 0.55 // opacity on release slopes of 30° and more, on a problem aspect
 const DANGER_POSSIBLE = 0.35, DANGER_RUNOUT = 0.3 // 25–30° slopes, and the runout below
+const DANGER_COARSE_MIN = 15 // degrees, zoomed out (below AVY_MIN_Z): coarse cells read steep ground gentler
 const DANGER_BELOW_LINE = 100 // metres below the snowline the danger still shows (patchy snow at the line)
 const SECTOR = ['N', 'E', 'S', 'W'] // 90° sectors around each aspect
 /** ranges: [{ geometry, bands }] with bands from danger.js forecastBands (highest first), or null. */
@@ -217,7 +218,8 @@ const PAINTERS = {
     const g = snowGrid
     const lons = new Float64Array(size)
     for (let c = 0; c < size; c++) lons[c] = ((x + (c + 0.5) / size) / n) * 360 - 180
-    gradient(blur(h, size, 1), size, z, y, (i, slope, aspect) => {
+    // Zoomed out the cells are coarse and the aspect flips from pixel to pixel: smoother, and no gentle ground
+    gradient(blur(h, size, T ? 1 : 2), size, z, y, (i, slope, aspect) => {
       const cover = idx[i * 4 + 3]
       if (!cover || h[i] <= 0) return
       const r = hit[idx[i * 4] - 1]
@@ -227,7 +229,7 @@ const PAINTERS = {
       if (!T) {
         // Zoomed out (cells too coarse for the slopes): the band's problem aspects, as before
         const b = r.bands.find((q) => h[i] >= q.from)
-        if (!b || h[i] < line || slope < NO_ASPECT_BELOW || !b.aspects.has(SECTOR[Math.round(aspect / 90) % 4])) return
+        if (!b || h[i] < line || slope < DANGER_COARSE_MIN || !b.aspects.has(SECTOR[Math.round(aspect / 90) % 4])) return
         set(out, i, DANGER_RGB[b.danger], Math.round(DANGER_ON * cover))
         return
       }
@@ -327,19 +329,56 @@ const avyCache = new Map() // `${z}/${x}/${y}` -> the tile's terrain, the last f
 /** A tile's avalanche terrain: { size, slope, runSect, runTop } per pixel of the tile. runSect: bits of
  *  the aspects (N 1, E 2, S 4, W 8) of the release tops whose runout reaches it; runTop: the highest of
  *  those tops (m). Shared by the avalanche layer and the danger shading. */
+// Computed once per AVY_MIN_Z tile (~30 m cells, the elevation model's own detail) and cut out for the
+// closer zooms: a phone asked for 9 elevation tiles and a calculation per z12 tile, and the shared
+// elevation queue then dropped the snow and base tiles (author, 2026-12-30: "render issues again").
 async function avyTerrain(getDemTile, z, x, y, abort) {
+  const f = 2 ** (z - AVY_MIN_Z)
+  const T = await raceAbort(blockTerrain(getDemTile, AVY_MIN_Z, Math.floor(x / f), Math.floor(y / f)), abort)
+  if (!T || f === 1) return T
   const key = `${z}/${x}/${y}`
-  if (avyCache.has(key)) return avyCache.get(key) // done or under way (the danger and avalanche layers share it)
-  const job = computeTerrain(getDemTile, z, x, y, abort)
-  avyCache.set(key, job)
-  job.catch(() => avyCache.delete(key)) // aborted: try again next time
+  if (avyCache.has(key)) return avyCache.get(key)
+  // the part of the parent tile under this one, each cell repeated f times
+  const { size } = T, part = size / f, ox = (x % f) * part, oy = (y % f) * part
+  const C = { size, slope: new Float32Array(size * size), runSect: new Uint8Array(size * size), runTop: new Float32Array(size * size) }
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const s = (oy + Math.floor(r / f)) * size + ox + Math.floor(c / f), o = r * size + c
+      C.slope[o] = T.slope[s]; C.runSect[o] = T.runSect[s]; C.runTop[o] = T.runTop[s]
+    }
+  }
+  cachePut(key, C)
+  return C
+}
+
+function cachePut(key, v) {
+  avyCache.set(key, v)
   if (avyCache.size > 64) avyCache.delete(avyCache.keys().next().value)
+}
+
+// A tile's own wait ends when MapLibre cancels it; the shared calculation goes on for the others
+function raceAbort(job, abort) {
+  if (!abort) return job
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(new DOMException('aborted', 'AbortError'))
+    if (abort.signal.aborted) return stop()
+    abort.signal.addEventListener('abort', stop, { once: true })
+    job.then(resolve, reject)
+  })
+}
+
+function blockTerrain(getDemTile, z, x, y) {
+  const key = `${z}/${x}/${y}`
+  if (avyCache.has(key)) return avyCache.get(key) // done or under way (several tiles and layers share it)
+  const job = computeTerrain(getDemTile, z, x, y)
+  cachePut(key, job)
+  job.catch(() => avyCache.delete(key)) // failed: try again next time
   return job
 }
 
-async function computeTerrain(getDemTile, z, x, y, abort) {
+async function computeTerrain(getDemTile, z, x, y) {
   const tiles = await Promise.all([-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) =>
-    getDemTile(z, x + dx, y + dy, abort).catch((e) => { if (abort.signal.aborted) throw e; return null }))))
+    getDemTile(z, x + dx, y + dy).catch(() => null))))
   const centre = tiles[4]
   if (!centre) return null
   const size = centre.width, S = 3 * size
@@ -354,29 +393,50 @@ async function computeTerrain(getDemTile, z, x, y, abort) {
   return inWorker(raw, size, cell)
 }
 
-// One worker, created on first use; answers matched by id
-let worker = null, jobs = 0
+// Two workers, created on first use; a job goes to the one with fewer waiting, answers matched by id
+const WORKERS = 2
+const workers = []
+let jobs = 0
 const pending = new Map()
 function inWorker(raw, size, cell) {
-  if (!worker) {
-    worker = new Worker(new URL('./avy.worker.js', import.meta.url), { type: 'module' })
-    worker.onmessage = (e) => { pending.get(e.data.id)?.(e.data.T); pending.delete(e.data.id) }
+  if (!workers.length) {
+    for (let k = 0; k < WORKERS; k++) {
+      const w = new Worker(new URL('./avy.worker.js', import.meta.url), { type: 'module' })
+      w.waiting = 0
+      w.onmessage = (e) => { w.waiting--; pending.get(e.data.id)?.(e.data.T); pending.delete(e.data.id) }
+      workers.push(w)
+    }
   }
+  const w = workers.reduce((a, b) => (b.waiting < a.waiting ? b : a))
   const id = ++jobs
   return new Promise((resolve) => {
     pending.set(id, resolve)
-    worker.postMessage({ id, raw, size, cell }, [raw.buffer])
+    w.waiting++
+    w.postMessage({ id, raw, size, cell }, [raw.buffer])
   })
 }
 
-function paintAvalanche(T) {
+// On the snow (author, 2026-12-30: "keep the avalanche terrain in the snow line"), when a snowline map is
+// loaded: release ground above the line (less DANGER_BELOW_LINE, as the danger shading), and the runout
+// below release tops that are, since a snow slope can run out onto bare ground.
+function paintAvalanche(T, h, z, x, y) {
   const { size } = T
   const out = new Uint8ClampedArray(size * size * 4)
-  for (let o = 0; o < size * size; o++) {
-    const sl = T.slope[o]
-    if (sl >= AVY_RELEASE) set(out, o, AVY_COLORS.release, 210)
-    else if (sl >= AVY_POSSIBLE) set(out, o, AVY_COLORS.possible, 130)
-    else if (T.runSect[o]) set(out, o, AVY_COLORS.runout, 170)
+  const g = snowGrid, n = 2 ** z
+  const lons = new Float64Array(size)
+  for (let c = 0; c < size; c++) lons[c] = ((x + (c + 0.5) / size) / n) * 360 - 180
+  for (let r = 0; r < size; r++) {
+    const lat = rowLat(z, y, r + 0.5, size)
+    for (let c = 0; c < size; c++) {
+      const o = r * size + c
+      const sl = T.slope[o]
+      if (sl < AVY_POSSIBLE && !T.runSect[o]) continue
+      const line = g ? lineAt(g, lons[c], lat) - DANGER_BELOW_LINE : -Infinity
+      if (sl >= AVY_POSSIBLE) {
+        if (h[o] < line) continue
+        set(out, o, sl >= AVY_RELEASE ? AVY_COLORS.release : AVY_COLORS.possible, sl >= AVY_RELEASE ? 210 : 130)
+      } else if (T.runTop[o] >= line) set(out, o, AVY_COLORS.runout, 170)
+    }
   }
   return out
 }
@@ -433,12 +493,6 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
       terrain = await avyTerrain(getDemTile, Number(z), Number(x), Number(y), abort)
       if (!terrain) return empty()
     }
-    if (kind === 'avalanche') {
-      const { size } = terrain
-      const canvas = new OffscreenCanvas(size, size)
-      canvas.getContext('2d').putImageData(new ImageData(paintAvalanche(terrain), size, size), 0, 0)
-      return { data: await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer() }
-    }
     let tile
     try {
       tile = await getDemTile(Number(z), Number(x), Number(y), abort)
@@ -447,6 +501,12 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
       return empty() // Mapterhorn has no tile here (404 over open sea)
     }
     const size = tile.width
+    if (kind === 'avalanche') {
+      const canvas = new OffscreenCanvas(size, size)
+      const px = paintAvalanche(terrain, tile.data, Number(z), Number(x), Number(y))
+      canvas.getContext('2d').putImageData(new ImageData(px, size, size), 0, 0)
+      return { data: await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer() }
+    }
     const img = new ImageData(size, size)
     PAINTERS[kind](tile.data, size, Number(z), Number(y), u.searchParams, img.data, Number(x), terrain)
     const canvas = new OffscreenCanvas(size, size)
