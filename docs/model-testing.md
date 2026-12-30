@@ -839,6 +839,7 @@ Every set is scored the same way: a region-day is flagged when any rule of the s
 | 7 | Baseline: new snow only | M5 | all seasons |
 | 8 | Baseline: always on | every day | for reference: shows what rule 3 rules out |
 | 9 | Hybrids | built from the best parts of 1-6 once they are scored, each fixed here before it is scored | as its parts |
+| 10 | gr-v1 headline (added 2026-12-30, user, before anything was scored) | M2, M5, M5r, PWL, M3c: the Greek forecast's rules gr-v1 (commit dd309d4), where A-22 and M6 are replaced by PWL, a persistent weak layer (persistent grain, punstable ≥ 0.77) with its top 20-94 cm deep (150 cm after 50 cm of new snow) and loaded in the last 7 days (20 cm of new snow, wind loading on the slope or rain). Used as written in `gr_forecast.py`; the runner refuses a later rules version. gr-v1's two-setup agreement applies to its problems, not its headline, so it is not part of this set | 2025-26 slope by slope (PWL added from the archived profiles, `eu_round.py --add-pwl`) and holdout B; 2021-24 only after a rerun |
 
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 

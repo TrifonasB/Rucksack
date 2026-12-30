@@ -321,6 +321,52 @@ def lwc_index(p) -> float | None:
     return float(np.sum(thick * np.asarray(lwc, dtype=float)) / h[-1] / 3.0) if h[-1] > 0 else None
 
 
+def _gr_v1():
+    """gr-v1's weak-layer rule (commit dd309d4, trial/gr_forecast.py), used as it is (rule set 10,
+    docs/model-testing.md, fixed 2026-12-30). Refuses a later rules version, which would be a new set."""
+    import gr_forecast as gr
+    if gr.RULES != "gr-v1":
+        raise RuntimeError(f"gr_forecast.py has rules {gr.RULES}, set 10 is fixed to gr-v1")
+    return gr.pwl_state, gr.weather_loaded
+
+
+def pwl(profs: dict, when: datetime, wx_z: dict, azi: float) -> bool:
+    """gr-v1 PWL: a persistent weak layer within reach (top 20-94 cm deep, 150 cm after 50 cm of new
+    snow) and loaded in the last 7 days (20 cm of new snow, wind loading on the slope or rain)."""
+    pwl_state, weather_loaded = _gr_v1()
+    return bool(pwl_state(profs.get(when), when, weather_loaded(wx_z, when, azi))["active"])
+
+
+def add_pwl(p: dict, season: int, name: str) -> bool:
+    """Adds PWL to an existing signals.json (no other key changes). True if the file was updated."""
+    base = case_dir(p, season, name)
+    target = os.path.join(base, "output", "signals.json")
+    if not os.path.exists(target):
+        return False
+    with open(target, encoding="utf-8") as f:
+        result = json.load(f)
+    if all("PWL" in s for days in result.values() for s in days.values() if s and s.get("snow")):
+        return False
+    model = next(v[1] for v in variants(season) if v[0] == name)
+    wx = {z: asg.weather_index(fetch(p, season, model, z)) for z in p["elevations"]}
+    for sid, z, _aspect, azi in stations(p):
+        pro = os.path.join(base, "output", f"{sid}.pro")
+        if sid not in result or not unpack(pro):
+            continue
+        profs = snowpro.read_pro(pro, res="1h")[0]
+        for day, s in result[sid].items():
+            if s and s.get("snow"):
+                d = date.fromisoformat(day)
+                s["PWL"] = pwl(profs, datetime(d.year, d.month, d.day, 9), wx[z], azi)
+        del profs
+        os.remove(pro)  # the .xz stays
+    tmp = target + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(result, f, default=lambda o: o.item() if hasattr(o, "item") else str(o))
+    os.replace(tmp, target)
+    return True
+
+
 def signals(p: dict, season: int, only: str | None = None) -> None:
     start, end = asg.span(season)
     days = [date.fromisoformat(start) + timedelta(days=k) for k in range(2, 300)]
@@ -364,6 +410,7 @@ def signals(p: dict, season: int, only: str | None = None) -> None:
                     s["P77"] = p77(profs[when])
                     li = lwc_index(profs.get(when.replace(hour=12)))
                     s["LWCi"] = bool(li is not None and li >= 1.0)
+                    s["PWL"] = pwl(profs, when, wx[z], azi)  # rule set 10, gr-v1 (fixed 2026-12-30)
                 s.update(av.get(d.isoformat(), {"AVnap": False, "AVpap": False, "AVdap": False, "AVwap": False}
                                 if s.get("snow") else {}))
                 per_day[d.isoformat()] = s
@@ -438,8 +485,11 @@ def prune(p: dict, season: int, name: str) -> None:
 
 
 def job(p: dict, season: int, signals_only: bool, keep_profiles: bool, per_slope: bool = False,
-        archive_profiles: bool = False) -> str:
+        archive_profiles: bool = False, only_pwl: bool = False) -> str:
     import shutil
+    if only_pwl:  # rule set 10: PWL added to the existing signals, nothing else run or changed
+        done = [name for name, *_r in variants(season) if add_pwl(p, season, name)]
+        return f"{p['id']}-{season}: PWL added ({', '.join(done) or 'nothing to add'})"
     free_gb = shutil.disk_usage(EU).free / 1e9
     if free_gb < MIN_FREE_GB:  # disk guard: leave the region undone (no 'done'), to run once space is freed
         raise RuntimeError(f"only {free_gb:.0f} GB free (< {MIN_FREE_GB} GB): region skipped")
@@ -467,6 +517,8 @@ def main() -> int:
     ap.add_argument("--archive-profiles", action="store_true",
                     help="keep the profiles gzip-compressed (.pro.gz) instead of deleting them")
     ap.add_argument("--model-dir", help="write the model runs here, not runs/eu/model (a check run)")
+    ap.add_argument("--add-pwl", action="store_true",
+                    help="add gr-v1's PWL to existing signals from the archived profiles (rule set 10)")
     ap.add_argument("--points", help="points file under runs/eu/regions (holdout B: points-<season>-holdout.json)")
     a = ap.parse_args()
     if a.model_dir:
@@ -493,7 +545,7 @@ def main() -> int:
                 if not running or ram >= MIN_FREE_RAM_GB:
                     p = pending.pop(0)
                     running[ex.submit(job, p, a.season, a.signals_only, a.keep_profiles, a.per_slope,
-                                      a.archive_profiles)] = p
+                                      a.archive_profiles, a.add_pwl)] = p
                     if held:
                         print(f"memory back ({ram:.1f} GB free): {len(running)} regions running", flush=True)
                     held = False

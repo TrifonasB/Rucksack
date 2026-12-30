@@ -38,7 +38,7 @@ from eu_round import EU, fetch, variants
 APENNINES = tuple(f"IT-MeteoMont-{r}" for r in ("10-2", "11-1", "11-2", "11-3", "11-5", "12-1", "13-3", "14-1"))
 LOAD_CM, WIND_MS, WIND_H, RAIN_H, WET_MM, WARM_K, THIN_CM = 10.0, 7.7, 3, 3, 0.5, 5.0, 100.0
 NORTH = ("N", "NE", "NW")
-FIELD = {"E3": ("new_snow", "wind_slab"), "E4": ("wet_snow", "gliding_snow", "new_snow"),
+FIELD = {"PWL": ("persistent_weak_layers",), "E3": ("new_snow", "wind_slab"), "E4": ("wet_snow", "gliding_snow", "new_snow"),
          "E6": ("persistent_weak_layers",)}
 OURS_I = es.HEADLINE_BASE + ("M3c",)
 SETS = [
@@ -52,6 +52,7 @@ SETS = [
     ("6b. Weather only without our numbers (E1, E2)", ("M5", "M5r")),
     ("7. Baseline: new snow only (M5)", ("M5",)),
     ("8. Baseline: always on", ("ALWAYS",)),
+    ("10. gr-v1 headline", ("M2", "M5", "M5r", "PWL", "M3c")),
 ]
 PRESENT: dict[int, set] = {}  # season -> signal keys found in its files
 _orig_load = es.load_signals
