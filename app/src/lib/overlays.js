@@ -6,6 +6,8 @@
 // `rk-terrain://` protocol, from the same cached elevation tiles the relief and contours use.
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
 
+import { AVY_POSSIBLE, AVY_RELEASE, blur } from './avyterrain.js'
+
 export const DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'
 export const DEM_MAX_Z = 12 // 512 px tiles at z12 ≈ 15–20 m pixels in Greece; GLO-30 has no more detail
 const EARTH = 40075016.686
@@ -62,28 +64,8 @@ function set(out, i, rgb, alpha = 255) {
   out[i * 4] = rgb[0]; out[i * 4 + 1] = rgb[1]; out[i * 4 + 2] = rgb[2]; out[i * 4 + 3] = alpha
 }
 
-// Box blur of the heights (separable, radius r, edges clamped). The 30 m model is noisy; without
-// this the aspect flips back and forth along the filter's edges and it looks speckled.
-function blur(h, size, r) {
-  const tmp = new Float32Array(h.length)
-  const out = new Float32Array(h.length)
-  const n = 2 * r + 1
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      let s = 0
-      for (let k = -r; k <= r; k++) s += h[y * size + Math.min(Math.max(x + k, 0), size - 1)]
-      tmp[y * size + x] = s / n
-    }
-  }
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      let s = 0
-      for (let k = -r; k <= r; k++) s += tmp[Math.min(Math.max(y + k, 0), size - 1) * size + x]
-      out[y * size + x] = s / n
-    }
-  }
-  return out
-}
+// blur (avyterrain.js): the 30 m model is noisy; without a light box blur the aspect flips back and
+// forth along the filter's edges and it looks speckled.
 
 // Slope classes (step 5 in docs/sources/map-3d.md): the usual 5° bands from 30°, as on avalanche
 // maps; below 30° nothing is painted. The sheet shows these as its legend.
@@ -182,7 +164,8 @@ function rangeMask(z, x, y, size) {
 // snow. Set by the main map (setDangerRanges) for signed-in testers.
 let dangerRanges = null
 const DANGER_RGB = { 1: [204, 255, 102], 2: [255, 255, 0], 3: [255, 153, 0], 4: [255, 0, 0], 5: [139, 0, 0] } // danger.js DANGER_COLORS
-const DANGER_ON = 0.55 // opacity on a problem aspect
+const DANGER_ON = 0.55 // opacity on release slopes of 30° and more, on a problem aspect
+const DANGER_POSSIBLE = 0.35, DANGER_RUNOUT = 0.3 // 25–30° slopes, and the runout below
 const DANGER_BELOW_LINE = 100 // metres below the snowline the danger still shows (patchy snow at the line)
 const SECTOR = ['N', 'E', 'S', 'W'] // 90° sectors around each aspect
 /** ranges: [{ geometry, bands }] with bands from danger.js forecastBands (highest first), or null. */
@@ -220,7 +203,10 @@ function rangeIndexMask(list, z, x, y, size) {
 
 // Painters: (heights, size, z, y, params, out RGBA, x)
 const PAINTERS = {
-  danger(h, size, z, y, p, out, x) {
+  // Limited to avalanche terrain (author, 2026-12-30: "also limit the danger zones"): release slopes on
+  // the band's problem aspects (full from 30°, lighter 25–30°), and the runout below release tops that
+  // are on a flagged aspect within their own band (lighter). Not the rest of the ground.
+  danger(h, size, z, y, p, out, x, T) {
     if (!dangerRanges) return
     const n = 2 ** z
     const west = (x / n) * 360 - 180, east = ((x + 1) / n) * 360 - 180
@@ -236,13 +222,29 @@ const PAINTERS = {
       if (!cover || h[i] <= 0) return
       const r = hit[idx[i * 4] - 1]
       if (!r) return
-      const b = r.bands.find((q) => h[i] >= q.from)
-      if (!b) return
       const row = Math.floor(i / size), col = i % size
-      if (g && h[i] < lineAt(g, lons[col], rowLat(z, y, row + 0.5, size)) - DANGER_BELOW_LINE) return
-      // Only the aspects the band's problems are on (author, 2026-12-30: not the others, not even striped)
-      if (slope < NO_ASPECT_BELOW || !b.aspects.has(SECTOR[Math.round(aspect / 90) % 4])) return
-      set(out, i, DANGER_RGB[b.danger], Math.round(DANGER_ON * cover))
+      const line = g ? lineAt(g, lons[col], rowLat(z, y, row + 0.5, size)) - DANGER_BELOW_LINE : -Infinity
+      if (!T) {
+        // Zoomed out (cells too coarse for the slopes): the band's problem aspects, as before
+        const b = r.bands.find((q) => h[i] >= q.from)
+        if (!b || h[i] < line || slope < NO_ASPECT_BELOW || !b.aspects.has(SECTOR[Math.round(aspect / 90) % 4])) return
+        set(out, i, DANGER_RGB[b.danger], Math.round(DANGER_ON * cover))
+        return
+      }
+      const ts = T.slope[i]
+      if (ts >= AVY_POSSIBLE) {
+        // Release ground: its own band, on the band's problem aspects only, on the snow
+        const b = r.bands.find((q) => h[i] >= q.from)
+        if (!b || h[i] < line) return
+        if (slope < NO_ASPECT_BELOW || !b.aspects.has(SECTOR[Math.round(aspect / 90) % 4])) return
+        set(out, i, DANGER_RGB[b.danger], Math.round((ts >= AVY_RELEASE ? DANGER_ON : DANGER_POSSIBLE) * cover))
+      } else if (T.runSect[i]) {
+        // Runout: the band of its highest release top, if one of the tops' aspects is flagged there
+        const b = r.bands.find((q) => T.runTop[i] >= q.from)
+        if (!b || T.runTop[i] < line) return
+        if (![0, 1, 2, 3].some((k) => (T.runSect[i] & (1 << k)) && b.aspects.has(SECTOR[k]))) return
+        set(out, i, DANGER_RGB[b.danger], Math.round(DANGER_RUNOUT * cover))
+      }
     })
   },
   // The ranges' glow (its own layer, so the map can fade it as you zoom in, under the snow)
@@ -309,6 +311,76 @@ const PAINTERS = {
   },
 }
 
+// Avalanche terrain (author, 2026-12-30: "a runout and avalanche terrain filter layer"): where
+// avalanches start and how far they may run, from the terrain alone (no snow, no forecast).
+// - Release: slopes of 30° and more. The 30 m elevation model smooths the ground, so a real 35° pitch
+//   can come out near 28°: 25–30° is drawn fainter, as possible release.
+// - Runout: from the top of each release zone, the path of steepest descent, kept while the line
+//   back to its start is at least ALPHA steep (the reach angle, "Fahrböschung"; Lied & Bakkehøi 1980;
+//   about 24° for usual avalanches, 18–20° for extreme ones), at most RUN_MAX_M long, widened a little.
+// Painted from a 3×3 block of elevation tiles, so paths from slopes just outside a tile still reach it.
+// The calculation: avyterrain.js, in a worker.
+export const AVY_MIN_Z = 11 // ~30 m cells in Greece; coarser ones flatten the slopes below 25°
+export const AVY_COLORS = { release: [214, 48, 49], possible: [240, 140, 120], runout: [70, 140, 230] }
+const avyCache = new Map() // `${z}/${x}/${y}` -> the tile's terrain, the last few tiles
+
+/** A tile's avalanche terrain: { size, slope, runSect, runTop } per pixel of the tile. runSect: bits of
+ *  the aspects (N 1, E 2, S 4, W 8) of the release tops whose runout reaches it; runTop: the highest of
+ *  those tops (m). Shared by the avalanche layer and the danger shading. */
+async function avyTerrain(getDemTile, z, x, y, abort) {
+  const key = `${z}/${x}/${y}`
+  if (avyCache.has(key)) return avyCache.get(key) // done or under way (the danger and avalanche layers share it)
+  const job = computeTerrain(getDemTile, z, x, y, abort)
+  avyCache.set(key, job)
+  job.catch(() => avyCache.delete(key)) // aborted: try again next time
+  if (avyCache.size > 64) avyCache.delete(avyCache.keys().next().value)
+  return job
+}
+
+async function computeTerrain(getDemTile, z, x, y, abort) {
+  const tiles = await Promise.all([-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) =>
+    getDemTile(z, x + dx, y + dy, abort).catch((e) => { if (abort.signal.aborted) throw e; return null }))))
+  const centre = tiles[4]
+  if (!centre) return null
+  const size = centre.width, S = 3 * size
+  const raw = new Float32Array(S * S).fill(-1e4) // no data: paths stop there
+  tiles.forEach((t, k) => {
+    if (!t) return
+    const ox = (k % 3) * size, oy = Math.floor(k / 3) * size
+    for (let r = 0; r < size; r++) raw.set(t.data.subarray(r * size, (r + 1) * size), (oy + r) * S + ox)
+  })
+  const lat = rowLat(z, y, size / 2, size)
+  const cell = (EARTH * Math.cos((lat * Math.PI) / 180)) / 2 ** z / size // metres per pixel
+  return inWorker(raw, size, cell)
+}
+
+// One worker, created on first use; answers matched by id
+let worker = null, jobs = 0
+const pending = new Map()
+function inWorker(raw, size, cell) {
+  if (!worker) {
+    worker = new Worker(new URL('./avy.worker.js', import.meta.url), { type: 'module' })
+    worker.onmessage = (e) => { pending.get(e.data.id)?.(e.data.T); pending.delete(e.data.id) }
+  }
+  const id = ++jobs
+  return new Promise((resolve) => {
+    pending.set(id, resolve)
+    worker.postMessage({ id, raw, size, cell }, [raw.buffer])
+  })
+}
+
+function paintAvalanche(T) {
+  const { size } = T
+  const out = new Uint8ClampedArray(size * size * 4)
+  for (let o = 0; o < size * size; o++) {
+    const sl = T.slope[o]
+    if (sl >= AVY_RELEASE) set(out, o, AVY_COLORS.release, 210)
+    else if (sl >= AVY_POSSIBLE) set(out, o, AVY_COLORS.possible, 130)
+    else if (T.runSect[o]) set(out, o, AVY_COLORS.runout, 170)
+  }
+  return out
+}
+
 /**
  * A small picture of the Relief map for the background picker: shaded relief from one elevation tile
  * on the Relief style's dark land colour, white above 1,600 m as a hint of the snow, the sea darker.
@@ -356,6 +428,17 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
     if (kind === 'snow' && !snowGrid) return empty() // no snowline map (yet)
     if (kind === 'glow' && !(glowOn && glowRanges)) return empty() // no ranges (yet), or switched off
     if (kind === 'danger' && !dangerActive()) return empty() // signed out, or no forecast
+    let terrain = null // avalanche terrain: the avalanche layer, and the danger shading's limits
+    if (kind === 'avalanche' || (kind === 'danger' && Number(z) >= AVY_MIN_Z)) {
+      terrain = await avyTerrain(getDemTile, Number(z), Number(x), Number(y), abort)
+      if (!terrain) return empty()
+    }
+    if (kind === 'avalanche') {
+      const { size } = terrain
+      const canvas = new OffscreenCanvas(size, size)
+      canvas.getContext('2d').putImageData(new ImageData(paintAvalanche(terrain), size, size), 0, 0)
+      return { data: await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer() }
+    }
     let tile
     try {
       tile = await getDemTile(Number(z), Number(x), Number(y), abort)
@@ -365,7 +448,7 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
     }
     const size = tile.width
     const img = new ImageData(size, size)
-    PAINTERS[kind](tile.data, size, Number(z), Number(y), u.searchParams, img.data, Number(x))
+    PAINTERS[kind](tile.data, size, Number(z), Number(y), u.searchParams, img.data, Number(x), terrain)
     const canvas = new OffscreenCanvas(size, size)
     canvas.getContext('2d').putImageData(img, 0, 0)
     const blob = await canvas.convertToBlob({ type: 'image/png' })
@@ -377,6 +460,7 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
 const OVERLAY_STYLE = {
   filter: { minzoom: 9, opacity: 0.6, resampling: 'linear' }, // smooth when zoomed past the elevation data
   slopes: { minzoom: 9, opacity: 0.5, resampling: 'linear' },
+  avalanche: { minzoom: 11, opacity: 0.6, resampling: 'linear' }, // AVY_MIN_Z: coarser cells flatten the slopes
 }
 
 export function overlayUrl(kind, params = {}) {

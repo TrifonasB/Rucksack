@@ -7,7 +7,7 @@ import {
   BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, featureBounds, gpsElement, initialBase, maplibregl,
   orbiting, pinElement, rememberBase, setBase as showBase, loadSnow, setMap3d, setRangeGlow, setMapLang, startOrbit, stopOrbit, stored3d,
 } from '../lib/mapbase.js'
-import { ASPECTS, DEM_MAX_Z, FLAT_MAX, FLAT_RGB, SLOPE_CLASSES, addOverlay, removeOverlay, setDangerRanges } from '../lib/overlays.js'
+import { ASPECTS, AVY_COLORS, AVY_MIN_Z, DEM_MAX_Z, FLAT_MAX, FLAT_RGB, SLOPE_CLASSES, addOverlay, removeOverlay, setDangerRanges } from '../lib/overlays.js'
 import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
@@ -72,7 +72,7 @@ const stored = storedOverlays()
 const storedFilter = { ...(stored.filter || {}) }
 if (storedFilter.slope == null && storedFilter.minSlope != null) storedFilter.slope = storedFilter.minSlope // older phones
 delete storedFilter.minSlope
-const ov = ref({ filter: { ...DEFAULT_FILTER, ...storedFilter }, slopes: stored.slopes === true })
+const ov = ref({ filter: { ...DEFAULT_FILTER, ...storedFilter }, slopes: stored.slopes === true, avalanche: stored.avalanche === true })
 const elevLow = computed({
   get: () => ov.value.filter.minElev ?? ELEV_MIN,
   set: (v) => setFilter('minElev', v <= ELEV_MIN ? null : v),
@@ -144,8 +144,10 @@ function filterParams(f) {
 function applyOverlays() {
   removeOverlay(map, 'filter')
   removeOverlay(map, 'slopes')
+  removeOverlay(map, 'avalanche')
   const f = ov.value.filter
-  // Slope classes under the filter, both under the labels
+  // Avalanche terrain, then slope classes, then the filter, all under the labels
+  if (ov.value.avalanche) addOverlay(map, 'avalanche', {}, FIRST_LABEL)
   if (ov.value.slopes) addOverlay(map, 'slopes', {}, FIRST_LABEL)
   if (f.on) addOverlay(map, 'filter', filterParams(f), FIRST_LABEL)
   // Dim the range tint under the filter so its colour stays true
@@ -172,8 +174,10 @@ function filterSummary() {
   return `${asp}${slopeText(f.slope)}${f.minElev != null || f.maxElev != null ? ` · ${elevText.value}` : ''}`
 }
 const rgbCss = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
-const anyOverlay = () => ov.value.filter.on || ov.value.slopes
+const anyOverlay = () => ov.value.filter.on || ov.value.slopes || ov.value.avalanche
 function toggleSlopes() { ov.value.slopes = !ov.value.slopes; applyOverlays() }
+function toggleAvalanche() { ov.value.avalanche = !ov.value.avalanche; applyOverlays() }
+const AVY_KEY = [['release', 'avyRelease'], ['possible', 'avyPossible'], ['runout', 'avyRunout']]
 const slopeClassText = (k) => (k.to > 90 ? `> ${k.from}°` : `${k.from}–${k.to}°`)
 // The filter is drawn from zoom 9: the chip's tap zooms in to it
 const zoomToFilter = () => map?.easeTo({ zoom: 9 })
@@ -716,6 +720,17 @@ async function newReport() {
       <button v-if="show.reports && observations.length" type="button" class="btn-sm wide-sm r-gap" @click="downloadShown">
         <Icon name="download" size="16" />{{ t('downloadShown') }} ({{ observations.length }})</button>
       <p v-if="show.labels && show.reports" class="hint">{{ t('showBoth') }}</p>
+
+      <!-- Avalanche terrain: release slopes and their runout, from the terrain alone -->
+      <div class="filter-head">
+        <span class="row-label strong"><Icon name="alert" size="18" />{{ t('avyTerrain') }}</span>
+        <button :class="['switch', { on: ov.avalanche }]" role="switch" :aria-checked="ov.avalanche"
+          :aria-label="t('avyTerrain')" @click="toggleAvalanche"><span></span></button>
+      </div>
+      <div class="slope-key">
+        <span v-for="[k, label] in AVY_KEY" :key="k"><i :style="{ background: rgbCss(AVY_COLORS[k]) }"></i>{{ t(label) }}</span>
+      </div>
+      <p class="hint">{{ ov.avalanche && zoom < AVY_MIN_Z ? t('avyZoomIn') : t('avyWhat') }}</p>
 
       <!-- Slope classes: the swatches under the switch are the legend (nothing floats over the map) -->
       <div class="filter-head">
