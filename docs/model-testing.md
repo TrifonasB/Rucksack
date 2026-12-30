@@ -890,7 +890,7 @@ Read:
 
 **Why:** a check of how AVAPRO behaves on the Greek ranges, not a pass / fail test: the Greek labels are weak (national bulletins, few and generic, already used in tests 6-7c) and the tester reports are mock data.
 
-- **Data:** the Greek runner's 2025-26 profiles (`runs/gr/season`, read only, nothing in that folder is changed), AVAPRO as shipped at 09:00 UTC per slope and day, as in the European phase.
+- **Data (corrected 2026-12-30, before anything was computed):** the Greek runner's profiles (`runs/gr/season`) are of the current season (from 1 Oct 2026) and have no SNOWPACK output time series, which AVAPRO needs, so they can't be used. Instead the Greek forecast's ranges are run for 2025-26 with the European method (`trial/eu_round.py`, slope by slope, the same setups, 8 aspects, profiles archived, into `runs/eu/model-greece`), after the 2021-24 rerun. AVAPRO as shipped at 09:00 UTC per slope and day; set 1 from the same run. Nothing in `runs/gr` is changed.
 - **Reported, not judged:** (1) the share of snow days on which AVAPRO fires, per range and over all ranges, set beside set 1's rate from the same profiles' stored signals where they exist; (2) the Vardousia accident (25 Dec 2025): whether AVAPRO fires on 24 or 25 Dec on the E or N slopes at 2,140-2,300 m (already true in test 2 on our own run, this checks the Greek runner's profiles); (3) AVAPRO's daily rate on the days of the Greek bulletins, by their stated level.
 
 ### Rule sets to compare (fixed 2026-12-30, user: "find the best rule set", before any of the new sets is scored)
