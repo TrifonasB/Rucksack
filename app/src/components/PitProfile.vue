@@ -1,11 +1,15 @@
 <!-- A snow pit drawn as the usual hand-hardness profile (O-38): depth from the surface down, one bar
      per layer, wider = harder (F … I), stability tests marked at their fracture depth, and the snow
      temperatures as a line (0 °C at the right, colder to the left).
+     Drawn as snow services draw it (author, 2026-12-30: like the printed chart): white paper, bars in
+     the IACS grain colours (Fierz et al. 2009) with dark outlines, temperature in red. Layers marked
+     `weak` (the model's persistent weak layers) get a red caution mark.
      Kept short: the report page (ReportPrint) has the full sheet.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed } from 'vue'
 import { t } from '../lib/i18n.js'
+import { GRAIN, grainBase, grainOf } from '../lib/profile.js'
 import { signsByDepth } from '../lib/signs.js'
 
 const props = defineProps({ layers: Array, tests: Array, temps: Array, hs: Number })
@@ -33,8 +37,9 @@ const bars = computed(() => props.layers.map((l, i) => {
   const top = y(l.depthTop ?? 0)
   const h = Math.max(2, y((l.depthTop ?? 0) + (l.thickness ?? 0)) - top - 2) // 2 px gap between layers
   const w = hi == null ? 0 : ((hi + 1) / HARD.length) * plotW
+  const g = grainBase(grainOf(l))
   return {
-    key: i, x: LEFT + plotW - w, top, h, w, unknown: hi == null,
+    key: i, x: LEFT + plotW - w, top, h, w, unknown: hi == null, fill: g ? GRAIN[g].c : '#d9d9d9', weak: !!l.weak,
     // The only view of the layers in the app (no table beside it): hardness, grains and size, or
     // the simple marks where no grain type was given
     label: [l.hardness, [l.grainFormPrimary, l.grainFormSecondary].filter(Boolean).join('/'),
@@ -85,7 +90,8 @@ const ticks = computed(() => {
       <g v-for="b in bars" :key="b.key" class="pp-layer">
         <title>{{ b.tip }}</title>
         <rect :x="LEFT" :y="b.top" :width="plotW" :height="Math.max(b.h, 1)" class="pp-hit" />
-        <rect v-if="!b.unknown" :x="b.x" :y="b.top" :width="b.w" :height="b.h" rx="2" class="pp-bar" />
+        <rect v-if="!b.unknown" :x="b.x" :y="b.top" :width="b.w" :height="b.h" :fill="b.fill" class="pp-bar" />
+        <path v-if="b.weak" :transform="`translate(${LEFT - 36}, ${b.top + b.h / 2 - 6})`" d="M6 0 12 11H0z" class="pp-weak"><title>{{ t('mspWeak') }}</title></path>
         <text v-if="b.label && b.h >= 9" :x="LEFT + plotW + 6" :y="b.top + b.h / 2 + 4" class="pp-lab">{{ b.label }}</text>
       </g>
       <!-- snow temperature: line and readings, its scale under the plot -->
@@ -111,23 +117,24 @@ const ticks = computed(() => {
 </template>
 
 <style scoped>
-.pit-profile { margin: 8px 0 12px; }
-.pit-profile svg { width: 100%; max-width: 420px; height: auto; display: block; font-size: 11px; }
-.pp-axis line { stroke: var(--line); stroke-width: 1; }
-.pp-axis text { fill: var(--muted); }
+/* Paper, as the printed chart (SnowProfileChart): the same colours in light and dark mode */
+.pit-profile { margin: 8px 0 12px; background: #fff; color: #15202b; border-radius: 8px; padding: 6px 4px; max-width: 428px; }
+.pit-profile svg { width: 100%; height: auto; display: block; font-size: 11px; }
+.pp-axis line { stroke: #e3e7eb; stroke-width: 1; }
+.pp-axis text { fill: #5b6b7a; }
 .pp-hit { fill: transparent; }
-.pp-bar { fill: var(--accent); }
-.pp-layer:hover .pp-bar { opacity: .8; }
-.pp-lab { fill: var(--text); }
-/* Temperature in a cold blue, apart from the yellow bars and the red test lines */
-.pp-temp polyline { fill: none; stroke: #6ec6ff; stroke-width: 2; }
-.pp-temp circle { fill: #6ec6ff; stroke: var(--bg, #111); stroke-width: 1.5; }
-.pp-taxis line { stroke: #6ec6ff; stroke-width: 1; }
-.pp-taxis text { fill: #6ec6ff; }
-/* By sign of instability: a sign solid red, a weaker sign orange dashed (the bars are yellow here),
-   no sign grey dashed */
-.pp-test line { stroke: #ff9f43; stroke-width: 2; stroke-dasharray: 4 3; }
-.pp-test.sign0 line { stroke: var(--muted); }
-.pp-test.sign2 line { stroke: var(--danger); stroke-width: 3; stroke-dasharray: none; }
-.pp-test text { fill: var(--text); font-weight: 600; paint-order: stroke; stroke: var(--bg, #111); stroke-width: 3px; }
+.pp-bar { stroke: #333; stroke-width: .75; fill-opacity: .6; }
+.pp-layer:hover .pp-bar { fill-opacity: .85; }
+.pp-lab { fill: #15202b; }
+.pp-weak { fill: #c62828; }
+.pp-temp polyline { fill: none; stroke: #c62828; stroke-width: 2; }
+.pp-temp circle { fill: #c62828; stroke: #fff; stroke-width: 1.5; }
+.pp-taxis line { stroke: #c62828; stroke-width: 1; }
+.pp-taxis text { fill: #c62828; }
+/* By sign of instability, as the printed chart: a sign solid red, a weaker sign yellow dashed, no sign
+   grey dashed */
+.pp-test line { stroke: #e0a800; stroke-width: 2.5; stroke-dasharray: 5 3; }
+.pp-test.sign0 line { stroke: #9aa7b3; stroke-width: 1.5; }
+.pp-test.sign2 line { stroke: #c62828; stroke-width: 3; stroke-dasharray: none; }
+.pp-test text { fill: #15202b; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 </style>

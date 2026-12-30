@@ -6,8 +6,10 @@ import { computed, ref, watch } from 'vue'
 import LocationMap from './LocationMap.vue'
 import MediaGallery from './MediaGallery.vue'
 import Icon from './Icon.vue'
-import { supabase } from '../lib/supabase.js'
+import { session, supabase } from '../lib/supabase.js'
 import PitProfile from './PitProfile.vue'
+import ProfileCompare from './ProfileCompare.vue'
+import { compareLayers, modelDay, modelPointFor } from '../lib/modelMatch.js'
 import { aspectName } from '../lib/terrain.js'
 import { lang, t } from '../lib/i18n.js'
 import { avalancheText, usesForecast } from '../lib/report.js'
@@ -47,6 +49,32 @@ const opinion = computed(() => {
   return [a.danger && `${t('dangerLevel')} ${a.danger}`, a.stability && t(`stab_${a.stability}`),
     a.problems?.length && a.problems.map((p) => t(`prob_${p}`)).join(', ')].filter(Boolean).join(' · ')
 })
+
+// The model at this spot (lib/modelMatch.js): signed-in users only, as the model's tables
+const cmpPoint = ref(null)
+const cmpDay = ref(null)
+watch([() => o.value?.id, session], async () => {
+  cmpPoint.value = cmpDay.value = null
+  if (!o.value?.pit || !session.value) return
+  const p = await modelPointFor(o.value).catch(() => null)
+  if (!p) return
+  cmpPoint.value = p
+  cmpDay.value = await modelDay(p.range.properties.id, p.day)
+}, { immediate: true })
+const cmpSlope = computed(() => {
+  const p = cmpPoint.value, d = cmpDay.value
+  if (!p || !d || !p.band || !p.aspect) return null
+  const s = d.slopes.find((x) => x.band === p.band && x.aspect === p.aspect)
+  return s?.layers?.length ? s : null
+})
+const cmpMissing = computed(() => {
+  const p = cmpPoint.value
+  if (!p) return ''
+  if (!p.band || !p.aspect) return t('cmpNeedsSpot')
+  if (!cmpDay.value) return t('cmpNoRun')
+  return t('mspNoSnow')
+})
+const cmp = computed(() => (cmpSlope.value ? compareLayers(layers.value, cmpSlope.value.layers, o.value.total_depth_cm) : null))
 
 const shareUrl = computed(() => o.value && `${location.origin}${location.pathname}#/obs/${o.value.id}`)
 
@@ -131,6 +159,19 @@ function weatherText(w) {
       <template v-if="temps.length && !layers.length">
         <h2 class="obs-h"><Icon name="thermo" size="16" />{{ t('temps') }}</h2>
         <p class="fine">{{ temps.map((x) => `${x.depth} cm: ${x.snowTemp} °C`).join(' · ') }}</p>
+      </template>
+      <!-- The model at this spot (mock-up 3.4): signed-in testers, pits in a model range -->
+      <template v-if="cmpPoint && layers.length">
+        <h2 class="obs-h"><Icon name="layers" size="16" />{{ t('cmpHead') }}</h2>
+        <template v-if="cmpSlope">
+          <p class="fine">{{ t('cmpWhat') }} {{ cmpSlope.height_m }} m · {{ cmpSlope.aspect }} · 30° · {{ t('cmpSameDay') }}</p>
+          <ProfileCompare :pit="layers" :model="cmpSlope.layers" :pit-hs="o.total_depth_cm" :model-hs="cmpSlope.hs" :cmp="cmp" />
+          <p class="fine"><span class="cmp-key agree"></span>{{ t('cmpAgree') }} {{ cmp.agree }} ·
+            <span class="cmp-key partly"></span>{{ t('cmpPartly') }} {{ cmp.partly }} · ✕ {{ t('cmpNot') }} {{ cmp.not }}<template
+              v-if="cmp.onlyModel.length"> · {{ t('cmpOnlyModel') }} {{ cmp.onlyModel.length }}</template></p>
+          <router-link :to="`/snowpack/${cmpPoint.range.properties.id}`" class="fine">{{ t('expectedSnowpack') }} →</router-link>
+        </template>
+        <p v-else class="fine">{{ cmpMissing }}</p>
       </template>
     </template>
 

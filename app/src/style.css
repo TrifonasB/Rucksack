@@ -536,6 +536,9 @@ a.acct-row { text-decoration: none; }
 /* The danger forecast under test, in the range sheet */
 .fc-block { margin: 8px 0 12px; }
 .fc-test { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: var(--fs-sm); color: var(--accent); font-weight: 600; }
+/* Keys for the pit-beside-model lines (ProfileCompare) */
+.cmp-key { display: inline-block; width: 16px; height: 0; border-top: 3px solid #2e7d32; vertical-align: middle; margin-right: 4px; }
+.cmp-key.partly { border-top: 3px dashed #e0a800; }
 .fc-days { display: flex; gap: 6px; overflow-x: auto; margin: 6px 0; }
 .fc-days button { flex-shrink: 0; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line);
   background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); text-transform: capitalize; }
