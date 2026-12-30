@@ -30,14 +30,22 @@ function setupProtocols() {
   protocolsReady = true
 }
 
-// Toned-down palette: light greys, pale water, faint forest; colour is left for the overlays and pins.
+// Toned-down palette: greys darker on low ground (ELEVATION_TINT), pale water, faint forest; colour is
+// left for the ranges, overlays and pins.
 const C = {
-  land: '#f3f2ef', wood: '#e4e8e0', grass: '#eef0ea', rock: '#ebe8e4', ice: '#f7f9fb', urban: '#e9e7e3',
-  water: '#cddde8', waterLine: '#b3c9d8', waterText: '#6f8a9c',
+  land: '#d4d6d4', // under the elevation tint; the low-ground colour where no elevation tile has loaded yet
+  // Faint tints over the elevation tint (darker than it, so plains stay dark): forest green, towns grey
+  wood: '#9fb09a', grass: '#b4bba9', rock: '#ebe8e4', ice: '#f7f9fb', urban: '#b7b4ae',
+  water: '#b9d1e4', waterLine: '#a3bfd4', waterText: '#6f8a9c', // water bluer than the grey low ground, so the coast reads
   road: '#ffffff', roadCase: '#d3cfc8', minor: '#e3e0da', track: '#b9ab98', path: '#9a7a5c',
   border: '#9d97a6', text: '#4f5357', textSoft: '#7a7d80', halo: 'rgba(255,255,255,0.9)',
   contour: '#8c7558', peak: '#6b5a48', shadow: '#55606e',
 }
+// Land tinted by height (author, 2026-12-30: "focus on the ranges, visually hide the plains"): low ground
+// a muted grey, lighter upwards, the high mountains near white. The steps sit where Greek terrain
+// changes: lowland to 400 m, hills to 1,000, the forest belt to the treeline at 1,800 and the alpine zone.
+const ELEVATION_TINT = ['interpolate', ['linear'], ['elevation'],
+  0, '#c6cac9', 400, '#cdd0cd', 1000, '#dcdbd5', 1400, '#e8e5de', 1800, '#f2efe9', 2300, '#faf8f5']
 const FONT = ['Noto Sans Regular']
 const FONT_BOLD = ['Noto Sans Bold']
 const FONT_ITALIC = ['Noto Sans Italic']
@@ -56,17 +64,18 @@ function reliefLayers(lang) {
   const name = nameField(lang)
   const roads = (classes) => ['all', ['==', ['geometry-type'], 'LineString'], ['match', ['get', 'class'], classes, true, false]]
   return [
+    { ...R, id: 'elevation-tint', type: 'color-relief', source: 'dem', paint: { 'color-relief-color': ELEVATION_TINT } },
     { ...R, id: 'landcover-wood', type: 'fill', source: 'omt', 'source-layer': 'landcover',
-      filter: ['==', ['get', 'class'], 'wood'], paint: { 'fill-color': C.wood, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.4, 12, 0.7] } },
+      filter: ['==', ['get', 'class'], 'wood'], paint: { 'fill-color': C.wood, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.15, 12, 0.3] } },
     { ...R, id: 'landcover-grass', type: 'fill', source: 'omt', 'source-layer': 'landcover',
-      filter: ['match', ['get', 'class'], ['grass', 'farmland'], true, false], paint: { 'fill-color': C.grass, 'fill-opacity': 0.5 } },
+      filter: ['match', ['get', 'class'], ['grass', 'farmland'], true, false], paint: { 'fill-color': C.grass, 'fill-opacity': 0.2 } },
     { ...R, id: 'landcover-rock', type: 'fill', source: 'omt', 'source-layer': 'landcover',
       filter: ['match', ['get', 'class'], ['rock', 'sand'], true, false], paint: { 'fill-color': C.rock, 'fill-opacity': 0.6 } },
     { ...R, id: 'landcover-ice', type: 'fill', source: 'omt', 'source-layer': 'landcover',
       filter: ['==', ['get', 'class'], 'ice'], paint: { 'fill-color': C.ice } },
     { ...R, id: 'landuse-urban', type: 'fill', source: 'omt', 'source-layer': 'landuse', minzoom: 9,
       filter: ['match', ['get', 'class'], ['residential', 'suburb', 'neighbourhood', 'commercial', 'industrial'], true, false],
-      paint: { 'fill-color': C.urban, 'fill-opacity': 0.7 } },
+      paint: { 'fill-color': C.urban, 'fill-opacity': 0.45 } },
     { ...R, id: 'hillshade', type: 'hillshade', source: 'dem',
       // Several lights (main one from the north-west), so ridges and valleys read from every side
       paint: {
