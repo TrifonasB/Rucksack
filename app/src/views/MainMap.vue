@@ -12,7 +12,7 @@ import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { rememberSaved, saveRange, savedRanges } from '../lib/offline.js'
-import { ASPECTS4, DANGER_COLORS, loadForecasts, mapLevel } from '../lib/danger.js'
+import { ASPECTS4, DANGER_COLORS, forecastBands, loadForecasts, mapLevel } from '../lib/danger.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
 import { downloadFile, exportObservation } from '../lib/report.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
@@ -366,8 +366,8 @@ async function drawRanges() {
   }
 }
 // The danger forecast under test (lib/danger.js): signed-in testers only (O-19, testing phase). Painted
-// ground by ground from the elevation tiles (overlays.js `danger`): each band's level above and below the
-// split height, on the problems' aspects only, striped when the confidence is low, only on the snow;
+// ground by ground from the elevation tiles (overlays.js `danger`): each band's level (two or three a range,
+// one per model point), on the problems' aspects only, striped when the confidence is low, only on the snow;
 // translucent, over the snow and the glow, under water, contours, roads and labels.
 const forecasts = ref(new Map())
 // The map shows the first day (now); the range sheet lets the day be chosen
@@ -386,7 +386,7 @@ function drawForecast() {
   if (!map || !rangeFeatures.length || !map.getSource('ranges')) return
   setDangerRanges(rangeFeatures.map((f) => {
     const fc = nowForecast(f)
-    return fc && mapLevel(fc) ? { geometry: f.geometry, bands: fc.bands } : null
+    return fc && mapLevel(fc) ? { geometry: f.geometry, bands: forecastBands(fc.bands) } : null
   }).filter(Boolean))
   const tiles = [`rk-terrain://danger/{z}/{x}/{y}?v=${++dangerVersion}`]
   if (map.getSource('forecast')) { map.getSource('forecast').setTiles(tiles); return }
@@ -399,11 +399,9 @@ watch(session, refreshForecasts, { immediate: true })
 // The forecast's time, as on bulletins
 const fmtWhen = (iso) => new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
   { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-const bandRows = (fc) => {
-  const split = fc.bands?.split_m
-  return [['high', `${t('above')} ${split ?? '?'} m`], ['low', `${t('below')} ${split ?? '?'} m`]]
-    .map(([k, label]) => ({ k, label, b: fc.bands?.[k] })).filter((r) => r.b?.danger)
-}
+// One row per band, highest first, named by its model point's height (author, 2026-12-30: no "above /
+// below 1800", just the computed elevation)
+const bandRows = (fc) => forecastBands(fc.bands).map(({ k, b, height }) => ({ k, b, label: height ? `${height} m` : '?' }))
 
 watch(lang, (l) => {
   if (!map) return

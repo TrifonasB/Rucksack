@@ -1,10 +1,11 @@
 <!-- The expected snowpack under test (forecast mock-ups 3.1 and 3.2): a range's modelled profiles from
-     the forecast job (migration 0012), signed-in testers only. A grid of the 8 model points (2 bands ×
-     N, E, S, W) with the snow depth and a mark where the model has a weak layer; the chosen point's
+     the forecast job (migration 0012), signed-in testers only. A grid of the model points (2 or 3
+     heights × N, E, S, W) with the snow depth and a mark where the model has a weak layer; the chosen point's
      profile below, simple (hand-hardness bars) or expert (the standard chart with grain colours).
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { slopeBands } from '../lib/danger.js'
 import { lang, t } from '../lib/i18n.js'
 import { loadRanges, rangeName } from '../lib/ranges.js'
 import { structuralSigns } from '../lib/signs.js'
@@ -53,14 +54,8 @@ const fmtWhen = (iso) => new Date(iso).toLocaleString(lang.value === 'en' ? 'en-
 // The grid: high band on top, as on the mountain
 const pick = ref({ band: 'high', aspect: 'N' })
 const slopeOf = (band, aspect) => day.value?.slopes.find((s) => s.band === band && s.aspect === aspect) || null
-const bands = computed(() => {
-  const d = day.value
-  if (!d) return []
-  return ['high', 'low'].map((band) => {
-    const any = d.slopes.find((s) => s.band === band)
-    return { band, label: `${band === 'high' ? t('above') : t('below')} ${d.split_m ?? '?'} m`, height: any?.height_m }
-  })
-})
+// One row per model point (2 or 3), named by its height (author, 2026-12-30: no "above / below 1800")
+const bands = computed(() => (day.value ? slopeBands(day.value.slopes).map((x) => ({ band: x.k, label: `${x.height} m` })) : []))
 // A point's mark: a modelled persistent weak layer (red), else a layering sign (yellow)
 function markOf(s) {
   if (!s?.layers?.length) return 0
@@ -97,7 +92,7 @@ watch(expert, (v) => { try { localStorage.setItem('snowpackExpert', v ? '1' : '0
         <thead><tr><th></th><th v-for="a in ASPECTS" :key="a">{{ a }}</th></tr></thead>
         <tbody>
           <tr v-for="b in bands" :key="b.band">
-            <th scope="row">{{ b.label }}<small v-if="b.height" class="muted">{{ t('modelAt') }} {{ b.height }} m</small></th>
+            <th scope="row">{{ b.label }}</th>
             <td v-for="a in ASPECTS" :key="a">
               <button :class="['msp-cell', { on: pick.band === b.band && pick.aspect === a }]" :aria-pressed="pick.band === b.band && pick.aspect === a"
                 @click="pick = { band: b.band, aspect: a }">
@@ -111,7 +106,7 @@ watch(expert, (v) => { try { localStorage.setItem('snowpackExpert', v ? '1' : '0
       <p class="hint msp-key"><WarnMark :level="2" size="12" /> {{ t('mspWeak') }} · <WarnMark :level="1" size="12" /> {{ t('mspLayering') }}</p>
 
       <!-- The range, north up, with a pin per model point and the chosen point's ground shaded -->
-      <RangePlan v-if="range" :feature="range" :points="day.slopes" :split="day.split_m" :pick="pick" :marks="marks"
+      <RangePlan v-if="range" :feature="range" :points="day.slopes" :pick="pick" :marks="marks"
         @pick="pick = $event" />
 
       <!-- 3.2: the chosen point's profile -->
@@ -142,7 +137,7 @@ watch(expert, (v) => { try { localStorage.setItem('snowpackExpert', v ? '1' : '0
 <style scoped>
 .msp-grid { width: 100%; border-collapse: separate; border-spacing: 4px; margin: 4px 0; }
 .msp-grid th { font-size: var(--fs-sm); font-weight: 600; text-align: center; }
-.msp-grid th[scope='row'] { text-align: left; width: 28%; line-height: 1.2; }
+.msp-grid th[scope='row'] { text-align: left; width: 18%; line-height: 1.2; white-space: nowrap; }
 .msp-grid th small { display: block; font-weight: 400; }
 .msp-cell { position: relative; width: 100%; min-height: 52px; border-radius: 10px; border: 1px solid var(--line);
   background: transparent; color: var(--text); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; }

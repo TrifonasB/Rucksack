@@ -1,10 +1,11 @@
 // The range plan on the expected snowpack (author, 2026-12-30: "a 2d n facing outline of the range and
 // give pins to the modelled areas"): the range's outline, north up, on its relief, with the ground each
-// of the 8 model points stands for. The model has no real slopes: each point is a 30° slope of one
+// of the model points stands for. The model has no real slopes: each point is a 30° slope of one
 // aspect at one height, on the summit's weather. So a point's ground is the range's ground of that
-// aspect in that point's band (above the split height, or from 400 m below the low point up to the
-// split), and its pin sits where most of that ground is close to the point's height.
+// aspect in that point's band (from halfway to the point below; the lowest from 400 m below its
+// point), and its pin sits where most of that ground is close to the point's height.
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
+import { bandAt, slopeBands } from './danger.js'
 import { getDemTile } from './mapbase.js'
 
 const SIZE = 512 // elevation tile size
@@ -24,11 +25,11 @@ const worldY = (lat, z) => {
 const latOf = (py, z) => (180 / Math.PI) * Math.atan(Math.sinh(Math.PI - (2 * Math.PI * py) / (2 ** z * SIZE)))
 
 /**
- * Build a range's plan. feature: the range (GeoJSON); points: [{ band, aspect, height_m }]; split: the
- * forecast's split height. Returns { width, height, relief: ImageData, cls: Uint8Array (0 none, else
+ * Build a range's plan. feature: the range (GeoJSON); points: [{ band, aspect, height_m }] (a
+ * model_profiles row's slopes, 2 or 3 heights). Returns { width, height, relief: ImageData, cls: Uint8Array (0 none, else
  * 1 + index in points), outline: [[x, y]...][], pins: [{ band, aspect, x, y }] } in plan pixels.
  */
-export async function buildPlan(feature, points, split) {
+export async function buildPlan(feature, points) {
   const g = feature.geometry
   const rings = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map((p) => p[0])
   const pts = rings.flat()
@@ -77,7 +78,8 @@ export async function buildPlan(feature, points, split) {
   const near = points.map(() => new Uint16Array(Math.ceil(width / CELL) * Math.ceil(height / CELL)))
   const all = points.map(() => new Uint16Array(near[0].length))
   const ncx = Math.ceil(width / CELL)
-  const lowPoint = points.find((p) => p.band === 'low')?.height_m ?? split - 200
+  const bands = slopeBands(points) // highest first, each from halfway to the point below
+  const floor = (bands.at(-1)?.height ?? 0) - LOW_BELOW
   const az = (315 * Math.PI) / 180, zen = Math.PI / 4
   for (let r = 0; r < height; r++) {
     const cell = (EARTH * Math.cos((latOf(y0 + r + 0.5, z) * Math.PI) / 180)) / 2 ** z / SIZE
@@ -97,7 +99,8 @@ export async function buildPlan(feature, points, split) {
       const v = [0, 1, 2].map((k) => Math.round(base[k] * (1 - t * 0.7) + (inR ? 40 : 10) * (1 - t)))
       relief.data.set([v[0], v[1], v[2], 255], i * 4)
       if (!inR || h[i] <= 0 || (slope * 180) / Math.PI < MIN_SLOPE) continue
-      const band = h[i] >= split ? 'high' : h[i] >= lowPoint - LOW_BELOW ? 'low' : null
+      if (h[i] < floor) continue
+      const band = bandAt(bands, h[i])?.k
       if (!band) continue
       const sector = PLAN_ASPECTS[Math.round(aspect / 90) % 4]
       const k = points.findIndex((p) => p.band === band && p.aspect === sector)

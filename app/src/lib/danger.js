@@ -1,7 +1,7 @@
 // The danger forecast under test (O-19, testing phase; table in supabase/migrations/…_forecasts.sql).
 // Signed-in testers only: the table is readable by signed-in users and nobody else.
-// Design (author, 2026-12-30): two elevation bands split at one height; problems on 4 aspects (N, E,
-// S, W); a low-confidence level is drawn hatched, not as a range such as "2–3".
+// Design (author, 2026-12-30): a band per model point (two or three, by height); problems on 4 aspects
+// (N, E, S, W); a low-confidence level is drawn hatched, not as a range such as "2–3".
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
 import { supabase } from './supabase.js'
 
@@ -33,9 +33,33 @@ export async function loadForecasts() {
   return out
 }
 
+// The bands, one per model point (author, 2026-12-30: a middle point at 1,800 m where the range is high
+// enough): low, mid, high. Each starts halfway between its point and the one below, rounded down to
+// 50 m, as the job's band_edges (trial/gr_forecast.py); rows before the middle point have low and high,
+// split at split_m.
+export const BAND_KEYS = ['low', 'mid', 'high']
+const halfway = (a, b) => Math.floor((a + b) / 2 / 50) * 50
+
+/** A forecasts row's bands, highest first: [{ k, b, from (m, null for the lowest), height }]. */
+export function forecastBands(bands) {
+  const list = BAND_KEYS.filter((k) => bands?.[k]?.danger).map((k) => ({ k, b: bands[k], height: bands[k].height_m }))
+  list.forEach((x, i) => { x.from = i === 0 ? null : x.b.from_m ?? (x.k === 'high' ? bands.split_m ?? null : null) })
+  return list.reverse()
+}
+
+/** Of a list from forecastBands (or slopeBands), the one a height falls in. */
+export const bandAt = (list, z) => list.find((x) => x.from == null || z >= x.from) || null
+
+/** A model_profiles row's points, highest first: [{ k, height, from }], bands from their heights. */
+export function slopeBands(slopes) {
+  const list = BAND_KEYS.map((k) => ({ k, height: slopes.find((s) => s.band === k)?.height_m })).filter((x) => x.height != null)
+  list.forEach((x, i) => { x.from = i === 0 ? null : halfway(list[i - 1].height, x.height) })
+  return list.reverse()
+}
+
 /** What the map shows for a range: its highest level, hatched when that band's confidence is low. */
 export function mapLevel(f) {
-  const bands = [f.bands?.low, f.bands?.high].filter((b) => b?.danger)
+  const bands = BAND_KEYS.map((k) => f.bands?.[k]).filter((b) => b?.danger)
   if (!bands.length) return null
   const top = bands.reduce((a, b) => (b.danger > a.danger ? b : a))
   return { danger: top.danger, low: bands.some((b) => b.danger === top.danger && b.confidence === 'low') }

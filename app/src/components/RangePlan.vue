@@ -10,7 +10,6 @@ import WarnMark from './WarnMark.vue'
 const props = defineProps({
   feature: Object, // the range
   points: Array, // [{ band, aspect, height_m }]
-  split: Number,
   pick: Object, // { band, aspect }
   marks: Object, // 'band-aspect' -> 0 | 1 | 2 (WarnMark level)
 })
@@ -23,7 +22,7 @@ const SHADE = [242, 163, 64] // the chosen point's ground (the app's accent, war
 async function build() {
   if (!props.feature || !props.points?.length) return
   failed.value = false
-  try { plan.value = await buildPlan(props.feature, props.points, props.split ?? 1800) } catch (e) {
+  try { plan.value = await buildPlan(props.feature, props.points) } catch (e) {
     console.warn('range plan', e.message); failed.value = true; return
   }
   draw()
@@ -54,7 +53,7 @@ function draw() {
   }
 }
 onMounted(build)
-watch(() => [props.feature?.properties?.id, props.split, props.points?.map((q) => q.height_m).join()].join('|'), build)
+watch(() => [props.feature?.properties?.id, props.points?.map((q) => q.height_m).join()].join('|'), build)
 watch(() => props.pick, draw, { deep: true })
 const heightOf = (pin) => props.points.find((q) => q.band === pin.band && q.aspect === pin.aspect)?.height_m
 </script>

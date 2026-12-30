@@ -8,9 +8,11 @@
 Step 1 of docs/forecast-job.md, section 2: the season run (section 4, the nightly run).
 
   Points (author, 2026-12-30): the ranges marked "model" in app/public/ranges.geojson, at their
-    summit coordinates. Split at the treeline, 1,800 m. Upper point 2,200 m, or 150 m below a
-    lower summit, rounded down to 50 m; lower point 1,600 m. Aspects N, E, S, W; 30 degrees (38 for
-    Tirol). Setups as frozen: ECMWF, ICON-EU and Tirol (asg_mechanisms.VARIANTS).
+    summit coordinates. Upper point 2,200 m, or 150 m below a lower summit, rounded down to 50 m;
+    lower point 1,600 m; a middle point at 1,800 m, the treeline, where the upper point is at least
+    150 m above it (2026-12-30). One band per point (low, mid, high), each from halfway to the point
+    below (band_edges). Aspects N, E, S, W; 30 degrees (38 for Tirol). Setups as frozen: ECMWF,
+    ICON-EU and Tirol (asg_mechanisms.VARIANTS).
   Season run: one continuous run from 1 October to the end of the day before yesterday (UTC), so
     Open-Meteo's newest past hours, which later model runs can still replace, are left to the
     forecast run. Weather from the Historical Forecast API, as in the tests. The run starts clean
@@ -72,7 +74,10 @@ from vardousia_trial import API, HOURLY, ROOT, patch_ini, write_smet
 GR = os.path.join(ROOT, "runs", "gr")
 RANGES = os.path.join(ROOT, "app", "public", "ranges.geojson")
 SNOWPACK = r"C:\Program Files\Snowpack\bin\snowpack.exe"
-SPLIT_M, LOW_M, HIGH_M, BELOW_SUMMIT_M = 1800, 1600, 2200, 150
+LOW_M, HIGH_M, BELOW_SUMMIT_M = 1600, 2200, 150
+# A middle point at the treeline (author, 2026-12-30: "another elevation at 1800m ... finer predictions"),
+# where the upper point is at least MID_GAP_M above it (Vermio's 1,850 m upper point is not)
+MID_M, MID_GAP_M = 1800, 150
 ASPECTS = {a: asg.AZIMUTHS[a] for a in ("N", "E", "S", "W")}
 KEEP_DAYS = 10  # profile days kept after a season run (M1d looks back 8 days from a reading)
 AHEAD_API = "https://api.open-meteo.com/v1/forecast"
@@ -110,6 +115,28 @@ def upper_m(summit_m: float) -> int:
     return int(min(HIGH_M, (summit_m - BELOW_SUMMIT_M) // 50 * 50))
 
 
+def band_names(zs: list) -> list[str]:
+    """The bands of a range's points, low to high: low and high, with mid between when there are three."""
+    return ["low", "mid", "high"] if len(zs) == 3 else ["low", "high"]
+
+
+def band_edges(zs: list) -> list[int | None]:
+    """Where each band starts (None for the lowest): halfway between its point and the one below,
+    rounded down to 50 m. A report or a map pixel belongs to the band its height falls in."""
+    return [None] + [int((a + b) / 2 // 50 * 50) for a, b in zip(zs, zs[1:])]
+
+
+def band_of(bands: dict, z: float) -> str:
+    """The band a height falls in, from a forecasts row's bands (from_m; older rows: split_m)."""
+    names = [b for b in ("low", "mid", "high") if b in bands]
+    best = names[0]
+    for b in names[1:]:
+        start = bands[b].get("from_m", bands.get("split_m") if b == "high" else None)
+        if start is not None and z >= start:
+            best = b
+    return best
+
+
 def points() -> list[dict]:
     with open(RANGES, encoding="utf-8") as f:
         feats = json.load(f)["features"]
@@ -119,9 +146,10 @@ def points() -> list[dict]:
         if not p.get("model"):
             continue
         lon, lat = p["summit"]
+        up = upper_m(p["summit_m"])
+        zs = [LOW_M] + ([MID_M] if up - MID_M >= MID_GAP_M else []) + [up]
         out.append({"id": p["id"], "prefix": p["id"][:3].upper(), "lat": lat, "lon": lon,
-                    "summit_m": p["summit_m"], "split_m": SPLIT_M,
-                    "elevations": [LOW_M, upper_m(p["summit_m"])]})
+                    "summit_m": p["summit_m"], "split_m": band_edges(zs)[1], "elevations": zs})
     if len({p["prefix"] for p in out}) != len(out):
         raise SystemExit("two ranges share a station prefix")
     return out
@@ -579,7 +607,7 @@ def forecast(a) -> int:
         sig = {v[0]: {sid: slope_signals(p, v[0], sid, azi, weather[(p["id"], v[1], z)], days,
                                          prof[sid] if v[0] == PROFILE_SETUP else None)
                       for sid, z, _a, azi in stations(p)} for v in setups}
-        low_z, high_z = p["elevations"]
+        zs, names, edges = p["elevations"], band_names(p["elevations"]), band_edges(p["elevations"])
         result = {
             "range_id": p["id"], "issued_at": now.isoformat() + "Z", "rules": RULES,
             "setups": {v[0]: {"season_end": season_end[(p["id"], v[0])], "run": status[(p["id"], v[0])],
@@ -587,8 +615,9 @@ def forecast(a) -> int:
             "forecast_from": {f"{m} {z}": t for (r, m, z), t in first_ahead.items() if r == p["id"]},
             "split_m": p["split_m"],
             "level_table": table["version"],
-            "days": {d.isoformat(): {"low": band_problems(sig, p, low_z, d.isoformat(), table),
-                                     "high": band_problems(sig, p, high_z, d.isoformat(), table)} for d in days},
+            "days": {d.isoformat(): {b: {**band_problems(sig, p, z, d.isoformat(), table),
+                                         **({"from_m": e} if e is not None else {})}
+                                     for b, z, e in zip(names, zs, edges)} for d in days},
             "signals": sig,
         }
         result["snowline"] = snowlines(p, prof, [d.isoformat() for d in days])
@@ -600,7 +629,7 @@ def forecast(a) -> int:
             day = result["days"][d.isoformat()]
             text = "; ".join(f"{b} {day[b]['height_m']} m: level {day[b]['danger']}, " + (", ".join(
                 f"{q['type']} {''.join(q['aspects'])} ({q['setups']})" for q in day[b]["problems"]) or "none")
-                + (" [headline]" if day[b]["headline"] else "") for b in ("low", "high"))
+                + (" [headline]" if day[b]["headline"] else "") for b in day)
             print(f"{p['id']} {d}: {text}", flush=True)
     with open(os.path.join(log_dir, "rows.json"), "w", encoding="utf-8") as f:
         json.dump(rows, f, indent=1)
@@ -639,8 +668,9 @@ def rows_of(result: dict) -> list[dict]:
             "valid_from": athens_6am(d).isoformat(), "valid_to": athens_6am(d + timedelta(days=1)).isoformat(),
             "bands": {"split_m": result["split_m"], **{
                 b: {**{k: bands[b][k] for k in keep}, "height_m": bands[b]["height_m"],
+                    **({"from_m": bands[b]["from_m"]} if "from_m" in bands[b] else {}),
                     "problems": [{"type": q["type"], "aspects": q["aspects"], "confidence": q["confidence"]}
-                                 for q in bands[b]["problems"]]} for b in ("low", "high")},
+                                 for q in bands[b]["problems"]]} for b in bands},
                 **({"snowline": result["snowline"][day]} if day in result.get("snowline", {}) else {})},
             "model": f"{result['rules']} {result['level_table']}; " + ", ".join(
                 f"{k} to {v['season_end']}" for k, v in result["setups"].items()),
@@ -650,15 +680,16 @@ def rows_of(result: dict) -> list[dict]:
 
 
 def profile_rows(p: dict, result: dict, prof: dict) -> list[dict]:
-    """One model_profiles row per reading day (migration 0012): the 8 slopes' profiles at 09:00 UTC."""
+    """One model_profiles row per reading day (migration 0012): the slopes' profiles at 09:00 UTC
+    (8 or 12: 4 aspects at each point)."""
     rows = []
-    low_z, _high_z = p["elevations"]
+    name = dict(zip(p["elevations"], band_names(p["elevations"])))
     for day in result["days"]:
         slopes = []
         for sid, z, aspect, _azi in stations(p):
             pr = prof.get(sid, {}).get(day)
             if pr is not None:
-                slopes.append({"band": "low" if z == low_z else "high", "height_m": z, "aspect": aspect, **pr})
+                slopes.append({"band": name[z], "height_m": z, "aspect": aspect, **pr})
         if slopes:
             rows.append({"range_id": p["id"], "issued_at": result["issued_at"], "valid_at": f"{day}T09:00:00Z",
                          "setup": PROFILE_SETUP, "model": f"{PROFILE_SETUP} to {result['setups'].get(PROFILE_SETUP, {}).get('season_end')}",
@@ -687,18 +718,27 @@ def aspect_line(z1: int, h1: float, z2: int, h2: float) -> int | None:
     return round(max(z, z1 - SNOWLINE_BELOW_M))
 
 
+def column_line(col: list) -> int | None:
+    """The line on one aspect from its points' depths, low to high [(z, hs)...]: between the first
+    point without snow and the one above it, else from the lowest two (aspect_line)."""
+    for (z1, h1), (z2, h2) in zip(col, col[1:]):
+        if h1 < SNOW_CM <= h2:
+            return aspect_line(z1, h1, z2, h2)
+        if h1 >= SNOW_CM:  # snow from the lowest point up: extrapolate below it
+            return aspect_line(z1, h1, z2, h2)
+    return None  # no snow at any point
+
+
 def snowlines(p: dict, prof: dict, days) -> dict:
     """Per reading day {"m": the range's line (median of the aspects, to 50 m) or None for no snow,
-    "aspects": {N: m or None, ...}}, from the modelled snow depths; days without both points left out."""
-    low_z, high_z = p["elevations"]
+    "aspects": {N: m or None, ...}}, from the modelled snow depths; days without all points left out."""
     out = {}
     for day in days:
         aspects = {}
         for aspect in ASPECTS:
-            lo = prof.get(f"{p['prefix']}{low_z}{aspect}", {}).get(day)
-            hi = prof.get(f"{p['prefix']}{high_z}{aspect}", {}).get(day)
-            if lo is not None and hi is not None:
-                aspects[aspect] = aspect_line(low_z, lo["hs"], high_z, hi["hs"])
+            col = [(z, prof.get(f"{p['prefix']}{z}{aspect}", {}).get(day)) for z in p["elevations"]]
+            if all(pr is not None for _z, pr in col):
+                aspects[aspect] = column_line([(z, pr["hs"]) for z, pr in col])
         if not aspects:
             continue
         found = sorted(v for v in aspects.values() if v is not None)
@@ -781,7 +821,7 @@ def forecast_day(iso: str) -> date:
     return (t - timedelta(hours=6)).date()
 
 
-def check_rows(forecasts: list, reports: list, feats: list, split_m: int, today: date) -> list[dict]:
+def check_rows(forecasts: list, reports: list, feats: list, today: date) -> list[dict]:
     """forecast_checks rows (migration 0013) for the last CHECK_DAYS days before today."""
     from zoneinfo import ZoneInfo
     first = today - timedelta(days=CHECK_DAYS)
@@ -796,23 +836,21 @@ def check_rows(forecasts: list, reports: list, feats: list, split_m: int, today:
         k = (f["range_id"], day, lead)
         if k not in best or f["issued_at"] > best[k]["issued_at"]:
             best[k] = f
-    # Reports per range, day and band (no elevation: both bands)
+    # Reports per range and day; each forecast puts them in its own bands (no elevation: every band)
     seen = {}
     for o in reports:
         if o.get("lat") is None or o.get("lon") is None:
             continue
         rid = range_of(feats, float(o["lat"]), float(o["lon"]))
-        if not rid:
-            continue
-        day = forecast_day(o["observed_at"])
-        z = o.get("elevation_m")
-        for band in (["low", "high"] if z is None else ["high" if z >= split_m else "low"]):
-            seen.setdefault((rid, day, band), []).append(o)
+        if rid:
+            seen.setdefault((rid, forecast_day(o["observed_at"])), []).append(o)
     rows = []
     for (rid, day, lead), f in sorted(best.items()):
-        for band in ("low", "high"):
-            b = f["bands"].get(band) or {}
-            obs = seen.get((rid, day, band), [])
+        bands = f["bands"]
+        for band in [b for b in ("low", "mid", "high") if b in bands]:
+            b = bands[band]
+            obs = [o for o in seen.get((rid, day), [])
+                   if o.get("elevation_m") is None or band_of(bands, float(o["elevation_m"])) == band]
             ops = [o["assessment"] for o in obs if isinstance(o.get("assessment"), dict)]
             rows.append({
                 "range_id": rid, "day": day.isoformat(), "band": band, "lead_days": lead,
@@ -860,7 +898,7 @@ def check(a) -> int:
                              f"&valid_from=gte.{q(since)}&valid_from=lt.{q(until)}&limit=5000")
     reports = supabase_get(f"published_observations?select=lat,lon,observed_at,elevation_m,kind,assessment,signs,avalanches"
                            f"&observed_at=gte.{q(since)}&observed_at=lt.{q(until)}&limit=5000")
-    rows = check_rows(forecasts, reports, feats, SPLIT_M, today)
+    rows = check_rows(forecasts, reports, feats, today)
     print(f"check: {len(forecasts)} forecasts, {len(reports)} reports, {len(rows)} rows "
           f"for {today - timedelta(days=CHECK_DAYS)} to {today - timedelta(days=1)}", flush=True)
     for line in score(rows):

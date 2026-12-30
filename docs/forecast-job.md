@@ -73,7 +73,7 @@ Not yet done: the restart test of section 4.
 **B. Where the job runs.**
 - *Option B1, GitHub Actions (D-29 as written):*
   - SNOWPACK's Linux `.deb` on an Ubuntu runner, the weather cache kept between runs.
-  - **Cost of one run** (*estimate*): the gold run took 21 h 49 min for roughly 1,600 slope-seasons. If it ran on 6 workers (the script's usual setting; not logged), that is about 5 minutes per slope-season per worker. Greece at 14 ranges × 2 bands × 4 aspects × 3 setups is 336 slope-seasons. Re-simulated from 1 October each time, that is **about 4–6 hours on a 4-core runner late in the season**. That is near the 6-hour job limit, so once a day at most, not every 3 hours.
+  - **Cost of one run** (*estimate*): the gold run took 21 h 49 min for roughly 1,600 slope-seasons. If it ran on 6 workers (the script's usual setting; not logged), that is about 5 minutes per slope-season per worker. Greece at 14 ranges × 2 bands × 4 aspects × 3 setups is 336 slope-seasons (492 with the middle point, 2026-12-30). Re-simulated from 1 October each time, that is **about 4–6 hours on a 4-core runner late in the season**. That is near the 6-hour job limit, so once a day at most, not every 3 hours.
   - Restarting from yesterday's state would cut this to minutes. But test 8 found restarts don't reproduce the continuous run (A-30), so that is untested for this use.
   - Free for a public repository. The Supabase service key goes in a repository secret.
 - *Option B2, the author's PC (recommended to start):*
@@ -86,10 +86,11 @@ Not yet done: the restart test of section 4.
 ## 2. Steps, once A and B are decided
 
 1. **Greek points** (author, 2026-12-30):
-   - **Split at the treeline, 1,800 m** (`split_m`), as EAWS bulletins split "below / above treeline".
    - **Upper point 2,200 m**, between the European test heights of 2,000 and 2,300 m. Where a summit is under 2,350 m, the point goes 150 m below it, rounded down to 50 m: Vermio 1,850, Falakro 2,050, Vasilitsa 2,050, Chelmos 2,150.
    - **Lower point 1,600 m.** No European point was below 2,000 m, so the lower band is always low confidence.
-   - Olympus's forest reaches higher (about 2,400–2,500 m, unverified). One split for all in v0; treelines per range later if testers find it misleading.
+   - **Middle point 1,800 m, at the treeline** (author, 2026-12-30: "finer predictions"), where the upper point is at least 150 m above it: every model range but Vermio. About 50 % more season-run time (12 slopes a range instead of 8). The first season run after the change simulates the new slopes from 1 October; until it has, the forecast run stops for want of their state.
+   - **One band per point** (low, mid, high), each from halfway between its point and the one below, rounded down to 50 m (`from_m` on each band; `split_m` keeps the low band's top for older readers). The app names each band by its point's height. Rows written before the change have two bands split at 1,800 m and are still read.
+   - Olympus's forest reaches higher (about 2,400–2,500 m, unverified). One treeline for all in v0; per range later if testers find it misleading.
    - 4 aspects, 30°. ECMWF, Tirol and ICON-EU, as frozen.
 2. **Weather ahead.** Append Open-Meteo Forecast API hours up to tomorrow 15:00 local to each SMET. Mark them as forecast so the signals of tomorrow are known to rest on a forecast.
 3. **Runner.** `eu_round.py`'s slope-by-slope runner, with a Greek points file and a "today + tomorrow" end date. Watched for hangs (`run_watched`, as now).

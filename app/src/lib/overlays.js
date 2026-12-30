@@ -175,7 +175,7 @@ function rangeMask(z, x, y, size) {
 
 // The danger forecast under test, ground by ground (author, 2026-12-30: "different estimates per aspect
 // and elevation"; "the danger stays on the snow, the snow shows under it"): each pixel of a range takes
-// its band's level (above or below the forecast's split height) in the EAWS colour, on the aspects
+// its band's level (the band its height falls in: two or three per range) in the EAWS colour, on the aspects
 // where that band's problems are and nowhere else, white stripes when the level's confidence is low.
 // Only on the snow when a snowline map is loaded (no snow, no avalanche danger). Translucent, over the
 // snow. Set by the main map (setDangerRanges) for signed-in testers.
@@ -184,14 +184,14 @@ const DANGER_RGB = { 1: [204, 255, 102], 2: [255, 255, 0], 3: [255, 153, 0], 4: 
 const DANGER_ON = 0.55 // opacity on a problem aspect
 const DANGER_BELOW_LINE = 100 // metres below the snowline the danger still shows (patchy snow at the line)
 const SECTOR = ['N', 'E', 'S', 'W'] // 90° sectors around each aspect
-/** ranges: [{ geometry, bands }] (a forecasts row's bands), or null for none. */
+/** ranges: [{ geometry, bands }] with bands from danger.js forecastBands (highest first), or null. */
 export function setDangerRanges(ranges) {
   dangerRanges = ranges && ranges.map(({ geometry: g, bands }) => {
     const rings = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map((p) => p[0])
     const pts = rings.flat()
-    const band = (b) => b?.danger && { danger: b.danger, low: b.confidence === 'low',
-      aspects: new Set((b.problems || []).flatMap((q) => q.aspects || [])) }
-    return { rings, split: bands.split_m ?? 1800, low: band(bands.low), high: band(bands.high),
+    return { rings,
+      bands: bands.map(({ from, b }) => ({ from: from ?? -Infinity, danger: b.danger, low: b.confidence === 'low',
+        aspects: new Set((b.problems || []).flatMap((q) => q.aspects || [])) })),
       bbox: [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])),
         Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))] }
   })
@@ -230,13 +230,13 @@ const PAINTERS = {
     const g = snowGrid
     const lons = new Float64Array(size)
     for (let c = 0; c < size; c++) lons[c] = ((x + (c + 0.5) / size) / n) * 360 - 180
-    const stripe = Math.max(3, size / 64) // stripe width in pixels (low confidence)
+    const stripe = 2 // stripe width in tile pixels (low confidence): fine, as the hatch on the level badges
     gradient(blur(h, size, 1), size, z, y, (i, slope, aspect) => {
       const cover = idx[i * 4 + 3]
       if (!cover || h[i] <= 0) return
       const r = hit[idx[i * 4] - 1]
       if (!r) return
-      const b = h[i] >= r.split ? r.high : r.low
+      const b = r.bands.find((q) => h[i] >= q.from)
       if (!b) return
       const row = Math.floor(i / size), col = i % size
       if (g && h[i] < lineAt(g, lons[col], rowLat(z, y, row + 0.5, size)) - DANGER_BELOW_LINE) return

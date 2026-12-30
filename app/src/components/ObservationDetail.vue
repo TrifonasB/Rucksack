@@ -9,7 +9,7 @@ import Icon from './Icon.vue'
 import { session, supabase } from '../lib/supabase.js'
 import PitProfile from './PitProfile.vue'
 import ProfileCompare from './ProfileCompare.vue'
-import { compareLayers, modelDay, modelPointFor } from '../lib/modelMatch.js'
+import { compareLayers, modelDay, modelPointFor, slopeFor } from '../lib/modelMatch.js'
 import { aspectName } from '../lib/terrain.js'
 import { lang, t } from '../lib/i18n.js'
 import { avalancheText, usesForecast } from '../lib/report.js'
@@ -63,14 +63,14 @@ watch([() => o.value?.id, session], async () => {
 }, { immediate: true })
 const cmpSlope = computed(() => {
   const p = cmpPoint.value, d = cmpDay.value
-  if (!p || !d || !p.band || !p.aspect) return null
-  const s = d.slopes.find((x) => x.band === p.band && x.aspect === p.aspect)
+  if (!p || !d || p.elevation == null || !p.aspect) return null
+  const s = slopeFor(d, p)
   return s?.layers?.length ? s : null
 })
 const cmpMissing = computed(() => {
   const p = cmpPoint.value
   if (!p) return ''
-  if (!p.band || !p.aspect) return t('cmpNeedsSpot')
+  if (p.elevation == null || !p.aspect) return t('cmpNeedsSpot')
   if (!cmpDay.value) return t('cmpNoRun')
   return t('mspNoSnow')
 })

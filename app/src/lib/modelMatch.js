@@ -1,11 +1,10 @@
 // A published pit beside the model (forecast mock-up 3.4): the model point that stands for it and
 // how their key layers compare. Our rules, not from a source; for testers judging the model.
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
+import { bandAt, slopeBands } from './danger.js'
 import { grainBase, grainOf } from './profile.js'
 import { inRange, loadRanges } from './ranges.js'
 import { supabase } from './supabase.js'
-
-export const SPLIT_M = 1800 // the model's band split (docs/forecast-job.md, section 2)
 
 // The nearest of the model's 4 aspects (N 315–45°, E, S, W)
 export const aspect4 = (deg) => (deg == null ? null : ['N', 'E', 'S', 'W'][Math.round((((deg % 360) + 360) % 360) / 90) % 4])
@@ -14,9 +13,9 @@ export const aspect4 = (deg) => (deg == null ? null : ['N', 'E', 'S', 'W'][Math.
 const greekDay = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' })
 
 /**
- * The model point for an observation: { range, band, aspect, day } or null when it is outside the
- * model ranges or has no position or time. Elevation and aspect may be missing: then band or aspect is
- * null and the caller says so.
+ * The model point for an observation: { range, elevation, aspect, day } or null when it is outside the
+ * model ranges or has no position or time. Elevation and aspect may be missing: then they are null and
+ * the caller says so. The band comes from that day's points (slopeFor), 2 or 3 heights by range.
  */
 export async function modelPointFor(o) {
   if (o?.lat == null || o?.lon == null || !o.observed_at) return null
@@ -25,10 +24,16 @@ export async function modelPointFor(o) {
   if (!range) return null
   return {
     range,
-    band: o.elevation_m == null ? null : o.elevation_m >= SPLIT_M ? 'high' : 'low',
+    elevation: o.elevation_m == null ? null : Number(o.elevation_m),
     aspect: aspect4(o.aspect_deg),
     day: greekDay(o.observed_at),
   }
+}
+
+/** Of a model_profiles row, the slope that stands for the point: its band by height, its aspect. */
+export function slopeFor(day, point) {
+  const band = bandAt(slopeBands(day.slopes), point.elevation)?.k
+  return day.slopes.find((s) => s.band === band && s.aspect === point.aspect) || null
 }
 
 /** That day's model profiles of the range (latest issued), or null. Signed-in users only (RLS). */
