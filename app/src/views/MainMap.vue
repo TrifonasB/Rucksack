@@ -5,9 +5,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, featureBounds, gpsElement, initialBase, maplibregl,
-  pinElement, rememberBase, setBase as showBase, setMapLang,
+  orbiting, pinElement, rememberBase, setBase as showBase, setMap3d, setMapLang, startOrbit, stopOrbit, stored3d,
 } from '../lib/mapbase.js'
-import { ASPECTS, FLAT_MAX, FLAT_RGB, addOverlay, removeOverlay } from '../lib/overlays.js'
+import { ASPECTS, FLAT_MAX, FLAT_RGB, SLOPE_CLASSES, addOverlay, removeOverlay } from '../lib/overlays.js'
 import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
@@ -34,6 +34,25 @@ const error = ref(null)
 let map = null
 let pins = [] // maplibregl.Marker[]
 let me = null
+const is3d = ref(stored3d())
+let threeDBtn = null
+function label3d() {
+  if (!threeDBtn) return
+  const next = is3d.value ? t('map2d') : t('map3d')
+  threeDBtn.textContent = is3d.value ? '2D' : '3D'
+  threeDBtn.title = next
+  threeDBtn.setAttribute('aria-label', next)
+}
+let orbitBtn = null
+function labelOrbit() {
+  if (!orbitBtn) return
+  const on = !!map && orbiting(map)
+  orbitBtn.classList.toggle('on', on)
+  orbitBtn.title = on ? t('orbitStop') : t('orbitStart')
+  orbitBtn.setAttribute('aria-label', orbitBtn.title)
+}
+function orbit() { startOrbit(map, labelOrbit); labelOrbit() }
+watch(lang, () => { label3d(); labelOrbit() })
 
 // Terrain filter (O-24), remembered on this phone. It replaced the separate slope, aspect and
 // elevation layers (2026-12-02): one filter covers all three.
@@ -49,7 +68,7 @@ const stored = storedOverlays()
 const storedFilter = { ...(stored.filter || {}) }
 if (storedFilter.slope == null && storedFilter.minSlope != null) storedFilter.slope = storedFilter.minSlope // older phones
 delete storedFilter.minSlope
-const ov = ref({ filter: { ...DEFAULT_FILTER, ...storedFilter } })
+const ov = ref({ filter: { ...DEFAULT_FILTER, ...storedFilter }, slopes: stored.slopes === true })
 const elevLow = computed({
   get: () => ov.value.filter.minElev ?? ELEV_MIN,
   set: (v) => setFilter('minElev', v <= ELEV_MIN ? null : v),
@@ -118,7 +137,10 @@ function filterParams(f) {
 }
 function applyOverlays() {
   removeOverlay(map, 'filter')
+  removeOverlay(map, 'slopes')
   const f = ov.value.filter
+  // Slope classes under the filter, both under the labels
+  if (ov.value.slopes) addOverlay(map, 'slopes', {}, FIRST_LABEL)
   if (f.on) addOverlay(map, 'filter', filterParams(f), FIRST_LABEL)
   // Dim the range tint under the filter so its colour stays true
   applyRangeOpacity()
@@ -144,7 +166,9 @@ function filterSummary() {
   return `${asp}${slopeText(f.slope)}${f.minElev != null || f.maxElev != null ? ` · ${elevText.value}` : ''}`
 }
 const rgbCss = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
-const anyOverlay = () => ov.value.filter.on
+const anyOverlay = () => ov.value.filter.on || ov.value.slopes
+function toggleSlopes() { ov.value.slopes = !ov.value.slopes; applyOverlays() }
+const slopeClassText = (k) => (k.to > 90 ? `> ${k.from}°` : `${k.from}–${k.to}°`)
 // The filter is drawn from zoom 9: the chip's tap zooms in to it
 const zoomToFilter = () => map?.easeTo({ zoom: 9 })
 
@@ -153,9 +177,11 @@ const observations = ref([])
 const range = ref(null) // selected range feature
 const rangeObs = () => (range.value ? observations.value.filter((o) => inRange(range.value, Number(o.lat), Number(o.lon))) : [])
 
+// In 3D the camera then turns slowly around the range until the observer touches the map
 function zoomToRange() {
-  map.fitBounds(featureBounds(range.value), { padding: 20 })
+  map.fitBounds(featureBounds(range.value), { padding: 20, ...(is3d.value ? { pitch: 55 } : {}) })
   sheet.value = null
+  if (is3d.value) map.once('moveend', (e) => { if (!e.originalEvent) orbit() })
 }
 
 function openRange(f) { range.value = f; sheet.value = 'range' }
@@ -267,7 +293,8 @@ function since() {
 onMounted(async () => {
   await nextTick()
   map = createMap(mapEl.value, { lang: lang.value, base: base.value })
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
+  // The compass shows only in 3D (CSS): it shows the turn and tilt, and a tap sets north up and flat again
+  map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'bottom-right')
   // "My location", in the same stack: MapLibre puts later bottom controls above earlier ones
   map.addControl({
     onAdd() {
@@ -287,6 +314,31 @@ onMounted(async () => {
     },
     onRemove() {},
   }, 'bottom-right')
+  // 2D / 3D, on top of the stack. The button names what a tap switches to.
+  map.addControl({
+    onAdd() {
+      const box = document.createElement('div')
+      box.className = 'maplibregl-ctrl maplibregl-ctrl-group'
+      threeDBtn = document.createElement('button')
+      threeDBtn.type = 'button'
+      threeDBtn.className = 'btn-3d'
+      threeDBtn.addEventListener('click', () => { is3d.value = !is3d.value; setMap3d(map, is3d.value); label3d() })
+      label3d()
+      box.appendChild(threeDBtn)
+      // Turn slowly around the view (3D only, CSS); a touch on the map or the compass stops it
+      orbitBtn = document.createElement('button')
+      orbitBtn.type = 'button'
+      orbitBtn.className = 'btn-orbit'
+      orbitBtn.dataset.orbit = ''
+      orbitBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        + '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg>'
+      orbitBtn.addEventListener('click', () => { if (orbiting(map)) stopOrbit(map); else orbit() })
+      labelOrbit()
+      box.appendChild(orbitBtn)
+      return box
+    },
+    onRemove() {},
+  }, 'bottom-right')
   map.on('zoomend', () => { zoom.value = map.getZoom(); updatePins() })
   map.on('style.load', () => {
     map.addSource('blur', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
@@ -295,11 +347,12 @@ onMounted(async () => {
     applyOverlays()
     drawRanges()
     load()
+    if (is3d.value) setMap3d(map, true)
   })
   draftCount.value = (await listDrafts()).filter((d) => d.status !== 'submitted').length
 })
 onMounted(() => document.addEventListener('click', onPopupClick))
-onBeforeUnmount(() => { document.removeEventListener('click', onPopupClick); if (map) map.remove() })
+onBeforeUnmount(() => { document.removeEventListener('click', onPopupClick); if (map) { stopOrbit(map); map.remove() } })
 watch(period, load)
 
 function setBase(b) {
@@ -405,7 +458,7 @@ async function newReport() {
         <!-- The terrain filter, when on: a small chip under the layers button, out of the way of the
              map. Its colour dots are the aspects shown. Zoomed out (the filter is drawn from zoom 9)
              it is faded, with no text, and a tap zooms in -->
-        <button v-if="anyOverlay()" type="button" :class="['chip', 'chip-map', 'filter-chip', { far: zoom < 9 }]"
+        <button v-if="ov.filter.on" type="button" :class="['chip', 'chip-map', 'filter-chip', { far: zoom < 9 }]"
           :aria-label="`${t('terrainFilter')}: ${zoom < 9 ? t('ovZoomIn') : filterSummary()}`" :title="zoom < 9 ? t('ovZoomIn') : filterSummary()"
           @click="zoom < 9 ? zoomToFilter() : (sheet = 'layers')">
           <Icon name="filter" size="16" />
@@ -455,6 +508,17 @@ async function newReport() {
       <button v-if="show.reports && observations.length" type="button" class="btn-sm wide-sm r-gap" @click="downloadShown">
         <Icon name="download" size="16" />{{ t('downloadShown') }} ({{ observations.length }})</button>
       <p v-if="show.labels && show.reports" class="hint">{{ t('showBoth') }}</p>
+
+      <!-- Slope classes: the swatches under the switch are the legend (nothing floats over the map) -->
+      <div class="filter-head">
+        <span class="row-label strong"><Icon name="slope" size="18" />{{ t('slopeClasses') }}</span>
+        <button :class="['switch', { on: ov.slopes }]" role="switch" :aria-checked="ov.slopes"
+          :aria-label="t('slopeClasses')" @click="toggleSlopes"><span></span></button>
+      </div>
+      <div class="slope-key">
+        <span v-for="k in SLOPE_CLASSES" :key="k.from"><i :style="{ background: rgbCss(k.color) }"></i>{{ slopeClassText(k) }}</span>
+      </div>
+      <p v-if="ov.slopes && zoom < 9" class="hint">{{ t('slopesZoomIn') }}</p>
 
       <div class="filter-head">
         <span class="row-label strong"><Icon name="filter" size="18" />{{ t('terrainFilter') }}</span>

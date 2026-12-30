@@ -85,8 +85,25 @@ function blur(h, size, r) {
   return out
 }
 
+// Slope classes (step 5 in docs/sources/map-3d.md): the usual 5° bands from 30°, as on avalanche
+// maps; below 30° nothing is painted. The sheet shows these as its legend.
+export const SLOPE_CLASSES = [
+  { from: 30, to: 35, color: [240, 215, 40] },
+  { from: 35, to: 40, color: [245, 140, 30] },
+  { from: 40, to: 45, color: [220, 40, 40] },
+  { from: 45, to: 91, color: [140, 60, 170] },
+]
+
 // Painters: (heights, size, z, y, params, out RGBA)
 const PAINTERS = {
+  // Slope angle in classes, whatever the aspect; from the same lightly smoothed heights as the filter
+  slopes(h, size, z, y, p, out) {
+    gradient(blur(h, size, 1), size, z, y, (i, slope) => {
+      if (slope < SLOPE_CLASSES[0].from || h[i] <= 0) return
+      const c = SLOPE_CLASSES.find((k) => slope < k.to) ?? SLOPE_CLASSES[SLOPE_CLASSES.length - 1]
+      set(out, i, c.color)
+    })
+  },
   // Slopes between `s` and `S` degrees, facing one of `a` (empty = any), between elevations `e` and `x`
   // (each optional), painted in their aspect's colour. `m=flat`: gentle ground in one colour, aspect
   // ignored. Slope and aspect come from lightly smoothed heights (less speckle); the elevation test
@@ -174,6 +191,7 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
 // Source and layer for one overlay. MapLibre zoom levels are one less than Leaflet's for the same view.
 const OVERLAY_STYLE = {
   filter: { minzoom: 9, opacity: 0.6, resampling: 'linear' }, // smooth when zoomed past the elevation data
+  slopes: { minzoom: 9, opacity: 0.5, resampling: 'linear' },
 }
 
 export function overlayUrl(kind, params = {}) {

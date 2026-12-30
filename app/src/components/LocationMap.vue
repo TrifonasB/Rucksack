@@ -5,7 +5,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   BASES, FIRST_LABEL, GREECE, START_ZOOM, baseThumbnail, createMap, gpsElement, initialBase, maplibregl,
-  pinElement, rememberBase, setBase as showBase,
+  pinElement, rememberBase, setBase as showBase, setMap3d,
 } from '../lib/mapbase.js'
 import { ASPECTS, addOverlay, removeOverlay } from '../lib/overlays.js'
 import { supabase } from '../lib/supabase.js'
@@ -36,7 +36,8 @@ onMounted(async () => {
   const loc = props.draft.location
   map = createMap(mapEl.value, { center: loc ? [loc.lon, loc.lat] : GREECE, zoom: loc ? 14 : START_ZOOM,
     lang: lang.value, base: base.value })
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left')
+  // The compass shows only in 3D (CSS)
+  map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-left')
   map.once('load', () => { applySteep(); applyNearby() })
   if (loc) place(loc.lat, loc.lon, false)
   if (!props.readonly) {
@@ -135,7 +136,14 @@ function toggleNearby() { nearby.value = !nearby.value; remember('loc-nearby', n
 
 const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
 
-watch(expanded, async () => { await nextTick(); map.resize() })
+// 3D only in the full-screen view, to check the slope; not remembered, and flat again when it closes
+const is3d = ref(false)
+function toggle3d() { is3d.value = !is3d.value; setMap3d(map, is3d.value, { remember: false }) }
+watch(expanded, async (open) => {
+  if (!open && is3d.value) toggle3d()
+  await nextTick()
+  map.resize()
+})
 </script>
 
 <template>
@@ -144,6 +152,8 @@ watch(expanded, async () => { await nextTick(); map.resize() })
     <div class="locmap-tools">
       <button :class="['chip', 'chip-map', { on: panel }]" :aria-label="t('mapLayers')" :aria-expanded="panel" @click="openPanel">
         <Icon name="layers" size="18" /></button>
+      <button v-if="expanded" :class="['chip', 'chip-map', 'chip-3d', { on: is3d }]" :aria-label="is3d ? t('map2d') : t('map3d')"
+        :title="is3d ? t('map2d') : t('map3d')" @click="toggle3d">{{ is3d ? '2D' : '3D' }}</button>
       <button class="chip chip-map" :aria-label="expanded ? t('collapseMap') : t('expandMap')" @click="expanded = !expanded">
         <Icon :name="expanded ? 'close' : 'expand'" size="18" /><span v-if="expanded">{{ t('collapseMap') }}</span>
       </button>

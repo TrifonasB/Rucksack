@@ -17,6 +17,7 @@ import { t } from '../lib/i18n.js'
     digital elevation model:</p>
   <p class="credit-full">© DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by
     the European Union and ESA; all rights reserved.</p>
+  <p>Relief, contours, 3D and slopes: produced using Copernicus WorldDEM-30.</p>
   <p class="hint">{{ t('creditsTerrainUse') }}</p>
 
   <h2>{{ t('creditsBackgrounds') }}</h2>

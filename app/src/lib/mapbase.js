@@ -196,6 +196,11 @@ function buildStyle(lang) {
   const sources = {
     omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
     dem: { type: 'raster-dem', encoding: 'terrarium', tiles: [dem.sharedDemProtocolUrl], tileSize: 512, maxzoom: DEM_MAX_Z, attribution: DEM_ATTRIBUTION },
+    // The same tiles again for the 3D surface (MapLibre draws better with terrain and hillshade on separate
+    // sources). Through the shared protocol it costs no extra download, and nothing loads until 3D is on.
+    terrain: { type: 'raster-dem', encoding: 'terrarium', tiles: [dem.sharedDemProtocolUrl], tileSize: 512, maxzoom: DEM_MAX_Z },
+    // A coarser surface that weak phones start with in 3D (see setMap3d)
+    'terrain-light': { type: 'raster-dem', encoding: 'terrarium', tiles: [dem.sharedDemProtocolUrl], tileSize: 512, maxzoom: 10 },
     contours: {
       type: 'vector', maxzoom: 15,
       tiles: [dem.contourProtocolUrl({
@@ -324,13 +329,129 @@ export function createMap(container, { center = GREECE, zoom = START_ZOOM, lang 
   // Mapterhorn has no elevation tiles over open sea (404): expected, not an error. Log everything else.
   map.on('error', (e) => {
     const msg = String(e.error?.message ?? e.error ?? '')
-    const elevationSource = e.sourceId === 'dem' || e.sourceId === 'contours' || String(e.sourceId).startsWith('ov-')
+    const elevationSource = e.sourceId === 'dem' || String(e.sourceId).startsWith('terrain') || e.sourceId === 'contours' || String(e.sourceId).startsWith('ov-')
     if (msg.includes('404') && (elevationSource || msg.includes('mapterhorn'))) return
     console.error(e.error || e)
   })
   map.once('style.load', () => setBase(map, base).catch((e) => { console.error(e); setBase(map, 'relief') }))
   return map
 }
+
+// 3D: on the main map (off by default, remembered on this phone) and in the location picker's full
+// screen view (not remembered). Relief is lifted when a whole range is in view and shown at its true
+// height from zoom 13, where slope angle matters. Heights read from the 3D map include the lift, so
+// never use them for a report (terrain.js gives a report's elevation).
+//
+// Weak phones (Save-Data on, or fewer than 4 cores or 4 GB memory, where the browser says so) start
+// light: a coarser surface (elevation tiles to zoom 10) drawn at pixel ratio 1. Once that has loaded
+// and the map has rested a moment, the full surface and sharpness are added, the way meteo.gr's lite
+// mode works but stepping up instead of staying down.
+const PITCH_3D = 50
+const MAX_PITCH_3D = 60
+// A pale sky over the horizon, and haze on far ground when a whole range is in view; both fade out
+// by zoom 12, so close-up terrain stays clear. Seen only when the map is tilted.
+const SKY = {
+  'sky-color': '#b9d0e4', 'horizon-color': '#eef2f5', 'fog-color': C.land,
+  'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7,
+  'fog-ground-blend': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 12, 1],
+  'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 10, 1, 12, 0],
+}
+export function exaggerationAt(z) {
+  const k = Math.min(1, Math.max(0, (z - 10) / 3))
+  return Math.round((1.4 - 0.4 * k) * 10) / 10 // 1.4 up to zoom 10, 1.0 from zoom 13, in steps of 0.1
+}
+export function stored3d() {
+  try { return localStorage.getItem('map3d') === '1' } catch { return false }
+}
+export function weakDevice() {
+  const n = navigator
+  if (n.connection?.saveData) return true
+  if (n.hardwareConcurrency && n.hardwareConcurrency < 4) return true
+  if (n.deviceMemory && n.deviceMemory < 4) return true
+  return false // a value the browser doesn't give means "not weak"
+}
+export function setMap3d(map, on, { remember = true, light = weakDevice() } = {}) {
+  if (remember) try { localStorage.setItem('map3d', on ? '1' : '0') } catch { /* private mode */ }
+  map.getContainer().classList.toggle('map-3d', on)
+  if (map._rkLift) map.off('zoomend', map._rkLift)
+  map._rkLift = null
+  clearTimeout(map._rkStepUp)
+  if (map._rkStepUpFn) { map.off('idle', map._rkStepUpFn); map._rkStepUpFn = null }
+  stopOrbit(map)
+  if (map._rkRatio) { map.setPixelRatio(map._rkRatio); map._rkRatio = null }
+  if (on) {
+    map._rkSource = light ? 'terrain-light' : 'terrain'
+    if (light) { map._rkRatio = map.getPixelRatio(); map.setPixelRatio(1) }
+    // Re-set the terrain only when the lift or the surface changes (it reuses the loaded tiles)
+    const lift = () => {
+      const e = exaggerationAt(map.getZoom())
+      const cur = map.getTerrain()
+      if (cur?.exaggeration !== e || cur?.source !== map._rkSource) map.setTerrain({ source: map._rkSource, exaggeration: e })
+    }
+    lift()
+    map._rkLift = lift
+    if (light) {
+      // Step up once the light surface has loaded and the map rests for 2 s (restarted by any move)
+      const stepUp = () => {
+        clearTimeout(map._rkStepUp)
+        map._rkStepUp = setTimeout(() => {
+          if (map._rkLift !== lift || map.isMoving()) return // moving: wait for the next rest
+          map.off('idle', stepUp)
+          map._rkSource = 'terrain'
+          if (map._rkRatio) { map.setPixelRatio(map._rkRatio); map._rkRatio = null }
+          lift()
+        }, 2000)
+      }
+      map.on('idle', stepUp)
+      map._rkStepUpFn = stepUp
+    }
+    map.setSky(SKY)
+    map.on('zoomend', lift)
+    map.setMaxPitch(MAX_PITCH_3D)
+    // Tilt with two fingers dragged up or down; turn with two fingers (or right-drag on a computer)
+    map.dragRotate.enable()
+    map.touchZoomRotate.enableRotation()
+    map.keyboard.enableRotation()
+    map.easeTo({ pitch: PITCH_3D, duration: 800 })
+  } else {
+    map.setTerrain(null)
+    map.dragRotate.disable()
+    map.touchZoomRotate.disableRotation()
+    map.keyboard.disableRotation()
+    map.easeTo({ pitch: 0, bearing: 0, duration: 600 })
+    map.once('moveend', () => { if (!map._rkLift) { map.setPitch(0); map.setMaxPitch(0) } })
+  }
+}
+
+// Slow turn around the centre of the view (3D only), e.g. after zooming to a range. Any touch, click or
+// wheel on the map or its buttons stops it (the compass too); `onStop` lets the page update its button.
+const ORBIT_DEG_PER_S = 4
+export function startOrbit(map, onStop) {
+  stopOrbit(map)
+  if (!map._rkLift) return
+  const box = map.getContainer()
+  let last = null
+  const step = (now) => {
+    if (!map._rkOrbit) return
+    if (last == null) last = now // the frame clock, not performance.now(): it can start slightly earlier
+    map.setBearing((map.getBearing() + ((now - last) / 1000) * ORBIT_DEG_PER_S) % 360)
+    last = now
+    map._rkOrbit.frame = requestAnimationFrame(step)
+  }
+  const stop = (e) => { if (!e?.target?.closest?.('[data-orbit]')) stopOrbit(map) } // its own button toggles it
+  map._rkOrbit = { frame: requestAnimationFrame(step), stop, onStop }
+  for (const ev of ['pointerdown', 'wheel', 'keydown']) box.addEventListener(ev, stop, { capture: true, passive: true })
+}
+export function stopOrbit(map) {
+  const o = map._rkOrbit
+  if (!o) return
+  map._rkOrbit = null
+  cancelAnimationFrame(o.frame)
+  const box = map.getContainer()
+  for (const ev of ['pointerdown', 'wheel', 'keydown']) box.removeEventListener(ev, o.stop, { capture: true })
+  o.onStop?.()
+}
+export const orbiting = (map) => !!map._rkOrbit
 
 export function hasInstability(o) {
   return (o.signs || []).some((s) => s !== 'none') || (o.avalanches || []).length > 0
