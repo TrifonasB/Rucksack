@@ -1020,6 +1020,7 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 - **With a match, 30 of 30 agree:** every matched day describes slabs built by the wind.
 - **Without a match, 24 of 30 agree (needs 25).** The 6 misses name the wind and the slab in different sentences ("rares plaques en neige dure. Formées lors des épisodes de foehn"), or say "accumulations" or "instabilités" for the slab.
 - **Reading:** the labels are reliable where they say wind slab, but about one "no wind slab" day in five is really a wind-slab day. Used as labels, that would make wind rules look less selective in France than they are. Whether to accept v2 as it is, with that caveat, is the user's call. A third word list would be tuning to two samples already read.
+- **Decision (user, 2026-12-31): France is dropped.** The French labels are not used in any wind check; the wind checks stay on Spain and Slovenia (and Italy where usable).
 
 ### Rule sets to compare (fixed 2026-12-30, user: "find the best rule set", before any of the new sets is scored)
 
