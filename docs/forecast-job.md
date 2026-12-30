@@ -1,0 +1,118 @@
+# The forecast job: from the trial model to the app's forecast layer (plan)
+
+Written 2026-12-30, for D-29. Nothing here is built yet. Two decisions are the author's (section 1); the rest follows from them.
+
+## What exists
+
+- **The chain runs, in `trial/`:**
+  1. Open-Meteo (ECMWF IFS and ICON-EU, historical forecasts);
+  2. SMET input per virtual slope;
+  3. SNOWPACK 3.7.0 from bare ground on 1 October;
+  4. signals read from the profiles at 09:00 UTC.
+
+  Tested on 44 European regions over five seasons (`trial/eu_round.py`, `eu_score.py`; [model-testing.md](model-testing.md)).
+- **What it gives:** signals per slope-day, not danger levels. Each signal is a candidate rule:
+  - M5 / M5r: new-snow amount and rate;
+  - M3c: wet snow;
+  - A-22 / M6 / M1d: persistent weak layers;
+  - M4: wind transport;
+  - also AVAPRO's problems.
+
+  The "headline" (any of M2, M5, M5r, M6, A-22, M3c on any slope in any setup) means **"danger can't be ruled out"**. On the unseen 2025-26 season it caught 88 % of level-3+ days (needed 90 %) and fired on 59 % of level-1 days: a narrow fail. The verdict in model-testing.md: in Greece it can be used **only as a prompt to look, not as a danger rating**.
+- **Missing:**
+  - **The step from problems to a danger level.** It would use the EAWS Matrix: stability, frequency and size. It is ours to write (D-35, D-37). By D-19 / D-39 it needs rule sessions with the author and an expert OK.
+  - **Weather for the days ahead.** The trial reads only past model runs. Tomorrow needs Open-Meteo's Forecast API appended to the record.
+  - **A runner for Greece:** the 14 ranges of D-9, their band heights, 4 aspects, slope by slope (as model-testing.md decided for the Greek application).
+  - **A writer into `forecasts`** (Supabase, migration 0011).
+
+## Decided (author, 2026-12-30)
+
+- **A1 for now, plus an estimated EAWS level.** The layer shows the problems and their aspects. It also shows **an estimated level 1–5**, always drawn as low confidence (hatched) and named an estimate. The testers are there to evaluate the model and the app. So the estimate is shown from the start and improved as the model improves, run by run, with each version logged (section 3).
+- **Store the season and add the forecast every few hours** (section 4). This replaces re-simulating from 1 October on every run.
+
+## 1. Decisions for the author (as first proposed)
+
+**A. What the layer shows while there is no danger level.**
+- *Option A1, problems only (recommended):* for each range and band, the avalanche problems the signals point to, with their aspects, and "danger can't be ruled out" when the headline fires. No 1–5 number. The map marks ranges where danger can't be ruled out (a neutral hatched tint, not an EAWS colour); the sheet lists the problems.
+  - Honest to what was tested.
+  - The table already holds problems. The app needs a small change: a band without `danger`.
+- *Option A2, a provisional level:* write a first EAWS-matrix step now (problem → stability, frequency, size → level), marked "unvalidated".
+  - This is the largest missing piece of the model, and the riskiest.
+  - It needs its own rule sessions and tests before it means anything.
+  - It is weeks of work, not days.
+- Either way the layer stays "under test", for signed-in testers (O-19).
+
+**B. Where the job runs.**
+- *Option B1, GitHub Actions (D-29 as written):*
+  - SNOWPACK's Linux `.deb` on an Ubuntu runner, the weather cache kept between runs.
+  - **Cost of one run** (*estimate*): the gold run took 21 h 49 min for roughly 1,600 slope-seasons. If it ran on 6 workers (the script's usual setting; not logged), that is about 5 minutes per slope-season per worker. Greece at 14 ranges × 2 bands × 4 aspects × 3 setups is 336 slope-seasons. Re-simulated from 1 October each time, that is **about 4–6 hours on a 4-core runner late in the season**. That is near the 6-hour job limit, so once a day at most, not every 3 hours.
+  - Restarting from yesterday's state would cut this to minutes. But test 8 found restarts don't reproduce the continuous run (A-30), so that is untested for this use.
+  - Free for a public repository. The Supabase service key goes in a repository secret.
+- *Option B2, the author's PC (recommended to start):*
+  - SNOWPACK and the whole `trial/` setup already work there.
+  - A scheduled task runs once a day (early morning) and writes to Supabase with the service key, kept on the PC only.
+  - Nothing new to install or port.
+  - Downside: no forecast on days the PC is off.
+  - Move to Actions (B1) once the job is stable and the run time is known.
+
+## 2. Steps, once A and B are decided
+
+1. **Greek points** (author, 2026-12-30):
+   - **Split at the treeline, 1,800 m** (`split_m`), as EAWS bulletins split "below / above treeline".
+   - **Upper point 2,200 m**, between the European test heights of 2,000 and 2,300 m. Where a summit is under 2,350 m, the point goes 150 m below it, rounded down to 50 m: Vermio 1,850, Falakro 2,050, Vasilitsa 2,050, Chelmos 2,150.
+   - **Lower point 1,600 m.** No European point was below 2,000 m, so the lower band is always low confidence.
+   - Olympus's forest reaches higher (about 2,400–2,500 m, unverified). One split for all in v0; treelines per range later if testers find it misleading.
+   - 4 aspects, 30°. ECMWF, Tirol and ICON-EU, as frozen.
+2. **Weather ahead.** Append Open-Meteo Forecast API hours up to tomorrow 15:00 local to each SMET. Mark them as forecast so the signals of tomorrow are known to rest on a forecast.
+3. **Runner.** `eu_round.py`'s slope-by-slope runner, with a Greek points file and a "today + tomorrow" end date. Watched for hangs (`run_watched`, as now).
+4. **Signals → problems** (A1). This mapping is fixed before the first run and written into the job:
+   - M5 or M5r → new snow;
+   - M4 → wind slab;
+   - A-22, M6 or M1d → persistent weak layers;
+   - M3c → wet snow;
+   - gliding snow: none yet.
+
+   A problem's aspects are the slopes it fired on, in any setup. Confidence is "low" when only one setup fires.
+5. **Writer.** One `forecasts` row per range: `bands` as in migration 0011, `model` naming the frozen setup and the run date. Valid from 06:00 local to the next day's 06:00.
+6. **Log.** Every run's signals kept on disk, as D-14 requires ("what Rucksack said each day, with the rules version"). Profiles xz-compressed, as now.
+7. **App change** (A1 only): a band may have problems and no level; the map's neutral "can't be ruled out" tint; wording from model-testing.md ("its silence is the informative part").
+8. **First week:** run daily, compare with Avalanche Safety in Greece bulletins and the resort reports (D-15). Nothing changes in the rules from it (D-26: changes go through a test).
+
+## 3. The level estimate (v0), improved as we go
+
+- **Built from data we already have.** Five European seasons (2021-26) hold, for every region-day:
+  - the signals of all three setups (`runs/eu/`);
+  - the bulletin's EAWS level.
+- **v0 is a lookup table, not a learned model:** for each combination of problems (as mapped in section 2, step 4) and how many setups agree, the level the bulletins gave on those days.
+  - **Conservative, as the author asked** (model-testing.md, "false alarms are preferred over misses"): take the upper quartile of the bulletin levels, not the most common one.
+  - Silent days get the level the bulletins gave on silent days, by the same rule.
+  - The table is readable in code (D-18). Its quantile and its cells sit in the settings file (D-20).
+- **Honesty about the score.** All five seasons have been opened, so v0 is built on 2021-25 and only *reported* on 2025-26. That is seen data, not a test. Its real test is the 2026-27 season: EAWS bulletins, the testers' observations and the expert opinions in their reports.
+- **Every forecast row names its version** (`model`: setup, rule version). Each later version is fitted, frozen and then scored on new days before it replaces the previous one (D-26). Expected accuracy is low at first. The 55–65 % exact level of D-28 is a target for the rule system, not for v0.
+- **Later versions:** the EAWS matrix step (stability, frequency, size) from the rule sessions (D-19), then the expert OK (D-39).
+
+## 4. Running every few hours: store the season, add the forecast
+
+- **Why it works:**
+  - SNOWPACK is deterministic: the same input gives identical output, hour by hour (test 8b).
+  - Past weather settles: the Historical Forecast API joins the first hours of each model run.
+  - So the past part of the season never needs recomputing.
+- **The catch:**
+  - Resuming a run from its saved state loses snowfall SNOWPACK holds in memory before it forms a new layer (test 8b: a few cm by season's end, 1.4–4 cm in that case).
+  - The 3.7.0 state file doesn't store it.
+  - Chained restarts add these losses up (test 8: about 30 restarts, differences up to 45 cm).
+- **So, two kinds of run:**
+  1. **Nightly, the season run:** one continuous run from 1 October to yesterday, minus 24 hours (the newest hours of the Historical Forecast API may still be replaced by later model runs). It writes its state at the end. This run is exact, and it doesn't build on any restart.
+     - Its cost is the full season (section 1B). Overnight on the PC that is fine.
+  2. **Every 3 hours, the forecast run:** from last night's saved state, the settled hours since then plus the Forecast API's next 36 hours. Only minutes per run.
+     - Its restart error affects the forecast hours only. It is thrown away the next night, when the season run renews the state, so it never accumulates.
+- **A test to drop the nightly full run** (method fixed before it runs, as test 8b):
+  - restart only at an hour with no pending snowfall (after 24 dry hours, or below the rain line);
+  - check that the restarted run is *identical* to the continuous one.
+  - If it is, each night's run can continue from the previous night's checkpoint instead of starting at 1 October. That makes the whole job a few minutes, and GitHub Actions (B1) becomes practical.
+
+## 5. Before the first run
+
+- **The AWSOME team** ([contacts.md](contacts.md), "To do"): introduce Rucksack before it runs their code every day, and report the two issues found.
+- **Open-Meteo:** free for non-commercial use with a credit. A daily run of 14 ranges is a few hundred requests, far below its limits. The credit is already on the Credits page.
+- **The service key** never goes into the repository.

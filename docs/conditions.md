@@ -151,6 +151,7 @@ How the model is tested and tuned, the benchmarks, and a log of every test: [mod
 ## 7. Running and publishing
 
 - **D-29 — Scheduled job on GitHub Actions**, every 3 hours (model updates: ICON-EU every 3 h, ECMWF and GFS every 6 h). It reads resort reports, recomputes the assessment, logs it, and rebuilds the site.
+  - *Plan, 2026-12-30:* [forecast-job.md](forecast-job.md). The app's forecast layer reads a Supabase table (O-19). The job's run time makes every 3 hours unlikely: once a day to start.
 - **D-30 — Public repository and site.** Licences: CC BY 4.0 for the rules, the reasoning and the docs; AGPL-3.0 for the code (changed from MIT, see D-35 and P-11). Attribution for Open-Meteo, snowreport.gr and every EAWS bulletin provider.
 - **D-31 — Tech stack.** Python for the science side. Everything else is decided once the whole project is in view.
 

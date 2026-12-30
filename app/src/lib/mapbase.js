@@ -321,7 +321,8 @@ export function createMap(container, { center = GREECE, zoom = START_ZOOM, lang 
   const map = new maplibregl.Map({
     container, center, zoom, style: buildStyle(lang),
     attributionControl: { compact: true },
-    dragRotate: false, pitchWithRotate: false, maxPitch: 0,
+    // Right-drag (3D only, see setMap3d): left-right turns, up-down tilts
+    dragRotate: false, pitchWithRotate: true, maxPitch: 0,
   })
   map.touchZoomRotate.disableRotation()
   map.keyboard.disableRotation()
@@ -407,7 +408,8 @@ export function setMap3d(map, on, { remember = true, light = weakDevice() } = {}
       map.setSky(SKY)
     }
     map.setMaxPitch(MAX_PITCH_3D)
-    // Tilt with two fingers dragged up or down; turn with two fingers (or right-drag on a computer)
+    // Phone: two fingers dragged up or down tilt, twisted turn. Computer: right-drag (or Ctrl + drag)
+    // left-right turns, up-down tilts
     map.dragRotate.enable()
     map.touchZoomRotate.enableRotation()
     map.keyboard.enableRotation()
