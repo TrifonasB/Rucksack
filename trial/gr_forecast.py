@@ -664,6 +664,21 @@ def profile_rows(p: dict, result: dict, prof: dict) -> list[dict]:
     return rows
 
 
+def rest_url(url: str, path: str) -> str:
+    """The REST address of a path; the variable may hold the project URL or the REST URL (.../rest/v1/)."""
+    return url.strip().rstrip("/").removesuffix("/rest/v1") + "/rest/v1/" + path
+
+
+def supabase_open(req: urllib.request.Request) -> bytes:
+    """Send a request; on an HTTP error stop with Supabase's own explanation (the key is never printed)."""
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")[:500]
+        raise SystemExit(f"Supabase answered {e.code} to {req.get_method()} {req.full_url.split('?')[0]}: {body}")
+
+
 def write_rows(table: str, rows: list[dict]) -> None:
     """POST to Supabase with the service key, from the environment only (never in the repository)."""
     url, key = os.environ.get("RUCKSACK_SUPABASE_URL"), os.environ.get("RUCKSACK_SUPABASE_SERVICE_KEY")
@@ -671,13 +686,11 @@ def write_rows(table: str, rows: list[dict]) -> None:
         raise SystemExit("set RUCKSACK_SUPABASE_URL and RUCKSACK_SUPABASE_SERVICE_KEY to write")
     if not rows:
         return
-    req = urllib.request.Request(url.rstrip("/") + f"/rest/v1/{table}", data=json.dumps(rows).encode("utf-8"),
+    req = urllib.request.Request(rest_url(url, table), data=json.dumps(rows).encode("utf-8"),
                                  method="POST", headers={"apikey": key, "Authorization": f"Bearer {key}",
                                                          "Content-Type": "application/json",
                                                          "Prefer": "return=minimal"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        if resp.status not in (200, 201, 204):
-            raise SystemExit(f"Supabase answered {resp.status}")
+    supabase_open(req)
 
 
 def supabase_get(path: str) -> list:
@@ -685,10 +698,9 @@ def supabase_get(path: str) -> list:
     url, key = os.environ.get("RUCKSACK_SUPABASE_URL"), os.environ.get("RUCKSACK_SUPABASE_SERVICE_KEY")
     if not url or not key:
         raise SystemExit("set RUCKSACK_SUPABASE_URL and RUCKSACK_SUPABASE_SERVICE_KEY to check")
-    req = urllib.request.Request(url.rstrip("/") + "/rest/v1/" + path,
+    req = urllib.request.Request(rest_url(url, path),
                                  headers={"apikey": key, "Authorization": f"Bearer {key}"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    return json.loads(supabase_open(req).decode("utf-8"))
 
 
 # ---------------------------------------------------------------- daily evaluation (section 3)
@@ -818,14 +830,12 @@ def check(a) -> int:
 def upsert_rows(table: str, rows: list[dict], on_conflict: str) -> None:
     """Insert or update by key; only the columns sent change (bulletin_level, typed by hand, stays)."""
     url, key = os.environ["RUCKSACK_SUPABASE_URL"], os.environ["RUCKSACK_SUPABASE_SERVICE_KEY"]
-    req = urllib.request.Request(url.rstrip("/") + f"/rest/v1/{table}?on_conflict={on_conflict}",
+    req = urllib.request.Request(rest_url(url, f"{table}?on_conflict={on_conflict}"),
                                  data=json.dumps(rows).encode("utf-8"), method="POST",
                                  headers={"apikey": key, "Authorization": f"Bearer {key}",
                                           "Content-Type": "application/json",
                                           "Prefer": "resolution=merge-duplicates,return=minimal"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        if resp.status not in (200, 201, 204):
-            raise SystemExit(f"Supabase answered {resp.status}")
+    supabase_open(req)
 
 
 def main() -> int:
