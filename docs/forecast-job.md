@@ -21,9 +21,23 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
   the next, and applies the field rules (`lib/fieldRules.js`) with the model's own numbers: new snow
   30 cm or 50 cm in 12 h; wind from 28 km/h (7.7 m/s) for 3 h after 10 cm or more; a rise of 5 °C to
   above 0 °C, or rain, after a snowfall (the rule names no number); a thaw and frost just before a
-  snowfall; a thaw and frost with no snow since; days since the last snowfall. The model's wind is a
-  ~9 km average and rarely reaches 28 km/h, so the wind rule seldom applies; the screen says so. Its
-  write has its own error handling, so the job runs on before the migration;
+  snowfall; a thaw and frost with no snow since; days since the last snowfall. Its write has its own
+  error handling, so the job runs on before the migration;
+- the free wind (2026-12-30): the models' 10 m wind blows over their smoothed ground and its friction,
+  and read about a fifth of the wind in the air at the same height (Vardousia 2,200 m, 21 Dec: 14
+  km/h at 10 m, 50 km/h free at ~2,000 m, 90 at ~3,000 m, where mountain forecasts gave Beaufort 8).
+  The mountain weather now keeps the free wind at each model height, interpolated in height between
+  850 and 700 hPa of `ecmwf_ifs025` (the 9 km IFS has no pressure levels on Open-Meteo), one fetch a
+  range (`wind_src` names it; the 10 m wind if the fetch fails). SNOWPACK and the forecast's
+  wind-loading signal (M4) still read the 10 m wind: changing them is a rule change, to test on the EU
+  set first;
+- the season (`season`, migration 0019): each height day by day from 1 October to the end of the
+  forecast (new snow, rain, low, high, the free wind's mean, strongest and direction, cloud; about 15
+  KB a range). The app lists the season events (`seasonEvents`): snowfalls of 10 cm or more; wind of
+  50 km/h or more with 10 cm of fresh snow; crusts (rain of 2 mm or a high of 2 °C or more, then a
+  low of -2 °C or less, between two snowfalls); cold clear days (3 or more without snow, cloud up to
+  40 %, a low of -5 °C or less; surface hoar where the wind stays under 15 km/h), each with the
+  snowfall that buried it. The thresholds are picks, shown on the screen;
 - the run summary: the forecast run ends with a `SUMMARY` line in the nightly log naming every
   range-setup that did not run cleanly and the bands that rest on fewer setups; the range sheet shows
   "2 of 3 models ran" on such a band (`setups_total` in each band);

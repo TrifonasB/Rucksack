@@ -7,9 +7,10 @@
 import { computed, ref, watch } from 'vue'
 import { FIELD_RULES } from '../lib/fieldRules.js'
 import { lang, t } from '../lib/i18n.js'
-import { DRIFT_KMH, PAST_DAYS, SNOW12_CM, SNOW_CM, WARM_RISE, applyRules, compass, daysOf, hoursOf, snowfalls } from '../lib/mountainWeather.js'
+import { DRIFT_KMH, EVENT_SNOW_CM, FACET_CLOUD, FACET_DAYS, FACET_LO, FREEZE_C, HOAR_KMH, PAST_DAYS, RAIN_MM, SNOW12_CM, SNOW_CM,
+  STORM_KMH, THAW_C, WARM_RISE, applyRules, beaufort, compass, daysOf, hoursOf, seasonEvents, seasonOf, snowfalls } from '../lib/mountainWeather.js'
 import { loadRanges, rangeName } from '../lib/ranges.js'
-import { supabase } from '../lib/supabase.js'
+import { session, supabase } from '../lib/supabase.js'
 import Icon from '../components/Icon.vue'
 
 const props = defineProps({ id: String })
@@ -24,7 +25,9 @@ const loading = ref(true)
 const error = ref('')
 async function load() {
   loading.value = true
-  const { data, error: e } = await supabase.from('model_weather').select('issued_at, model, start, heights').eq('range_id', props.id).maybeSingle()
+  // season and wind_src come with migration 0019; without it, the row as 0018 made it
+  let { data, error: e } = await supabase.from('model_weather').select('issued_at, model, start, heights, season, wind_src').eq('range_id', props.id).maybeSingle()
+  if (e) ({ data, error: e } = await supabase.from('model_weather').select('issued_at, model, start, heights').eq('range_id', props.id).maybeSingle())
   loading.value = false
   // an error (no table yet, offline) shows as "no weather yet", not as a database message
   if (e) { console.warn('model_weather', e.message); row.value = null; return }
@@ -47,6 +50,43 @@ const days = computed(() => {
 const firstShown = computed(() => (days.value[0] ? days.value[0].hours[0].at : null))
 const falls = computed(() => snowfalls(hours.value).filter((f) => f.end > firstShown.value).reverse())
 const rules = computed(() => applyRules(hours.value).map((r) => ({ ...r, rule: FIELD_RULES.find((x) => x.id === r.id) })))
+// The free wind (wind_src "free ..."), or the 10 m wind of rows made before 2026-12-30
+const freeWind = computed(() => !!row.value?.wind_src?.startsWith('free'))
+const events = computed(() => (row.value && height.value ? seasonEvents(seasonOf(row.value, height.value)) : []))
+const showAll = ref(false)
+const EVENTS_SHOWN = 6
+const fmtD = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })
+const fmtSpan = (e) => (e.from === e.to ? fmtD(e.from) : `${fmtD(e.from)} – ${fmtD(e.to)}`)
+const bft = (kmh) => L(`${beaufort(kmh)} Μποφόρ`, `Beaufort ${beaufort(kmh)}`)
+const EVENT = {
+  snow: { icon: 'snow', title: ['Χιονόπτωση', 'Snowfall'] },
+  storm: { icon: 'wind', title: ['Δυνατός άνεμος σε φρέσκο χιόνι', 'Strong wind on fresh snow'] },
+  crust: { icon: 'thermo', title: ['Κρούστα', 'Crust'] },
+  facets: { icon: 'cloud', title: ['Κρύες, αίθριες ημέρες', 'Cold, clear days'] },
+}
+function eventText(e) {
+  const f = e.facts
+  switch (e.kind) {
+    case 'snow': return L(`${r0(f.cm)} εκ. σε ${f.days} ${f.days === 1 ? 'ημέρα' : 'ημέρες'}· άνεμος έως ${f.windMax} χλμ/ώ (${bft(f.windMax)}) από ${pt(f.from)}.`,
+      `${r0(f.cm)} cm in ${f.days} ${f.days === 1 ? 'day' : 'days'}; wind up to ${f.windMax} km/h (${bft(f.windMax)}) from the ${f.from}.`)
+    case 'storm': return L(`Έως ${f.windMax} χλμ/ώ (${bft(f.windMax)}) από ${pt(f.from)}, με ${r0(f.fresh)} εκ. φρέσκο χιόνι: συσσωρεύσεις στις πλαγιές ${pt(f.lee)}.`,
+      `Up to ${f.windMax} km/h (${bft(f.windMax)}) from the ${f.from}, with ${r0(f.fresh)} cm of fresh snow: wind slabs on ${f.lee}-facing slopes.`)
+    case 'crust': {
+      const parts = []
+      if (f.rainDays) parts.push(L(`βροχή ${f.rainDays} ${f.rainDays === 1 ? 'ημέρα' : 'ημέρες'} (${r0(f.mm)} χλστ.)`, `rain on ${f.rainDays} ${f.rainDays === 1 ? 'day' : 'days'} (${r0(f.mm)} mm)`))
+      if (f.thawDays) parts.push(L(`ξεπαγωνιά ${f.thawDays} ${f.thawDays === 1 ? 'ημέρα' : 'ημέρες'} (έως ${r0(f.high)}°)`, `a thaw on ${f.thawDays} ${f.thawDays === 1 ? 'day' : 'days'} (up to ${r0(f.high)}°)`))
+      return L(`Στο χιόνι: ${parts.join(' και ')}, μετά παγετός: η επιφάνεια παγώνει σε κρούστα.`, `On the snow: ${parts.join(' and ')}, then a frost: the surface freezes into a crust.`)
+    }
+    case 'facets': return L(`${f.days} ημέρες χωρίς χιόνι, με λίγα σύννεφα και χαμηλή έως ${r0(f.low)}°: η επιφάνεια του χιονιού γίνεται κοκκώδης (facets), περισσότερο όπου είναι λεπτό.${f.calm ? ` ${f.calm} από αυτές με άπνοια: και πάχνη.` : ''}`,
+      `${f.days} days without snow, little cloud and lows to ${r0(f.low)}°: the snow surface turns to facets, more where it is thin.${f.calm ? ` ${f.calm} of them calm: surface hoar too.` : ''}`)
+  }
+  return ''
+}
+const pt = (c) => (c ? L({ N: 'Β', NE: 'ΒΑ', E: 'Α', SE: 'ΝΑ', S: 'Ν', SW: 'ΝΔ', W: 'Δ', NW: 'ΒΔ' }[c], c) : '–')
+function buriedText(b) {
+  return L(`Θάφτηκε από τη χιονόπτωση ${b.from === b.to ? `της ${fmtD(b.from)}` : `${fmtD(b.from)} – ${fmtD(b.to)}`} (${r0(b.cm)} εκ.)· από πάνω έχουν πέσει συνολικά ${r0(b.since)} εκ. νέο χιόνι.`,
+    `Buried by the snowfall of ${b.from === b.to ? fmtD(b.from) : `${fmtD(b.from)} – ${fmtD(b.to)}`} (${r0(b.cm)} cm); ${r0(b.since)} cm of new snow in all have fallen on it since.`)
+}
 
 const r0 = (v) => Math.round(v)
 const fmtDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric' })
@@ -152,7 +192,8 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
           <li v-for="f in falls" :key="f.start.getTime()" :class="{ ahead: !f.past }">
             <div class="mw-fall-when">{{ fmtAt(f.start) }} → {{ fmtAt(f.end) }}<span v-if="!f.past" class="mw-tag">{{ t('mwForecast') }}</span></div>
             <div class="mw-fall-main"><b>{{ r0(f.cm) }} cm</b> · {{ f.hours }} {{ L('ώρες χιόνι', 'h of snow') }} · {{ L('έως', 'up to') }} {{ r0(f.most12) }} cm {{ L('σε 12 ώρες', 'in 12 h') }}</div>
-            <div class="mw-fall-sub"><Icon name="wind" size="14" />{{ dir(f.windFrom) || '–' }} {{ f.wind }}–{{ f.windMax }} km/h · <Icon name="thermo" size="14" />{{ r0(f.tMin) }}° {{ L('έως', 'to') }} {{ r0(f.tMax) }}°</div>
+            <div class="mw-fall-sub"><Icon name="wind" size="14" />{{ dir(f.windFrom) || '–' }} {{ f.wind }}–{{ f.windMax }} km/h ({{ bft(f.windMax) }}) · <Icon name="thermo" size="14" />{{ r0(f.tMin) }}° {{ L('έως', 'to') }} {{ r0(f.tMax) }}°</div>
+            <div v-if="f.driftH >= 3 && f.cm >= 10" class="mw-fall-sub"><Icon name="alert" size="14" />{{ L(`${f.driftH} ώρες ανέμου που μετακινεί χιόνι, μέσα σε αυτήν και 3 ημέρες μετά: συσσωρεύσεις στις πλαγιές ${pt(compass((f.driftFrom + 180) % 360))}`, `${f.driftH} h of wind that moves snow, during it and the 3 days after: wind slabs on ${compass((f.driftFrom + 180) % 360)}-facing slopes`) }}</div>
           </li>
         </ul>
       </section>
@@ -203,7 +244,30 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
         <svg :viewBox="`0 0 ${W} 14`" aria-hidden="true">
           <text v-for="(d, i) in days" :key="d.day" :x="(i + 0.5) * slot" y="11" :class="['mw-day', { now: i === todayIdx }]">{{ i === todayIdx ? L('Σήμ.', 'Today') : dayLabel(d, i) }}</text>
         </svg>
-        <p class="hint">{{ t('mwWindNote') }}</p>
+        <p class="hint">{{ freeWind ? t('mwWindFree') : t('mwWindNote') }}</p>
+      </section>
+
+      <!-- The season: what can have left a layer in the snow (migration 0019) -->
+      <section v-if="row.season" class="acct-card">
+        <h2 class="mw-h2"><Icon name="pit" size="18" />{{ t('mwSeason') }}</h2>
+        <p class="hint">{{ t('mwSeasonAbout') }}</p>
+        <p v-if="!events.length" class="hint">{{ t('mwNoEvents') }}</p>
+        <article v-for="e in (showAll ? events : events.slice(0, EVENTS_SHOWN))" :key="e.kind + e.from" :class="['mw-event', e.kind]">
+          <div class="mw-rule-head">
+            <Icon :name="EVENT[e.kind].icon" size="18" />
+            <strong>{{ L(...EVENT[e.kind].title) }}</strong>
+            <span class="mw-when">{{ fmtSpan(e) }}</span>
+          </div>
+          <p class="mw-fact">{{ eventText(e) }}</p>
+          <p v-if="e.buried" class="mw-fact mw-buried">{{ buriedText(e.buried) }}</p>
+          <p v-else-if="e.kind === 'crust' || e.kind === 'facets'" class="mw-fact mw-buried">{{ L('Ακόμα στην επιφάνεια: θα θαφτεί από την επόμενη χιονόπτωση.', 'Still at the surface: the next snowfall will bury it.') }}</p>
+        </article>
+        <button v-if="events.length > EVENTS_SHOWN" type="button" class="btn-sm" @click="showAll = !showAll">
+          {{ showAll ? L('Λιγότερα', 'Fewer') : L(`Όλη η σεζόν (${events.length})`, `The whole season (${events.length})`) }}</button>
+        <router-link v-if="session" :to="`/snowpack/${id}`" class="btn-sm rs-wide mw-link"><Icon name="pit" size="16" />{{ t('mwSeeLayers') }}</router-link>
+        <p class="hint">{{ L(
+          `Πώς: χιονόπτωση ${EVENT_SNOW_CM} εκ. και πάνω· άνεμος ${STORM_KMH} χλμ/ώ και πάνω με ${EVENT_SNOW_CM} εκ. φρέσκο χιόνι· κρούστα: βροχή ${RAIN_MM} χλστ. ή μέγιστη ${THAW_C}° και πάνω, μετά ελάχιστη ${FREEZE_C}° ή κάτω· κρύες ημέρες: ${FACET_DAYS} ή περισσότερες χωρίς χιόνι, σύννεφα ως ${FACET_CLOUD}%, ελάχιστη ${FACET_LO}° ή κάτω (πάχνη: άνεμος ως ${HOAR_KMH} χλμ/ώ). Το χιόνι όπως έπεσε στο μοντέλο, πριν συμπιεστεί.`,
+          `How: a snowfall of ${EVENT_SNOW_CM} cm or more; wind of ${STORM_KMH} km/h or more with ${EVENT_SNOW_CM} cm of fresh snow; a crust: rain of ${RAIN_MM} mm or a high of ${THAW_C}° or more, then a low of ${FREEZE_C}° or less; cold days: ${FACET_DAYS} or more without snow, cloud up to ${FACET_CLOUD}%, a low of ${FACET_LO}° or less (surface hoar: wind up to ${HOAR_KMH} km/h). The model's snow as it fell, before settling.`) }}</p>
       </section>
 
       <!-- The field rules, applied -->
@@ -230,7 +294,7 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
               <th scope="row">{{ fmtDay(d.day) }}<small v-if="!d.past">{{ t('mwForecast') }}</small></th>
               <td>{{ sky(d) }}<small v-if="d.snow >= 0.5">{{ r0(d.snow) }} cm · {{ d.snowH }} {{ L('ώρ.', 'h') }}</small><small v-else-if="d.rain >= 1">{{ r0(d.rain) }} mm</small></td>
               <td>{{ r0(d.tMin) }}° / {{ r0(d.tMax) }}°</td>
-              <td>{{ dir(d.windFrom) || '–' }} {{ d.wind }}<small>{{ L('έως', 'up to') }} {{ d.windMax }}</small></td>
+              <td>{{ dir(d.windFrom) || '–' }} {{ d.wind }}<small>{{ L('έως', 'up to') }} {{ d.windMax }} · {{ beaufort(d.windMax) }} Bft</small></td>
             </tr>
           </tbody>
         </table>
@@ -281,6 +345,11 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
 .mw-state.no { background: var(--line); color: var(--muted); }
 .mw-fact { margin: 4px 0 0; font-size: var(--fs-sm); }
 .mw-rule-text { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--muted); }
+.mw-event { padding: 10px 0; border-top: 1px solid var(--line); }
+.mw-when { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
+.mw-buried { color: var(--muted); }
+.mw-event.crust .mw-buried, .mw-event.facets .mw-buried { color: var(--accent); }
+.mw-link { margin-top: 10px; }
 .mw-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .mw-table th, .mw-table td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .mw-table th { font-weight: 600; white-space: nowrap; text-transform: capitalize; }

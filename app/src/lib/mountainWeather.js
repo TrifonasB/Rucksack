@@ -7,7 +7,10 @@
 export const PAST_DAYS = 10 // shown (author, 2026-12-30: "the past 10 days at least"); the row keeps 14
 export const SNOW_CM = 30 // new-snow rule: about 30 cm raises the danger (ASG; the model's HN_CM)
 export const SNOW12_CM = 50 // more than 50 cm within 12 hours is a serious sign (ASG; HN12_CM)
-export const DRIFT_KMH = 28 // wind that can move snow: 7.7 m/s (the model's WIND_MS, Li & Pomeroy 1997)
+// Wind that can move snow: 7.7 m/s (the model's WIND_MS, Li & Pomeroy 1997). The row's wind is the free
+// wind at the height (wind_src), what ridges and open slopes get, since 2026-12-30: the 10 m wind over
+// the models' smoothed ground read a fifth of it and never reached this
+export const DRIFT_KMH = 28
 export const DRIFT_HOURS = 3 // hours of it after a snowfall that load the slopes downwind (WIND_HOURS)
 export const DRIFT_SNOW_CM = 10 // the wind rule: even 10 cm of snow can build deep drifts
 export const LOAD_DAYS = 3 // "during the snowfall or 1–3 days after"
@@ -166,4 +169,106 @@ export function applyRules(hours) {
   out.push({ id: 'durations', state: daysSince != null && daysSince <= LOAD_DAYS ? 'reached' : 'no',
     facts: { daysSince, lastCm: last?.cm ?? 0 } })
   return out
+}
+
+/** Beaufort force of a wind in km/h (WMO scale, upper bounds). */
+const BFT = [1, 5, 11, 19, 28, 38, 49, 61, 74, 88, 102, 117]
+export const beaufort = (kmh) => (kmh == null ? null : (BFT.findIndex((b) => kmh <= b) + 1 || 13) - 1)
+
+// ---------------------------------------------------------------- the season (migration 0019)
+// Author, 2026-12-30: "are 10 days enough?" — not for weak layers and buried crusts, which last weeks.
+// The season day by day (UTC days) and the weather events in it that can leave a layer in the snow,
+// each followed to the snowfall that buried it. The thresholds are picks, named on the page:
+export const EVENT_SNOW_CM = 10 // a snowfall worth listing: the wind rule's 10 cm
+export const ON_GROUND_CM = 10 // snow fallen in the season before it: something for the event to act on
+export const RAIN_MM = 2 // a day of rain on the snow
+export const FREEZE_C = -2 // the low that freezes a wet surface into a crust
+export const THAW_C = 2 // a high that wets the surface
+// Near-surface facets: cold, clear, dry days (strong cooling at the surface, a steep temperature
+// gradient in the top centimetres; Birkeland 1998). The numbers are picks, not from a source:
+export const FACET_DAYS = 3, FACET_LO = -5, FACET_CLOUD = 40
+export const HOAR_KMH = 15 // and calm: surface hoar can grow on clear, calm nights
+export const STORM_KMH = 50 // strong wind, Beaufort 7 and above, in the free air at that height
+
+/** The season at one height: [{ day: 'YYYY-MM-DD', s, r, lo, hi, w, wx, d, c, past }]. */
+export function seasonOf(row, height) {
+  const h = row?.season?.[String(height)]
+  if (!h?.start) return []
+  const t0 = Date.parse(`${h.start}T00:00:00Z`), runDay = row.issued_at.slice(0, 10)
+  return h.s.map((s, i) => {
+    const day = new Date(t0 + i * 864e5).toISOString().slice(0, 10)
+    return { day, s, r: h.r[i], lo: h.lo[i], hi: h.hi[i], w: h.w[i], wx: h.wx[i], d: h.d[i], c: h.c[i], past: day <= runDay }
+  })
+}
+
+// Runs of consecutive days that pass a test: [[first index, last index], ...]
+function runs(days, test) {
+  const out = []
+  days.forEach((d, i) => {
+    if (!test(d, i)) return
+    const last = out[out.length - 1]
+    if (last && last[1] === i - 1) last[1] = i
+    else out.push([i, i])
+  })
+  return out
+}
+
+/**
+ * The season's events, newest first: { kind, from, to, facts, buried }.
+ * - 'snow': snowing days (1 cm or more) in a row, EVENT_SNOW_CM or more in all;
+ * - 'storm': wind of STORM_KMH or more with EVENT_SNOW_CM of fresh snow to move (during it or the
+ *   LOAD_DAYS before): wind slabs on the slopes downwind;
+ * - 'crust': between two snowfalls, days of rain on the snow or thaws, then a frost: one crust (or a
+ *   few close together) under the next snowfall;
+ * - 'facets': FACET_DAYS or more cold, clear, dry days in a row; surface hoar too where calm.
+ * Only once ON_GROUND_CM has fallen in the season (the model's snow as it fell; whether it still lay
+ * there is the expected snowpack's to say). buried: the snowfall that covered a crust or facets,
+ * { from, to, cm, since } (since: all the new snow on it to the run, before settling).
+ */
+export function seasonEvents(days) {
+  const past = days.filter((d) => d.past)
+  const before = past.map((_d, i) => sum(past.slice(0, i), (x) => x.s)) // snow fallen in the season before
+  const out = []
+  const span = ([a, b]) => past.slice(a, b + 1)
+  const falls = runs(past, (d) => d.s >= 1).filter((r) => sum(span(r), (x) => x.s) >= EVENT_SNOW_CM)
+  for (const r of falls) {
+    const ds = span(r), top = ds.reduce((m, x) => ((x.wx ?? 0) > (m.wx ?? 0) ? x : m), ds[0])
+    out.push({ kind: 'snow', r, facts: { cm: sum(ds, (x) => x.s), days: ds.length, windMax: top.wx, bft: beaufort(top.wx),
+      from: compass(top.d), lee: lee(top.d) } })
+  }
+  for (const r of runs(past, (d) => d.wx >= STORM_KMH)) {
+    const fresh = sum(past.slice(Math.max(0, r[0] - LOAD_DAYS), r[1] + 1), (x) => x.s)
+    if (fresh < EVENT_SNOW_CM) continue
+    const ds = span(r), top = ds.reduce((m, x) => (x.wx > m.wx ? x : m), ds[0])
+    out.push({ kind: 'storm', r, facts: { windMax: top.wx, bft: beaufort(top.wx), from: compass(top.d), lee: lee(top.d), fresh } })
+  }
+  // the dry spells between snowfalls (and after the last one), where a surface can turn into a layer
+  const gaps = falls.map((r, k) => [r[1] + 1, (falls[k + 1]?.[0] ?? past.length) - 1]).filter(([a, b]) => a <= b)
+  if (falls.length && falls[0][0] > 0) gaps.unshift([0, falls[0][0] - 1])
+  const coverOf = (b) => {
+    const k = falls.findIndex((r) => r[0] > b)
+    return k < 0 ? null : { from: past[falls[k][0]].day, to: past[falls[k][1]].day, cm: sum(span(falls[k]), (x) => x.s),
+      since: sum(past.slice(b + 1), (x) => x.s) }
+  }
+  for (const [a, b] of gaps) {
+    const idx = []
+    for (let i = a; i <= b; i++) if (before[i] >= ON_GROUND_CM) idx.push(i)
+    if (!idx.length) continue
+    const frostAfter = (i) => past.slice(i, i + 3).some((x) => x.lo != null && x.lo <= FREEZE_C)
+    const wet = idx.filter((i) => (past[i].r >= RAIN_MM || past[i].hi >= THAW_C) && frostAfter(i))
+    if (wet.length) {
+      const rain = wet.filter((i) => past[i].r >= RAIN_MM)
+      out.push({ kind: 'crust', r: [wet[0], wet[wet.length - 1]], facts: { rainDays: rain.length, mm: sum(rain.map((i) => past[i]), (x) => x.r),
+        thawDays: wet.length - rain.length, high: Math.max(...wet.map((i) => past[i].hi)) }, buried: coverOf(b) })
+    }
+    const cold = runs(idx.map((i) => past[i]), (d) => d.s < 1 && d.c != null && d.c <= FACET_CLOUD && d.lo != null && d.lo <= FACET_LO)
+    for (const [x, y] of cold) {
+      if (y - x + 1 < FACET_DAYS) continue
+      const ds = idx.slice(x, y + 1).map((i) => past[i])
+      out.push({ kind: 'facets', r: [idx[x], idx[y]], facts: { days: ds.length, low: Math.min(...ds.map((d) => d.lo)),
+        calm: ds.filter((d) => d.w != null && d.w <= HOAR_KMH).length }, buried: coverOf(b) })
+    }
+  }
+  return out.map((e) => ({ ...e, from: past[e.r[0]].day, to: past[e.r[1]].day }))
+    .sort((a, b) => (a.to < b.to ? 1 : a.to > b.to ? -1 : a.kind === 'snow' ? 1 : -1))
 }

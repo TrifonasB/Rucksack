@@ -201,9 +201,11 @@ def season_span(today: date) -> tuple[date, date]:
 
 # ---------------------------------------------------------------- weather
 
-def fetch(p: dict, model: str, z: int, start: date, end: date, api: str = API) -> dict:
+def fetch(p: dict, model: str, z: int, start: date, end: date, api: str = API,
+          hourly: str = HOURLY, unit: str = "ms") -> dict:
     """Hourly weather at the range's summit coordinates for the band height, cached per request.
-    A cached file for the same point and an earlier end is replaced (no stale copies kept)."""
+    A cached file for the same point and an earlier end is replaced (no stale copies kept).
+    hourly and unit: other variables (the free wind, fetch_levels), with z 0 in the cache name."""
     cache = os.path.join(GR, "cache")
     os.makedirs(cache, exist_ok=True)
     kind = "past" if api == API else "ahead"
@@ -215,8 +217,8 @@ def fetch(p: dict, model: str, z: int, start: date, end: date, api: str = API) -
         with open(path, encoding="utf-8") as f:
             return json.load(f)
     params = {"latitude": p["lat"], "longitude": p["lon"], "elevation": z, "start_date": start.isoformat(),
-              "end_date": end.isoformat(), "hourly": HOURLY, "models": model, "timezone": "UTC",
-              "wind_speed_unit": "ms"}
+              "end_date": end.isoformat(), "hourly": hourly, "models": model, "timezone": "UTC",
+              "wind_speed_unit": unit}
     for attempt in range(6):
         try:
             with urllib.request.urlopen(api + "?" + urllib.parse.urlencode(params), timeout=180) as resp:
@@ -609,33 +611,101 @@ def new_snow_density(ta: float) -> float:
     return 67.92 + 51.25 * math.exp(min(ta, 0.0) / 2.59)
 
 
-def weather_row(p: dict, weather: dict, model: str, issued: str, now: datetime) -> dict:
+# The free wind (author, 2026-12-30: "why is it always so understated? ... a forecast of 8 Bft at
+# 2000-3000 m"): the models' 10 m wind blows over their smoothed ground and its friction, so at a 2,200 m
+# point it read 14 km/h on days the air at that height had 50 (Vardousia, 21 Dec; 90 at 3,000 m). The
+# wind at the point's height in the free air, between two pressure levels, is what ridges and open
+# slopes get. The 9 km IFS has no pressure levels on Open-Meteo; its 0.25° run has them.
+FREE_MODEL = "ecmwf_ifs025"
+FREE_LEVELS = (850, 700)  # about 1,500 and 3,000 m: every model height lies between them
+FREE_HOURLY = ",".join(f"{v}_{lv}hPa" for lv in FREE_LEVELS for v in ("wind_speed", "wind_direction", "geopotential_height"))
+
+
+def free_wind_at(free: dict, z: int) -> dict:
+    """{hour: (km/h, direction °)}: the free wind at height z, the speed interpolated in height between
+    the two levels (held at the nearer level outside them), the direction as the mean of their vectors."""
+    h, out = free["hourly"], {}
+    for i, t in enumerate(h["time"]):
+        lv = [(h[f"geopotential_height_{x}hPa"][i], h[f"wind_speed_{x}hPa"][i], h[f"wind_direction_{x}hPa"][i])
+              for x in FREE_LEVELS]
+        if any(v is None for row in lv for v in row):
+            continue
+        (z1, s1, d1), (z2, s2, d2) = lv
+        f = min(1.0, max(0.0, (z - z1) / (z2 - z1))) if z2 != z1 else 0.0
+        u = (1 - f) * s1 * math.sin(math.radians(d1)) + f * s2 * math.sin(math.radians(d2))
+        v = (1 - f) * s1 * math.cos(math.radians(d1)) + f * s2 * math.cos(math.radians(d2))
+        out[t] = ((1 - f) * s1 + f * s2, math.degrees(math.atan2(u, v)) % 360)
+    return out
+
+
+def snow_cm(ta, pr):
+    """New snow in cm from an hour's air temperature and precipitation; 0 for rain, None if unknown."""
+    if ta is None or pr is None:
+        return None
+    return round(100 * pr / new_snow_density(ta), 1) if ta <= SNOW_AT_C else 0
+
+
+def season_days(h: dict, fw: dict) -> dict:
+    """The season, day by day (UTC days) from the first hour to the end of the forecast: s new snow cm,
+    r rain mm, lo and hi air °C, w and wx the free wind's mean and strongest km/h, d its direction
+    (speed-weighted), c cloud % (mean). Kept light (about 15 KB a range) for the season events."""
+    acc: dict = {}
+    for i, t in enumerate(h["time"]):
+        ta, pr, c = h["temperature_2m"][i], h["precipitation"][i], h["cloud_cover"][i]
+        x = acc.setdefault(t[:10], {"s": 0.0, "r": 0.0, "t": [], "c": [], "w": [], "u": 0.0, "v": 0.0})
+        if ta is not None:
+            x["t"].append(ta)
+        if pr is not None and ta is not None:
+            x["s" if ta <= SNOW_AT_C else "r"] += snow_cm(ta, pr) if ta <= SNOW_AT_C else pr
+        if c is not None:
+            x["c"].append(c)
+        if t in fw:
+            s, d = fw[t]
+            x["w"].append(s)
+            x["u"] += s * math.sin(math.radians(d))
+            x["v"] += s * math.cos(math.radians(d))
+    days = sorted(acc)
+    col = lambda f: [f(acc[d]) for d in days]
+    mean = lambda v: round(sum(v) / len(v)) if v else None
+    return {"start": days[0] if days else None,
+            "s": col(lambda x: round(x["s"], 1)), "r": col(lambda x: round(x["r"], 1)),
+            "lo": col(lambda x: round(min(x["t"]), 1) if x["t"] else None),
+            "hi": col(lambda x: round(max(x["t"]), 1) if x["t"] else None),
+            "w": col(lambda x: mean(x["w"])), "wx": col(lambda x: round(max(x["w"])) if x["w"] else None),
+            "d": col(lambda x: round(math.degrees(math.atan2(x["u"], x["v"])) % 360) if x["w"] else None),
+            "c": col(lambda x: mean(x["c"]))}
+
+
+def weather_row(p: dict, weather: dict, model: str, issued: str, now: datetime, free: dict | None) -> dict:
     """The model_weather row (migration 0018): each model height's hourly weather from WEATHER_PAST_DAYS
     before the run to the end of the forecast, the setup's weather model. Per height, hour by hour:
     t air °C, p precipitation mm, s new snow cm (snow water over the fresh-snow density; 0 for rain),
-    w wind km/h, d wind direction °, c cloud %. None where the model has no value."""
+    w the free wind km/h at that height and d its direction ° (the 10 m wind where the free wind is
+    missing; wind_src names which), c cloud %. None where the model has no value. With season
+    (migration 0019): the season day by day, season_days."""
     first = now - timedelta(days=WEATHER_PAST_DAYS)
-    heights, start = {}, None
+    heights, season, start = {}, {}, None
+    r1 = lambda v: None if v is None else round(v, 1)
+    r0 = lambda v: None if v is None else round(v)
     for z in p["elevations"]:
         h = weather[(p["id"], model, z)]["hourly"]
+        fw = free_wind_at(free, z) if free else {}
+        season[str(z)] = season_days(h, fw)
         idx = [i for i, t in enumerate(h["time"]) if datetime.fromisoformat(t) >= first]
         if not idx:
             continue
         start = start or h["time"][idx[0]]
-        r1 = lambda v: None if v is None else round(v, 1)
-        r0 = lambda v: None if v is None else round(v)
-        t = [h["temperature_2m"][i] for i in idx]
-        pr = [h["precipitation"][i] for i in idx]
+        ten = lambda i: (None if h["wind_speed_10m"][i] is None else h["wind_speed_10m"][i] * 3.6, h["wind_direction_10m"][i])
+        wind = [fw.get(h["time"][i]) or ten(i) for i in idx]
         heights[str(z)] = {
-            "t": [r1(v) for v in t], "p": [r1(v) for v in pr],
-            "s": [None if a is None or b is None else (round(10 * b / new_snow_density(a) * 10, 1) if a <= SNOW_AT_C else 0)
-                  for a, b in zip(t, pr)],
-            "w": [r0(None if v is None else v * 3.6) for v in (h["wind_speed_10m"][i] for i in idx)],
-            "d": [r0(h["wind_direction_10m"][i]) for i in idx],
+            "t": [r1(h["temperature_2m"][i]) for i in idx], "p": [r1(h["precipitation"][i]) for i in idx],
+            "s": [snow_cm(h["temperature_2m"][i], h["precipitation"][i]) for i in idx],
+            "w": [r0(s) for s, _d in wind], "d": [r0(d) for _s, d in wind],
             "c": [r0(h["cloud_cover"][i]) for i in idx],
         }
     return {"range_id": p["id"], "issued_at": issued, "model": model, "start": start + ":00Z" if start else None,
-            "heights": heights}
+            "wind_src": f"free {FREE_MODEL} {FREE_LEVELS[0]}-{FREE_LEVELS[1]} hPa" if free else "10 m",
+            "heights": heights, "season": season}
 
 
 # ---------------------------------------------------------------- weak layers, gr-v1
@@ -764,7 +834,7 @@ def forecast(a) -> int:
     run_end = datetime.combine(days[-1], datetime.min.time()) + timedelta(hours=15)
     pts = [p for p in points() if a.range is None or p["id"] == a.range]
     setups = [v for v in asg.VARIANTS if a.setup is None or v[0] == a.setup]
-    weather, first_ahead, season_end, model_end = {}, {}, {}, {}
+    weather, first_ahead, season_end, model_end, free = {}, {}, {}, {}, {}
     season_status = {}
     for p in pts:
         for v in setups:
@@ -799,6 +869,14 @@ def forecast(a) -> int:
                 model_end[key] = min(model_end.get(key, end), end)
                 weather[(p["id"], model, z)] = data
                 first_ahead[(p["id"], model, z)] = first
+        # The free wind for the mountain weather (FREE_MODEL): one point a range, the season and the
+        # forecast. A failure leaves the 10 m wind there and the job goes on
+        try:
+            free[p["id"]] = merge(fetch(p, FREE_MODEL, 0, start, last_day, hourly=FREE_HOURLY, unit="kmh"),
+                                  fetch(p, FREE_MODEL, 0, last_day - timedelta(days=1), days[-1], api=AHEAD_API,
+                                        hourly=FREE_HOURLY, unit="kmh"))[0]
+        except Exception as e:
+            print(f"{p['id']} free wind not fetched: {type(e).__name__}: {e}", flush=True)
     ends = sorted({f"{m} {e:%Y-%m-%d %H:%M}" for (_r, m), e in model_end.items()})
     print(f"weather ready: {len(pts)} ranges, runs to {', '.join(ends)} UTC", flush=True)
     jobs = [(p, v) for p in pts for v in setups]
@@ -846,7 +924,7 @@ def forecast(a) -> int:
             sr = season_row(p, weather, prof_model, result["issued_at"], today)
             if sr:
                 season_rows.append(sr)
-            wr = weather_row(p, weather, prof_model, result["issued_at"], now)
+            wr = weather_row(p, weather, prof_model, result["issued_at"], now, free.get(p["id"]))
             if wr["heights"]:
                 weather_rows.append(wr)
         for d in days:
@@ -875,9 +953,15 @@ def forecast(a) -> int:
             print(f"{len(season_rows)} season rows written", flush=True)
         # The mountain weather (migration 0018): one row a range. Its own try, so a database without
         # the table yet does not stop the rest of the job
+        # The season and wind_src columns come with migration 0019: without it, the rows go without them
         try:
-            for wr in weather_rows:
-                upsert_rows("model_weather", [wr], "range_id")
+            try:
+                for wr in weather_rows:
+                    upsert_rows("model_weather", [wr], "range_id")
+            except Exception as e:
+                print(f"weather rows with the season not written ({type(e).__name__}: {e}); without it", flush=True)
+                for wr in weather_rows:
+                    upsert_rows("model_weather", [{k: v for k, v in wr.items() if k not in ("season", "wind_src")}], "range_id")
             print(f"{len(weather_rows)} weather rows written", flush=True)
         except Exception as e:
             print(f"weather rows not written: {type(e).__name__}: {e}", flush=True)
