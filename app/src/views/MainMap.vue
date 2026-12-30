@@ -923,6 +923,7 @@ async function newReport() {
             <button :class="{ on: lang === 'en' }" role="radio" :aria-checked="lang === 'en'" @click="setLang('en')">EN</button>
           </div>
         </div>
+        <router-link to="/guide" class="foot-link"><Icon name="compass" size="16" />{{ t('guide') }}</router-link>
         <router-link to="/credits" class="foot-link"><Icon name="info" size="16" />{{ t('credits') }}</router-link>
         <p class="fine">{{ t('unverified') }}</p>
       </div>
