@@ -1,4 +1,4 @@
-# Rucksack — the Greek forecast job (docs/forecast-job.md): SNOWPACK at the 14 model ranges.
+# Rucksack — the Greek forecast job (docs/forecast-job.md): SNOWPACK at the model ranges (all 43 since 2026-12-30).
 # Copyright (C) 2026 the Rucksack contributors
 #
 # This program is free software: you can redistribute it and/or modify it under the terms of
@@ -78,6 +78,9 @@ LOW_M, HIGH_M, BELOW_SUMMIT_M = 1600, 2200, 150
 # A middle point at the treeline (author, 2026-12-30: "another elevation at 1800m ... finer predictions"),
 # where the upper point is at least MID_GAP_M above it (Vermio's 1,850 m upper point is not)
 MID_M, MID_GAP_M = 1800, 150
+# Low ranges (2026-12-30): where the upper point is under LOW_M + LOW_GAP_M, the low point is LOW_SPAN_M
+# under it, not at LOW_M (range_points)
+LOW_GAP_M, LOW_SPAN_M = 250, 600
 ASPECTS = {a: asg.AZIMUTHS[a] for a in ("N", "E", "S", "W")}
 KEEP_DAYS = 10  # profile days kept after a season run (M1d looks back 8 days from a reading)
 AHEAD_API = "https://api.open-meteo.com/v1/forecast"
@@ -149,6 +152,18 @@ def band_of(bands: dict, z: float) -> str:
     return best
 
 
+def range_points(summit_m: float) -> list[int]:
+    """A range's model heights, low to high, from the summit down (2026-12-30, all 43 ranges):
+    the upper point BELOW_SUMMIT_M under the summit (at most HIGH_M); the low point at LOW_M where the
+    upper one is at least LOW_GAP_M above it, else LOW_SPAN_M under the upper one (low ranges such as
+    Pelion or Kerkini); a middle point at MID_M, or else halfway, where it is MID_GAP_M clear of both.
+    The 14 first ranges keep their points (1600 m, 1800 m where it fits, the upper one)."""
+    up = upper_m(summit_m)
+    low = LOW_M if up - LOW_M >= LOW_GAP_M else int((up - LOW_SPAN_M) // 50 * 50)
+    mid = MID_M if low + MID_GAP_M <= MID_M <= up - MID_GAP_M else int((low + up) / 2 // 50 * 50)
+    return [low] + ([mid] if low + MID_GAP_M <= mid <= up - MID_GAP_M else []) + [up]
+
+
 def points() -> list[dict]:
     with open(RANGES, encoding="utf-8") as f:
         feats = json.load(f)["features"]
@@ -158,12 +173,16 @@ def points() -> list[dict]:
         if not p.get("model"):
             continue
         lon, lat = p["summit"]
-        up = upper_m(p["summit_m"])
-        zs = [LOW_M] + ([MID_M] if up - MID_M >= MID_GAP_M else []) + [up]
-        out.append({"id": p["id"], "prefix": p["id"][:3].upper(), "lat": lat, "lon": lon,
+        zs = range_points(p["summit_m"])
+        # the station prefix: the id's first 3 letters, or the range's own "prefix" where two would clash
+        out.append({"id": p["id"], "prefix": p.get("prefix") or p["id"][:3].upper(), "lat": lat, "lon": lon,
                     "summit_m": p["summit_m"], "split_m": band_edges(zs)[1], "elevations": zs})
-    if len({p["prefix"] for p in out}) != len(out):
-        raise SystemExit("two ranges share a station prefix")
+    seen = {}
+    for p in out:
+        if p["prefix"] in seen:
+            raise SystemExit(f"{p['id']} and {seen[p['prefix']]} share the station prefix {p['prefix']}: "
+                             "give one a \"prefix\" in ranges.geojson")
+        seen[p["prefix"]] = p["id"]
     return out
 
 

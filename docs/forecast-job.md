@@ -99,6 +99,13 @@ Not yet done: the restart test of section 4.
    - **Middle point 1,800 m, at the treeline** (author, 2026-12-30: "finer predictions"), where the upper point is at least 150 m above it: every model range but Vermio. About 50 % more season-run time (12 slopes a range instead of 8). The first season run after the change simulates the new slopes from 1 October; until it has, the forecast run stops for want of their state.
    - **One band per point** (low, mid, high), each from halfway between its point and the one below, rounded down to 50 m (`from_m` on each band; `split_m` keeps the low band's top for older readers). The app names each band by its point's height. Rows written before the change have two bands split at 1,800 m and are still read.
    - Olympus's forest reaches higher (about 2,400–2,500 m, unverified). One treeline for all in v0; per range later if testers find it misleading.
+   - **All 43 ranges since 2026-12-30** (the 14 of D-9 plus the 29 drawn on the map; `model` in `ranges.geojson`, set by `tools/ranges/build_ranges.py`). The points are worked out from the summit down (`range_points`):
+     - the upper point as above;
+     - the low point at 1,600 m where the upper one is at least 250 m above it, otherwise 600 m under the upper one. That gives Kerkini 1,100/1,400/1,700, Menoikio, Ossa and Mainalo 1,200/1,500/1,800, Vrontous 1,050/1,350/1,650, Pangaio, Panachaiko and Parnonas 1,150/1,450/1,750, Mitsikeli 1,000/1,300/1,600, Elikonas and Dirfys 950/1,250/1,550, Pelion 850/1,150/1,450;
+     - a middle point at 1,800 m, or else halfway, where it is at least 150 m clear of both (Askio, Koziakas, Kaliakouda 1,750; Agrafa none, like Vermio).
+     - These low points sit below the European test heights, more so than 1,600 m, so their bands are low confidence too. The 14 first ranges keep their points.
+   - **Station prefix:** the id's first 3 letters, or the range's `prefix` where two would clash (Varnountas VNT, Panachaiko PCH, Parnonas PRN). `points()` stops on a clash.
+   - **Run time with 43 ranges** (*estimate*, from the 2026-12-30 log): a range-setup takes about 5–6 min of one worker (up to 11 when it falls back to slope by slope), so 129 range-setups are about 12 worker-hours. On 8 workers that is about 1.5 h, up to about 3 h while the EU queue shares the cores at night, plus about 20 min of forecast run.
    - 4 aspects, 30°. ECMWF, Tirol and ICON-EU, as frozen.
 2. **Weather ahead.** Append Open-Meteo Forecast API hours up to tomorrow 15:00 local to each SMET. Mark them as forecast so the signals of tomorrow are known to rest on a forecast.
 3. **Runner.** `eu_round.py`'s slope-by-slope runner, with a Greek points file and a "today + tomorrow" end date. Watched for hangs (`run_watched`, as now).
@@ -158,5 +165,5 @@ Not yet done: the restart test of section 4.
 ## 5. Before the first run
 
 - **The AWSOME team** ([contacts.md](contacts.md), "To do"): introduce Rucksack before it runs their code every day, and report the two issues found.
-- **Open-Meteo:** free for non-commercial use with a credit. A daily run of 14 ranges is a few hundred requests, far below its limits. The credit is already on the Credits page.
+- **Open-Meteo:** free for non-commercial use with a credit. A daily run of 14 ranges is a few hundred requests (43 since 2026-12-30: about three times that), far below its limits. The credit is already on the Credits page.
 - **The service key** never goes into the repository.

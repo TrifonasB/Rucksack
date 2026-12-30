@@ -98,7 +98,9 @@ RANGES = [
     ("psiloritis", "Ψηλορείτης", "Psiloritis", 35.23, 24.77, 2456),
     ("dikti", "Δίκτη", "Dikti", 35.12, 25.47, 2148),
 ]
-MODEL_RANGES = 14  # the first 14 entries (D-09)
+MODEL_RANGES = len(RANGES)  # the first 14 (D-09) until 2026-12-30, every range since (forecast job, task 5)
+# The forecast job's station prefix where the id's first 3 letters would clash with another range's
+PREFIX = {"varnountas": "VNT", "panachaiko": "PCH", "parnonas": "PRN"}
 HEIGHT_TOLERANCE_M = 120
 
 
@@ -295,7 +297,7 @@ def main() -> int:
         lp = polylabel(largest, tolerance=0.002)
         features.append({
             "type": "Feature",
-            "properties": {"id": rid, "name_el": el, "name_en": en, "threshold_m": THRESHOLD_M,
+            "properties": {"id": rid, **({"prefix": PREFIX[rid]} if rid in PREFIX else {}), "name_el": el, "name_en": en, "threshold_m": THRESHOLD_M,
                            "summit_m": round(top), "summit": [round(slon, 5), round(slat, 5)],
                            "area_km2": round(km2), "draft": True,
                            "model": i < MODEL_RANGES, "label": [round(lp.x, 5), round(lp.y, 5)]},
