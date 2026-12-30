@@ -11,6 +11,8 @@ import SimpleProfile from '../components/SimpleProfile.vue'
 import SnowProfileChart from '../components/SnowProfileChart.vue'
 import { shortNotation, testSets } from '../lib/pit.js'
 import { waterEquivalent } from '../lib/profile.js'
+import { signsLevel } from '../lib/signs.js'
+import WarnMark from '../components/WarnMark.vue'
 import { supabase } from '../lib/supabase.js'
 import { inRange, loadRanges, rangeName as rangeLabel } from '../lib/ranges.js'
 import { svgToPng } from '../lib/svgpng.js'
@@ -95,6 +97,8 @@ const terrainText = computed(() => {
   return [x.elevation_m != null && `${Math.round(x.elevation_m)} m`, x.aspect_deg != null && aspectName(x.aspect_deg),
     x.slope_deg != null && `${Math.round(x.slope_deg)}°`].filter(Boolean).join(' · ')
 })
+// The pit's level of signs of instability (lib/signs.js)
+const level = computed(() => (o.value?.pit ? signsLevel({ tests: tests.value, layers: layers.value, seen: o.value.signs || [] }) : null))
 const signsText = computed(() => {
   const s = o.value?.signs || []
   if (s.includes('none')) return t('none')
@@ -220,6 +224,8 @@ function back() { if (window.history.length > 1) router.back(); else router.push
           <div ref="chartBox"><SimpleProfile :layers="layers" :tests="tests" :temps="temps" :hs="o.total_depth_cm" /></div>
           <p v-if="tests.length" class="test-line">
             <span v-for="g in sets" :key="g.n"><b>{{ g.n }}. {{ g.type }}</b> {{ g.results.map(shortNotation).join(', ') }}</span></p>
+          <p v-if="level" class="obs-level"><WarnMark v-if="level !== 'none'" :level="level === 'few' ? 1 : 2" size="16" />
+            {{ t('lvlHead') }}: <b>{{ t(`lvl_${level}`) }}</b></p>
         </section>
       </template>
 
@@ -272,6 +278,8 @@ function back() { if (window.history.length > 1) router.back(); else router.push
         <p v-if="!layers.length" class="muted">{{ t('noLayers') }}</p>
         <p v-if="tests.length" class="test-line">
           <span v-for="g in sets" :key="g.n"><b>{{ g.n }}. {{ g.type }}</b> {{ g.results.map(shortNotation).join(', ') }}</span></p>
+        <p v-if="level" class="obs-level"><WarnMark v-if="level !== 'none'" :level="level === 'few' ? 1 : 2" size="16" />
+          {{ t('lvlHead') }}: <b>{{ t(`lvl_${level}`) }}</b></p>
       </section>
 
       <section v-if="opinionRows.length">

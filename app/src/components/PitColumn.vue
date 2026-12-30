@@ -10,11 +10,13 @@ import { computed, ref } from 'vue'
 import { t } from '../lib/i18n.js'
 import { GRAINS, HARDNESS_STEPS, MARKS, WETNESS, fitTypes, grainFits, hardnessHint, markFits, newLayer, testResults } from '../lib/pit.js'
 import { GRAIN, grainBase, hardnessIndex } from '../lib/profile.js'
-import { testSign } from '../lib/signs.js'
+import { signsLevel, structuralSigns, testSign } from '../lib/signs.js'
 import Icon from './Icon.vue'
+import WarnMark from './WarnMark.vue'
 import WheelPicker from './WheelPicker.vue'
 
-const props = defineProps({ pit: Object, expert: Boolean })
+// seen: the signs observed on the way (draft.signs), which with a test sign make "many"
+const props = defineProps({ pit: Object, expert: Boolean, seen: Array })
 const pit = props.pit
 const editing = ref(pit.layers.length === 1 && !pit.layers[0].thickness ? 0 : null)
 
@@ -63,6 +65,22 @@ const fracsIn = (r) => fractures.value.filter((f) => f.depth >= r.top && f.depth
 const CIRCLED = (n) => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `(${n})`)
 const fracText = (fs) => fs.map((f) => `${CIRCLED(f.n)} ${f.text}`).join(' · ')
 
+// Signs from the layers themselves (lib/signs.js structuralSigns), on the layers as the report stores
+// them (pit.js toCaaml); keyed here by the layer's index
+const caamlLayers = computed(() => rows.value.filter((r) => r.l.thickness > 0).map((r) => ({
+  i: r.i, depthTop: r.top, thickness: r.l.thickness, hardness: r.l.hardness,
+  grainFormPrimary: grainOf(r.l) || undefined,
+  grainFormSecondary: (r.l.grain && r.l.grain2 && r.l.grain2 !== r.l.grain && r.l.grain2) || undefined,
+  grainSize: r.l.grainSize != null || r.l.grainSizeMax != null ? { avg: r.l.grainSize ?? r.l.grainSizeMax } : undefined,
+})))
+const structural = computed(() => new Map([...structuralSigns(caamlLayers.value)].map(([l, s]) => [l.i, s])))
+// A layer's caution mark: the strongest of its fractures' signs and its structure's
+const rowSign = (r) => Math.max(signOf(fracsIn(r)), structural.value.get(r.i)?.sign ?? 0)
+const flagText = (s) => s.flags.map((f) => t(`fl_${f}`)).join(', ')
+// The pit's level of signs, and its explanation under "More"
+const level = computed(() => signsLevel({ tests: pit.tests.flatMap(testResults), layers: caamlLayers.value, seen: props.seen }))
+const more = ref(false)
+
 // The readings inside a layer, top included; the last layer takes its bottom too
 const tempsIn = (r) => pit.temps
   .filter((x) => x.depth != null && x.depth >= r.top && (x.depth < r.bottom || (r.i === pit.layers.length - 1 && x.depth === r.bottom)))
@@ -105,6 +123,9 @@ const strip = computed(() => rows.value.map((r) => {
 }))
 const stripFracs = computed(() => [...new Set(fractures.value.map((f) => f.depth))]
   .map((d) => ({ y: (Math.min(d, total.value) / total.value) * 100, sign: signOf(fracsAt(d)) })))
+// The caution marks on the strip, at the middle of each layer with a sign
+const stripWarn = computed(() => rows.value.filter((r) => r.bottom > r.top && rowSign(r))
+  .map((r) => ({ key: r.i, y: (((r.top + r.bottom) / 2) / total.value) * 100, sign: rowSign(r) })))
 
 function num(obj, key, ev) { obj[key] = ev.target.value === '' ? null : Number(ev.target.value) }
 function pick(obj, key, value) { obj[key] = obj[key] === value ? null : value }
@@ -204,15 +225,19 @@ function remove(i) {
       </div>
       <div v-if="described < total" class="pc-s pc-rest" :style="{ top: `${(described / total) * 100}%`, height: `${100 - (described / total) * 100}%` }"></div>
       <b v-for="(f, k) in stripFracs" :key="'f' + k" :class="['pc-sf', `sign${f.sign}`]" :style="{ top: `${f.y}%` }"></b>
+      <WarnMark v-for="w in stripWarn" :key="'w' + w.key" class="pc-sw" :level="w.sign" size="14" :style="{ top: `${w.y}%` }" />
     </div>
 
     <ol ref="list" class="pc-list">
       <template v-for="r in rows" :key="r.i">
         <li v-if="r.top > 0 && fracsAt(r.top).length" :class="['pc-frac', `sign${signOf(fracsAt(r.top))}`]"><span>{{ fracText(fracsAt(r.top)) }} · {{ r.top }} cm</span></li>
-        <li :class="['pc-row', { open: editing === r.i, hit: fracsIn(r).length, sign2: signOf(fracsIn(r)) === 2, drag: dragging === r.i }]">
+        <li :class="['pc-row', { open: editing === r.i, drag: dragging === r.i }]">
           <div class="pc-top">
-            <!-- The layer on one line: tap to open or close -->
+            <!-- The layer on one line: tap to open or close. A layer with a sign of instability
+                 carries the caution mark, with no outline around it -->
             <button type="button" class="pc-head" :aria-expanded="editing === r.i" @click="editing = editing === r.i ? null : r.i">
+              <WarnMark v-if="rowSign(r)" :level="rowSign(r)" size="18" />
+              <span v-if="rowSign(r)" class="pc-sr">{{ t(rowSign(r) === 2 ? 'pcSignHere' : 'pcWeakHere') }}:</span>
               <span class="pc-line"><b>{{ r.top }}–{{ r.bottom }} cm</b> · <b>{{ r.l.hardness || '–' }}</b><template
                 v-if="summary(r.l)"> · {{ summary(r.l) }}</template><template v-if="expert && tempText(r)"> · {{ tempText(r) }}</template></span>
               <span v-if="fracsIn(r).length" class="pc-tag">{{ t('pcFractured') }}</span>
@@ -310,6 +335,8 @@ function remove(i) {
             <div v-if="fracsIn(r).length" class="pc-tests">
               <span class="pc-tests-at">{{ t('pcFracturedHere') }}: {{ fracText(fracsIn(r)) }}</span>
             </div>
+            <p v-if="structural.get(r.i)" class="pc-struct"><WarnMark :level="structural.get(r.i).sign" size="14" />
+              <span>{{ t('pcStruct') }} {{ structural.get(r.i).count }}/6: {{ flagText(structural.get(r.i)) }}</span></p>
 
             <!-- Only delete: the layer closes by tapping its line, or by opening another -->
             <div class="pc-actions">
@@ -328,6 +355,17 @@ function remove(i) {
         </button>
       </li>
     </ol>
+  </div>
+  <!-- The pit's level of signs of instability, from the tests, the layers and what was seen -->
+  <div v-if="level" class="pc-level">
+    <p class="pc-level-line">
+      <WarnMark v-if="level !== 'none'" :level="level === 'few' ? 1 : 2" size="18" />
+      <span>{{ t('lvlHead') }}: <b>{{ t(`lvl_${level}`) }}</b></span>
+      <button type="button" class="pc-more" :aria-expanded="more" @click="more = !more">{{ more ? t('less') : t('more') }}</button>
+    </p>
+    <div v-if="more" class="pc-more-text fine">
+      <p>{{ t('signsMore1') }}</p><p>{{ t('signsMore2') }}</p><p>{{ t('signsMore3') }}</p>
+    </div>
   </div>
 </template>
 
@@ -350,8 +388,18 @@ function remove(i) {
 .pc-sf.sign2 { border-top: 4px solid var(--danger); margin-top: -1px; box-shadow: 0 0 0 1px var(--bg); }
 .pc-list { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .pc-row { border-radius: 10px; background: var(--bg); border: 1px solid transparent; }
-.pc-row.hit { border-color: var(--accent); }
-.pc-row.hit.sign2 { border-color: var(--danger); }
+/* Caution marks on the strip, on the left where weak (soft) layers leave the strip empty */
+.pc-sw { position: absolute; left: 2px; transform: translateY(-50%); }
+/* Read by screen readers only: what the caution mark means */
+.pc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pc-struct { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.pc-struct .warn-mark { margin-top: 2px; }
+.pc-level { margin-top: 10px; }
+.pc-level-line { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-sm); }
+.pc-level-line b { color: var(--text); }
+.pc-more { margin-left: auto; min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--line); background: transparent;
+  color: var(--accent); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.pc-more-text p { margin: 6px 0 0; }
 .pc-row.open { border-color: var(--line); }
 .pc-top { display: flex; align-items: stretch; }
 .pc-grip { width: 44px; flex-shrink: 0; border: 0; background: transparent; color: var(--muted); cursor: grab; touch-action: none;

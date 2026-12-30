@@ -125,7 +125,7 @@ const sum = computed(() => ({
     <!-- The layer-first column (O-41), in both modes (O-43): Simple hides grain type, wetness,
          sizes, density and temperatures, and offers the quick marks -->
     <FormSection icon="pit" :title="t('layers')" :summary="sum.layers">
-      <PitColumn :pit="pit" :expert="draft.detailed" />
+      <PitColumn :pit="pit" :expert="draft.detailed" :seen="draft.signs" />
     </FormSection>
 
     <FormSection icon="test" :title="t('tests')" :summary="sum.tests"><div>

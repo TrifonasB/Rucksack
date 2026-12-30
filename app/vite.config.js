@@ -33,15 +33,17 @@ export default defineConfig({
         // The app shell works offline; drafts live in IndexedDB on the phone (O-03)
         navigateFallback: '/Rucksack/index.html',
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // Map tiles already viewed stay available offline (no bulk download: tile policies, O-20)
+        // Map tiles already viewed stay available offline. The only download ahead of time is one
+        // range at a time, when the observer taps "Save this range" (lib/offline.js): Mapterhorn and
+        // OpenFreeMap tiles only, never CyclOSM (the OSM tile policy forbids prefetching)
         runtimeCaching: [{
-          // OpenFreeMap (vector tiles, fonts): viewed tiles only, kept a week and refreshed in the
-          // background; its terms say nothing on browser caching, so we stay modest
+          // OpenFreeMap (vector tiles, fonts): kept 30 days, like a saved range's elevation, and
+          // refreshed in the background
           urlPattern: /^https:\/\/tiles\.openfreemap\.org\//,
           handler: 'StaleWhileRevalidate',
           options: {
             cacheName: 'openfreemap',
-            expiration: { maxEntries: 2000, maxAgeSeconds: 7 * 86400 },
+            expiration: { maxEntries: 4000, maxAgeSeconds: 30 * 86400 },
             cacheableResponse: { statuses: [0, 200] },
           },
         }, {

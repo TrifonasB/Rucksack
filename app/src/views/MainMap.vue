@@ -11,6 +11,7 @@ import { ASPECTS, FLAT_MAX, FLAT_RGB, SLOPE_CLASSES, addOverlay, removeOverlay }
 import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
+import { rememberSaved, saveRange, savedRanges } from '../lib/offline.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
 import { downloadFile, exportObservation } from '../lib/report.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
@@ -188,7 +189,33 @@ function zoomToRange() {
   if (is3d.value) map.once('moveend', (e) => { if (!e.originalEvent) orbit() })
 }
 
-function openRange(f) { range.value = f; sheet.value = 'range' }
+function openRange(f) { range.value = f; sheet.value = 'range'; saveNote.value = '' }
+
+// "Save this range" for use with no signal (lib/offline.js): one range's elevation and map tiles,
+// kept by the service worker. The button shows the progress, then when it was last saved.
+const saved = ref(savedRanges())
+const saving = ref(null) // { id, done, total } while saving
+const saveNote = ref('')
+const savedInfo = computed(() => range.value && saved.value[range.value.properties.id])
+const fmtMB = (b) => `${(b / 1048576).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR', { maximumFractionDigits: 1 })} MB`
+const fmtDay = (ms) => new Date(ms).toLocaleDateString(lang.value === 'en' ? 'en-GB' : 'el-GR', { day: 'numeric', month: 'short' })
+async function saveThisRange() {
+  const f = range.value
+  const id = f.properties.id
+  if (!navigator.onLine) { saveNote.value = t('saveOffline'); return }
+  saveNote.value = ''
+  saving.value = { id, done: 0, total: 0 }
+  try {
+    // The street tiles' current address (OpenFreeMap changes it with each data update)
+    const vector = map.getSource('omt')?.tiles?.[0] || null
+    const r = await saveRange(f, vector, (done, total) => { saving.value = { id, done, total } })
+    if (r.failed) saveNote.value = `${t('saveFailed')} (${r.failed}/${r.tiles})`
+    else {
+      rememberSaved(id, { at: Date.now(), bytes: r.bytes })
+      saved.value = savedRanges()
+    }
+  } finally { saving.value = null }
+}
 
 // A report in full, in a sheet over the map (not a separate page). From a range's list, the sheet's
 // back arrow returns to that range.
@@ -561,6 +588,15 @@ async function newReport() {
       <p class="hint">{{ t('summitApprox') }} {{ range.properties.summit_m }} m · {{ range.properties.area_km2 }} km²</p>
       <p class="r-note"><Icon name="clock" size="16" />{{ t('noRatingYet') }} — {{ t('noRatingWhy') }}</p>
       <button class="btn-sm wide-sm r-gap" @click="zoomToRange"><Icon name="expand" size="16" />{{ t('zoomToRange') }}</button>
+      <button class="btn-sm wide-sm r-gap save-range" :disabled="!!saving" @click="saveThisRange">
+        <Icon name="download" size="16" />
+        <template v-if="saving?.id === range.properties.id">{{ t('saving') }} {{ saving.total ? Math.round((saving.done / saving.total) * 100) : 0 }}%</template>
+        <template v-else>{{ savedInfo ? t('saveAgain') : t('saveRange') }}</template>
+        <i v-if="saving?.id === range.properties.id" class="save-bar" :style="{ width: `${saving.total ? (saving.done / saving.total) * 100 : 0}%` }"></i>
+      </button>
+      <p v-if="saveNote" class="hint save-note">{{ saveNote }}</p>
+      <p v-else-if="savedInfo && !saving" class="hint">{{ t('savedOn') }} {{ fmtDay(savedInfo.at) }} · {{ fmtMB(savedInfo.bytes) }} · {{ t('savedWhat') }}</p>
+      <p v-else-if="!saving" class="hint">{{ t('saveRangeWhy') }}</p>
       <h2>{{ t('recentObs') }} ({{ t(period) }})</h2>
       <p v-if="!rangeObs().length" class="hint">{{ t('nothingHere') }}</p>
       <button v-for="o in rangeObs()" :key="o.id" type="button" class="card card-btn" @click="openObs(o)">

@@ -103,6 +103,8 @@ details summary { min-height: var(--tap); display: flex; align-items: center; cu
 .grid4 .toggle, .grid5 .toggle, .grid6 .toggle { padding: 4px; }
 fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .info { min-width: 36px; min-height: 36px; border: 0; background: transparent; color: var(--accent); font-size: var(--fs-md); }
+/* The pit's level of signs of instability (lib/signs.js), on the report */
+.obs-level { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); margin: 8px 0; }
 .test-label { font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-sm); color: var(--accent); margin: 8px 0; }
 .pit-table { width: 100%; border-collapse: collapse; }
 .pit-table td { border-bottom: 1px solid var(--line); padding: 8px 4px; }
@@ -526,6 +528,11 @@ a.acct-row { text-decoration: none; }
 .r-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .inline-icon { display: inline-block; vertical-align: -2px; }
 .wide-sm { width: 100%; margin-bottom: 4px; }
+/* Save this range: the progress fills the button from the left */
+.save-range { position: relative; overflow: hidden; }
+.save-range:disabled { opacity: 1; }
+.save-bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width .2s; }
+.save-note { color: var(--danger); }
 
 /* Report location map (O-21) */
 .locmap { position: relative; height: 230px; border-radius: 16px; overflow: hidden; margin: 4px 0 6px; }

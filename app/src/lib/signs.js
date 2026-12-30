@@ -1,6 +1,7 @@
 // Signs of instability from the stability tests (docs/sources/instability-thresholds.md, "Proposed
 // rules for the app"). Each fracture gets a level, and the drawings mark it at its depth, with no
-// text (the published report marks, it does not declare):
+// text (the published report marks, it does not declare). The layers with a sign carry a caution
+// mark (WarnMark.vue); the pit's one line of text is its level (signsLevel, below):
 //   2  a sign: ECTV; ECTP ≤ 22 taps; CT sudden (SC, SP) at ≤ 20 taps; PST End with the cut under half
 //      the column; RB1–RB3
 //   1  a weaker sign: ECTP 23–30; ECTN ≤ 10; CT sudden at 21–30 taps; CT ≤ 20 taps with no fracture
@@ -11,6 +12,8 @@
 // Winkler & Schweizer 2008 (CT); Gauthier 2007 via Ross & Jamieson 2012 (PST); Schweizer & Jamieson
 // 2007, 2010 (RB). Tests that did not fracture (ECTX, CTN, RB7) have no depth and no mark.
 // Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE.
+
+import { yellowFlags } from './profile.js'
 
 const TYPES = { ExtColumnTest: 'ECT', ComprTest: 'CT', RBlockTest: 'RB', PropSawTest: 'PST' }
 const CT_TAPS = { CTV: 0, CTE: 10, CTM: 20, CTH: 30 } // the highest tap count of each class
@@ -61,4 +64,48 @@ export function signsByDepth(results) {
     out.set(d, Math.max(out.get(d) ?? 0, testSign(x)))
   }
   return out
+}
+
+// Signs from the layers themselves (the threshold sum, lib/profile.js): a boundary with 5–6 of the
+// six critical properties is a sign, 4 a weaker one, put on the failure layer of that boundary.
+// Map layer (CAAML form) → { sign, count, flags, depth }, the highest count where a layer is the
+// failure layer of more than one boundary.
+export function structuralSigns(layers) {
+  const out = new Map()
+  for (const b of yellowFlags(layers || [])) {
+    const sign = b.count >= 5 ? 2 : b.count === 4 ? 1 : 0
+    if (!sign) continue
+    const prev = out.get(b.failure)
+    if (!prev || prev.count < b.count) out.set(b.failure, { sign, count: b.count, flags: b.flags, depth: b.depth })
+  }
+  return out
+}
+
+// Observed signs that, with a test sign, make "many" (report.js SIGNS)
+const SEEN = ['whumpf', 'cracks', 'recent_avalanches', 'remote_trigger']
+
+// The pit's level of signs of instability ("Proposed rules for the app", our scale, no source
+// defines it): 'none', 'few', 'several' or 'many'; null when there is nothing to judge (no test
+// result and no layer boundary that can be scored).
+//   few      only weaker signs, or signs from the layers alone (they over-warn: specificity 0.38,
+//            Winkler & Schweizer 2008, so on their own they never count for more)
+//   several  at least one sign from a test
+//   many     signs from two test types within 10 cm of each other, an ECTV or CTV, or a test sign
+//            with whumpfs, shooting cracks, recent avalanches or remote triggers seen
+// tests: form results (pit.tests through testResults) or CAAML stbTests; layers: CAAML layers.
+export function signsLevel({ tests = [], layers = [], seen = [] }) {
+  const fr = tests.filter((x) => x.code).map((x) => ({
+    type: TYPES[x.type] || x.type, code: x.code, depth: x.depth ?? x.depthTop ?? null, sign: testSign(x),
+  }))
+  const scored = yellowFlags(layers || []).length
+  if (!fr.length && !scored) return null
+  const marks = fr.filter((f) => f.sign === 2)
+  if (marks.length) {
+    const extreme = marks.some((m) => m.code === 'ECTV' || m.code === 'CTV')
+    const agree = marks.some((a) => marks.some((b) => a.type !== b.type && a.depth != null && b.depth != null
+      && Math.abs(a.depth - b.depth) <= 10))
+    return extreme || agree || (seen || []).some((s) => SEEN.includes(s)) ? 'many' : 'several'
+  }
+  if (fr.some((f) => f.sign === 1) || structuralSigns(layers).size) return 'few'
+  return 'none'
 }

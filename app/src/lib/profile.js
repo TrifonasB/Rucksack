@@ -44,7 +44,8 @@ export const FLAG_RULES = [
 // Unweighted sum of the six: 5–6 mostly unstable structure, 4 transitional (ibid., section 4.1)
 export const flagLevel = (n) => (n >= 5 ? 'critical' : n === 4 ? 'transitional' : 'ok')
 
-const size = (l) => l.grainSize?.avg ?? null
+// Crusts (MFcr, IF) without a grain size count as 1 mm (Jamieson & Schweizer 2005)
+const size = (l) => l.grainSize?.avg ?? (/^(MFcr|IF)/.test(l.grainFormPrimary || '') ? 1 : null)
 
 // One result per boundary between two layers. The failure layer is the softer of the two; with equal
 // hardness the one with larger grains; otherwise the lower one (ibid., section 3). A boundary is

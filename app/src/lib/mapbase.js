@@ -146,6 +146,13 @@ const RASTERS = {
     tiles: ['a', 'b', 'c'].map((s) => `https://${s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png`), maxzoom: 18,
     attribution: '<a href="https://www.cyclosm.org">CyclOSM</a> | © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   },
+  // Satellite with no key and no quota: Mapterhorn's imagery, Copernicus Sentinel-2 at 10 m
+  // (tilejson.json: 512 px WebP; tiles over Greece to z13, zoomed in past that). Blurrier than Esri up
+  // close, but enough to see forest, rock and snow cover (docs/sources/map-3d.md §3)
+  sentinel: {
+    tiles: ['https://tiles.mapterhorn.com/imagery/{z}/{x}/{y}.webp'], tileSize: 512, maxzoom: 13,
+    attribution: '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a> | Contains modified Copernicus Sentinel data',
+  },
 }
 
 // Esri World Imagery (sharp aerial photos, mostly summer). Needs an ArcGIS Location Platform API key
@@ -161,7 +168,8 @@ const ESRI_CACHE_DAYS = 7
 export const BASES = {
   relief: { short: ['Ανάγλυφο', 'Relief'], label: ['Ανάγλυφο (Rucksack)', 'Relief (Rucksack)'] },
   cyclosm: { short: ['Τοπογραφικός', 'Topo'], label: ['Τοπογραφικός (CyclOSM)', 'Topographic (CyclOSM)'] },
-  ...(ARCGIS_KEY ? { esri: { short: ['Δορυφόρος', 'Satellite'], label: ['Δορυφορικός (Esri)', 'Satellite (Esri)'] } } : {}),
+  sentinel: { short: ['Δορυφόρος', 'Satellite'], label: ['Δορυφορικός (Sentinel-2)', 'Satellite (Sentinel-2)'] },
+  ...(ARCGIS_KEY ? { esri: { short: ['Δορυφόρος HD', 'Satellite HD'], label: ['Δορυφορικός, υψηλή ανάλυση (Esri)', 'Satellite, high resolution (Esri)'] } } : {}),
 }
 
 // Thumbnails for the background picker, all of the same spot (Olympus) so they compare at a glance.
@@ -185,6 +193,10 @@ export async function baseThumbnail(key) {
       reliefThumb.catch(() => { reliefThumb = null })
     }
     return reliefThumb
+  }
+  if (key === 'sentinel') { // a 512 px tile at z11 covers the ground of a 256 px one at z12
+    const t = tileXY(11)
+    return `https://tiles.mapterhorn.com/imagery/11/${t.x}/${t.y}.webp`
   }
   const { x, y } = tileXY(12)
   if (key === 'cyclosm') return `https://a.tile-cyclosm.openstreetmap.fr/cyclosm/12/${x}/${y}.png`
@@ -212,7 +224,7 @@ function buildStyle(lang) {
   }
   const rasterLayers = []
   for (const [key, r] of Object.entries(RASTERS)) {
-    sources[`raster-${key}`] = { type: 'raster', tiles: r.tiles, tileSize: 256, maxzoom: r.maxzoom, attribution: r.attribution }
+    sources[`raster-${key}`] = { type: 'raster', tiles: r.tiles, tileSize: r.tileSize ?? 256, maxzoom: r.maxzoom, attribution: r.attribution }
     rasterLayers.push({ id: `raster-${key}`, type: 'raster', source: `raster-${key}`, metadata: { 'rk:group': key },
       layout: { visibility: 'none' } })
   }

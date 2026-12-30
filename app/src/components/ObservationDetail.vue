@@ -14,6 +14,8 @@ import { avalancheText, usesForecast } from '../lib/report.js'
 import ExportMenu from './ExportMenu.vue'
 import ShareButton from './ShareButton.vue'
 import { shortNotation, testSets } from '../lib/pit.js'
+import { signsLevel } from '../lib/signs.js'
+import WarnMark from './WarnMark.vue'
 
 const props = defineProps({ id: String, obs: Object, showMap: Boolean })
 const o = ref(props.obs || null)
@@ -37,6 +39,8 @@ const layers = computed(() => o.value?.pit?.snowProfileResults?.stratProfile?.la
 const tests = computed(() => o.value?.pit?.snowProfileResults?.stbTests || [])
 const temps = computed(() => o.value?.pit?.snowProfileResults?.tempProfile?.obs || [])
 const signs = computed(() => o.value?.signs || []) // ['none'] = looked and saw none (O-33)
+// The pit's level of signs of instability (lib/signs.js)
+const level = computed(() => (o.value?.pit ? signsLevel({ tests: tests.value, layers: layers.value, seen: signs.value }) : null))
 const opinion = computed(() => {
   const a = o.value?.assessment
   if (!a) return ''
@@ -121,6 +125,8 @@ function weatherText(w) {
         <h2 class="obs-h"><Icon name="test" size="16" />{{ t('tests') }}</h2>
         <p v-for="g in testSets(tests)" :key="g.n" class="test-label">{{ g.n }}. {{ g.type }}: {{ g.results.map(shortNotation).join(', ') }}</p>
       </template>
+      <p v-if="level" class="obs-level"><WarnMark v-if="level !== 'none'" :level="level === 'few' ? 1 : 2" size="16" />
+        {{ t('lvlHead') }}: <b>{{ t(`lvl_${level}`) }}</b></p>
       <!-- With layers the temperatures are drawn in the chart; without, listed -->
       <template v-if="temps.length && !layers.length">
         <h2 class="obs-h"><Icon name="thermo" size="16" />{{ t('temps') }}</h2>

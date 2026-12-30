@@ -22,7 +22,9 @@ import { t } from '../lib/i18n.js'
 
   <h2>{{ t('creditsBackgrounds') }}</h2>
   <p><a href="https://www.cyclosm.org">CyclOSM</a> (topographic background), © OpenStreetMap contributors.</p>
-  <p>Satellite: Source: Esri, Vantor, GeoEye, Earthstar Geographics, CNES/Airbus DS, USDA, USGS, AeroGRID, IGN, and the
+  <p>Satellite (Sentinel-2): imagery tiles by <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Contains
+    modified Copernicus Sentinel data.</p>
+  <p>Satellite, high resolution: Source: Esri, Vantor, GeoEye, Earthstar Geographics, CNES/Airbus DS, USDA, USGS, AeroGRID, IGN, and the
     GIS User Community. Powered by <a href="https://www.esri.com">Esri</a>.</p>
 
   <h2>{{ t('creditsSoftware') }}</h2>
