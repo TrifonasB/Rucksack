@@ -915,6 +915,12 @@ Read:
 - **Second look:** the chosen variant on 2025-26 (seen data), same regions, reported, not judged. The Greek wind-slab bulletin days (tests 7-7c) follow as a separate check.
 - The result goes to the Greek forecast's owner; `gr_forecast.py` is not changed from here.
 
+**Result (2026-12-31, 2024-25, scored once; `runs/eu/wind-fit.md`): no variant meets all three criteria, so no threshold is proposed.**
+- **Labels:** only Spain (729 wind-slab days of 1,835) and Slovenia (328 of 411) name wind slab on the band. France (1,654 bulletin days), Andorra (453) and Romania (755) never do, which is unlikely for real bulletins. It points to a gap in how their problems were read (to be checked in `eu_bulletins.py`; the headline scores use the danger levels and are not affected). The scoring rests on Spain and Slovenia.
+- **Which days: weak.** Every variant fires on wind-slab days only about 1.5 times as often as on other days: at 7.7 m/s / 3 h / 72 h, 47 % against 31 %; at 10 m/s / 6 h / 72 h, 32 % against 19 % (the only variant within criterion 2, but far from criterion 1); with snow from the 7 days before, 52-67 % against 35-49 %. No threshold separates wind-slab days from other days: on most snowy days some wind blows above it.
+- **Which slopes: strong.** On wind-slab days with named aspects, the rule fires on the named aspects 6-12 times as often as on the others (7.7 m/s: 26 against 4 %; 12.5 m/s: 14 against 1 %). The free-air wind's direction puts the lee slopes in the right place.
+- **Reading:** with the free-air wind, M4 is a sound pointer to *which slopes* are loaded once snow and wind come together, not a test of *whether* a day has a wind-slab problem. Raising the threshold trades catch for quiet days almost one for one. Nothing here is a tuned choice; any threshold picked from this table would be post-hoc and need new labels.
+
 ### Rule sets to compare (fixed 2026-12-30, user: "find the best rule set", before any of the new sets is scored)
 
 Every set is scored the same way: a region-day is flagged when any rule of the set fires on any slope-point in any setup, judged by the final rule (level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+). The best set is the one that passes; if none passes, the one with the highest level-3+ rate whose level-1 rate is no higher, and the reverse (as the go / no-go). Tuning scores are 2021-24 without the Apennines (holdout A); 2025-26 is reported as a second look, labelled "seen"; holdouts A and B are scored once at the end.
