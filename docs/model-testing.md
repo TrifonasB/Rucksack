@@ -958,6 +958,21 @@ Read:
 - **Limits:** built on one season (2024-25, in-sample there) and judged on seen data (2025-26); whichever variant, the table misses about one level-3+ day in five.
 - **Reference row (added after the result, at the app session's request; not used for the choice):** plain gr-v1, M4 on the 10 m wind, wind slab in the level, the 10 m table: 20.2 % of level-3+ days missed, 23.6 % over-warned, 61.6 % exact, 98.0 % within one. M4 (any setup and slope) on wind-slab region-days against the others: 10 m wind 12.0 against 12.3 % (2024-25) and 17.5 against 11.5 % (2025-26); free-air wind 51.7 against 41.0 % and 56.8 against 36.2 %.
 
+### 10 m against free-air wind by country (2026-12-31, descriptive, for the user via the app session)
+
+M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind slab (tuning regions, Apennines, unseen regions); [script](../trial/eu_wind_table.py), `runs/eu/wind-table.md`. Pooled (Spain, Slovenia, Italy):
+
+| Season | Wind | Wind-slab days | Other snow days | Named vs other aspects | Level 2025-26: missed / over-warned / exact |
+|---|---|---|---|---|---|
+| 2024-25 | 10 m | 3 % | 2 % | 1 vs 0 % | - |
+| 2024-25 | free air | 48 % | 72 % | 26 vs 4 % | - |
+| 2025-26 | 10 m | 4 % | 1 % | 1 vs 0 % | 23.8 / 29.4 / 50.2 % |
+| 2025-26 | free air | 57 % | 77 % | 25 vs 7 % | 22.0 / 35.6 / 49.1 % |
+
+- **On snow days the free-air M4 fires on most of them, wind-slab named or not** (other snow days ≥ 5 mm in 72 h: 56-87 % by country, at or above its rate on wind-slab days). Wind-slab days include days without new snow, where M4 can't fire, so column 1 is lower than it would be on snow days alone. On the 10 m wind M4 hardly fires at all (0-6 %).
+- **Direction holds in every country with aspects:** Spain 28 vs 5-11 %, Slovenia 21-24 vs 4-6 %, Italy (2025-26, IT-57 and the unseen MeteoMont regions) 29 vs 19 %, the weakest.
+- **Level:** with the free-air M4 in the level, 1-2.4 points fewer level-3+ days are missed in each country (all: 23.8 → 22.0 %) and 3-8 points more level 1-2 days are over-warned (all: 29.4 → 35.6 %).
+
 ### Wind loading on weak layers, V1 and V2 (method fixed 2026-12-31, user via the app session, before any scoring)
 
 **Why:** the free-air wind places the loaded slopes well but can't pick the days. Two ways to let it act only where it meets a weak layer. Same data and table method as "Wind slab in the level table" (built on 2024-25, judged on 2025-26, the tuning regions whose bulletins name wind slab, by country: Spain, Slovenia; Italy only where profiles exist), against plain gr-v1 (10 m wind) and (0) (free-air M4 alone in the level).
