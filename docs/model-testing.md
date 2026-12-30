@@ -956,6 +956,7 @@ Read:
 - **(c) equals (b):** new snow (M5, ≥ 30 cm in 72 h) and the free-air M4 are almost never both agreed by two setups on the same day, so "only with new snow" removes nearly all wind-slab cells.
 - **Today's forecast (0) is not running high against the rebuilt table:** it misses and over-warns about as much as (a). The 10 m table's fallback ("one more agreed problem" → 3) already gives wind-slab days a 3.
 - **Limits:** built on one season (2024-25, in-sample there) and judged on seen data (2025-26); whichever variant, the table misses about one level-3+ day in five.
+- **Reference row (added after the result, at the app session's request; not used for the choice):** plain gr-v1, M4 on the 10 m wind, wind slab in the level, the 10 m table: 20.2 % of level-3+ days missed, 23.6 % over-warned, 61.6 % exact, 98.0 % within one. M4 (any setup and slope) on wind-slab region-days against the others: 10 m wind 12.0 against 12.3 % (2024-25) and 17.5 against 11.5 % (2025-26); free-air wind 51.7 against 41.0 % and 56.8 against 36.2 %.
 
 ### Rule sets to compare (fixed 2026-12-30, user: "find the best rule set", before any of the new sets is scored)
 

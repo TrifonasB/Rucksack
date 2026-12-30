@@ -132,7 +132,14 @@ def region_days(season: int, model_dir: str | None):
                 if ws:
                     d["wind_slab"] = ws
                 return cell_key(d)
-            yield lv, {"old": key(n["old"]), "a": key(n["free"]), "b": key(0), "c": key(n["free_ns"])}
+            named = any(t == "wind_slab" and es_in_band(p["elevations"], lo, up) for t, lo, up, *_x in entry["problems"])
+            yield lv, {"old": key(n["old"]), "a": key(n["free"]), "b": key(0), "c": key(n["free_ns"]),
+                       "_ws": (named, n["old"] > 0, n["free"] > 0)}
+
+
+def es_in_band(elevations: list, lo, up) -> bool:
+    from eu_score import in_band
+    return any(in_band(z, lo, up) for z in elevations)
 
 
 def measure(pairs: list) -> dict:
@@ -173,6 +180,19 @@ def main() -> int:
     low = min(res[v][1]["missed"] for v in "abc")
     pick = [v for v in "bca" if res[v][1]["missed"] <= low + 1.0]
     best = max(pick, key=lambda v: (round(res[v][1]["exact"], 1), -"bca".index(v)))
+    # Reference row (added 2026-12-31 after the result, at the app session's request; not used for the
+    # choice): plain gr-v1, M4 on the 10 m wind, wind slab in the level, the 10 m table read with 10 m keys.
+    g = measure([(lv, estimate(tables["0"], k["old"])) for lv, k in j_days])
+    gb = measure([(lv, estimate(tables["0"], k["old"])) for lv, k in b_days])
+    lines.append(f"| (ref) plain gr-v1: 10 m M4, 10 m table | {g['missed']:.1f} % (of {g['n3']}) | {g['over']:.1f} % | "
+                 f"{g['exact']:.1f} % | {g['near']:.1f} % | {gb['missed']:.1f} / {gb['over']:.1f} / {gb['exact']:.1f} % |")
+    lines += ["", "M4 (any setup, any slope) on region-days whose bulletin names wind slab on the bands, against the others:"]
+    for lab, days in (("2024-25", b_days), ("2025-26", j_days)):
+        ws = [k["_ws"] for _lv, k in days if k["_ws"][0]]
+        ot = [k["_ws"] for _lv, k in days if not k["_ws"][0]]
+        pc = lambda xs, i: 100 * sum(x[i] for x in xs) / max(1, len(xs))  # noqa: E731
+        lines.append(f"- {lab}: 10 m wind {pc(ws, 1):.1f} % of {len(ws)} wind-slab days against {pc(ot, 1):.1f} % of "
+                     f"{len(ot)} others; free-air wind {pc(ws, 2):.1f} % against {pc(ot, 2):.1f} %")
     lines += ["", f"**Chosen (fixed rule): {names[best]}.**", "",
               "Cells of each table (level, built on 2024-25):"]
     for v in VARIANTS[1:]:
