@@ -271,7 +271,7 @@ const T = {
   noRatingYet: ['Χωρίς εκτίμηση ακόμα', 'No rating yet'],
   noDangerYet: ['Χωρίς εκτίμηση κινδύνου ακόμα — πατήστε μια οροσειρά', 'No danger rating yet — tap a range'],
   noRatingWhy: ['το μοντέλο κινδύνου δοκιμάζεται ακόμα.', 'the danger model is still being tested.'],
-  zoomToRange: ['Εστίαση στην οροσειρά', 'Zoom to range'],
+  zoomToRange: ['Εστίαση στην ψηλότερη κορυφή', 'Zoom to the highest peak'],
   recentObs: ['Πρόσφατες παρατηρήσεις', 'Recent observations'],
   summitApprox: ['Κορυφή περίπου', 'Summit about'],
   outlineDraft: ['Τα όρια είναι πρόχειρα (έδαφος πάνω από 1.200 μ. γύρω από την κορυφή) και θα διορθωθούν.', 'Outlines are a draft (ground above 1,200 m around the summit) and will be corrected.'],

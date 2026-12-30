@@ -296,7 +296,8 @@ def main() -> int:
         features.append({
             "type": "Feature",
             "properties": {"id": rid, "name_el": el, "name_en": en, "threshold_m": THRESHOLD_M,
-                           "summit_m": round(top), "area_km2": round(km2), "draft": True,
+                           "summit_m": round(top), "summit": [round(slon, 5), round(slat, 5)],
+                           "area_km2": round(km2), "draft": True,
                            "model": i < MODEL_RANGES, "label": [round(lp.x, 5), round(lp.y, 5)]},
             "geometry": mapping(shape),
         })

@@ -177,9 +177,13 @@ const observations = ref([])
 const range = ref(null) // selected range feature
 const rangeObs = () => (range.value ? observations.value.filter((o) => inRange(range.value, Number(o.lat), Number(o.lon))) : [])
 
-// In 3D the camera then turns slowly around the range until the observer touches the map
+// A close-up around the range's highest peak (author, 2026-12-30); in 3D the camera then turns slowly
+// around the peak until the observer touches the map. Older outline files have no summit: whole range.
+const PEAK_ZOOM = 13
 function zoomToRange() {
-  map.fitBounds(featureBounds(range.value), { padding: 20, ...(is3d.value ? { pitch: 55 } : {}) })
+  const peak = range.value.properties.summit
+  if (peak) map.flyTo({ center: peak, zoom: PEAK_ZOOM, ...(is3d.value ? { pitch: 55 } : {}), duration: 2000 })
+  else map.fitBounds(featureBounds(range.value), { padding: 20, ...(is3d.value ? { pitch: 55 } : {}) })
   sheet.value = null
   if (is3d.value) map.once('moveend', (e) => { if (!e.originalEvent) orbit() })
 }
