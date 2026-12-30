@@ -338,16 +338,22 @@ export function createMap(container, { center = GREECE, zoom = START_ZOOM, lang 
 }
 
 // 3D: on the main map (off by default, remembered on this phone) and in the location picker's full
-// screen view (not remembered). Relief is lifted ×1.4 when a whole range is in view and ×1.2 from
-// zoom 13, so mountains stand out close up too (author, 2026-12-30). Heights read from the 3D map include the lift, so
-// never use them for a report (terrain.js gives a report's elevation).
+// screen view (not remembered). Relief is lifted by one fixed amount, so mountains stand out (author,
+// 2026-12-30). It used to ease from ×1.4 to ×1.2 with zoom, but each change made MapLibre rebuild the
+// whole 3D surface mid-gesture (flicker, jumping layers, black frames), so it is set once. Heights read
+// from the 3D map include the lift, so never use them for a report (terrain.js gives a report's elevation).
 //
-// Weak phones (Save-Data on, or fewer than 4 cores or 4 GB memory, where the browser says so) start
-// light: a coarser surface (elevation tiles to zoom 10) drawn at pixel ratio 1. Once that has loaded
-// and the map has rested a moment, the full surface and sharpness are added, the way meteo.gr's lite
-// mode works but stepping up instead of staying down.
+// 3D draws the map into textures before draping it, so it is drawn at pixel ratio 2 at most (as
+// meteo.gr does): on a density-3 phone that more than halves the graphics memory, which otherwise runs
+// out and the browser drops the map (a black screen). 2D keeps the phone's full sharpness.
+//
+// Weak phones (Save-Data on, or fewer than 4 cores or 4 GB memory, where the browser says so) get a
+// light 3D for the whole session: a coarser surface (elevation tiles to zoom 10) at pixel ratio 1,
+// true height, no sky or haze.
 const PITCH_3D = 50
 const MAX_PITCH_3D = 60
+export const TERRAIN_LIFT = 1.3
+const MAX_RATIO_3D = 2
 // A pale sky over the horizon, and haze on far ground when a whole range is in view; both fade out
 // by zoom 12, so close-up terrain stays clear. Seen only when the map is tilted.
 const SKY = {
@@ -355,10 +361,6 @@ const SKY = {
   'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7,
   'fog-ground-blend': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 12, 1],
   'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 10, 1, 12, 0],
-}
-export function exaggerationAt(z) {
-  const k = Math.min(1, Math.max(0, (z - 10) / 3))
-  return Math.round((1.4 - 0.2 * k) * 10) / 10 // 1.4 up to zoom 10, 1.2 from zoom 13 (author, 2026-12-30)
 }
 export function stored3d() {
   try { return localStorage.getItem('map3d') === '1' } catch { return false }
@@ -373,40 +375,25 @@ export function weakDevice() {
 export function setMap3d(map, on, { remember = true, light = weakDevice() } = {}) {
   if (remember) try { localStorage.setItem('map3d', on ? '1' : '0') } catch { /* private mode */ }
   map.getContainer().classList.toggle('map-3d', on)
-  if (map._rkLift) map.off('zoomend', map._rkLift)
+  const was3d = !!map._rkLift
   map._rkLift = null
-  clearTimeout(map._rkStepUp)
-  if (map._rkStepUpFn) { map.off('idle', map._rkStepUpFn); map._rkStepUpFn = null }
   stopOrbit(map)
-  if (map._rkRatio) { map.setPixelRatio(map._rkRatio); map._rkRatio = null }
+  if (on && !was3d) map._rkFullRatio = map.getPixelRatio() // the 2D sharpness, given back when 3D ends
+  const full = map._rkFullRatio ?? map.getPixelRatio()
+  const ratio3d = Math.min(full, MAX_RATIO_3D)
   if (on) {
-    map._rkSource = light ? 'terrain-light' : 'terrain'
-    if (light) { map._rkRatio = map.getPixelRatio(); map.setPixelRatio(1) }
-    // Re-set the terrain only when the lift or the surface changes (it reuses the loaded tiles)
-    const lift = () => {
-      const e = exaggerationAt(map.getZoom())
-      const cur = map.getTerrain()
-      if (cur?.exaggeration !== e || cur?.source !== map._rkSource) map.setTerrain({ source: map._rkSource, exaggeration: e })
-    }
-    lift()
-    map._rkLift = lift
+    // The terrain is set here once and never changed while in use
+    map._rkLift = true
     if (light) {
-      // Step up once the light surface has loaded and the map rests for 2 s (restarted by any move)
-      const stepUp = () => {
-        clearTimeout(map._rkStepUp)
-        map._rkStepUp = setTimeout(() => {
-          if (map._rkLift !== lift || map.isMoving()) return // moving: wait for the next rest
-          map.off('idle', stepUp)
-          map._rkSource = 'terrain'
-          if (map._rkRatio) { map.setPixelRatio(map._rkRatio); map._rkRatio = null }
-          lift()
-        }, 2000)
-      }
-      map.on('idle', stepUp)
-      map._rkStepUpFn = stepUp
+      // Weak phones stay light for the whole session: nothing is rebuilt while in use, and the extras
+      // (lift, sky and haze) are left out (author, 2026-12-30: they are nice to have, not function)
+      map.setPixelRatio(1)
+      map.setTerrain({ source: 'terrain-light', exaggeration: 1 })
+    } else {
+      if (map.getPixelRatio() !== ratio3d) map.setPixelRatio(ratio3d)
+      map.setTerrain({ source: 'terrain', exaggeration: TERRAIN_LIFT })
+      map.setSky(SKY)
     }
-    map.setSky(SKY)
-    map.on('zoomend', lift)
     map.setMaxPitch(MAX_PITCH_3D)
     // Tilt with two fingers dragged up or down; turn with two fingers (or right-drag on a computer)
     map.dragRotate.enable()
@@ -415,6 +402,8 @@ export function setMap3d(map, on, { remember = true, light = weakDevice() } = {}
     map.easeTo({ pitch: PITCH_3D, duration: 800 })
   } else {
     map.setTerrain(null)
+    if (map._rkFullRatio && map.getPixelRatio() !== map._rkFullRatio) map.setPixelRatio(map._rkFullRatio)
+    map._rkFullRatio = null
     map.dragRotate.disable()
     map.touchZoomRotate.disableRotation()
     map.keyboard.disableRotation()
