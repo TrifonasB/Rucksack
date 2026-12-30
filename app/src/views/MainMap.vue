@@ -180,18 +180,53 @@ const observations = ref([])
 const range = ref(null) // selected range feature
 const rangeObs = () => (range.value ? observations.value.filter((o) => inRange(range.value, Number(o.lat), Number(o.lon))) : [])
 
-// A close-up around the range's highest peak (author, 2026-12-30); in 3D the camera then turns slowly
-// around the peak until the observer touches the map. Older outline files have no summit: whole range.
+// Focusing a range (author, 2026-12-30): straight to the 3D view around its highest peak, the camera
+// turning slowly until the observer touches the map, with the range panel as a drawer at the bottom,
+// pulled down to its first lines. 3D is turned on for the visit only (not remembered): a 2D choice
+// stays the default. Older outline files have no summit: the whole range.
 const PEAK_ZOOM = 13
-function zoomToRange() {
+const PEEK_PX = 104 // the pulled-down drawer's height, kept clear at the bottom of the view
+const rangeOpen = ref(false) // the drawer pulled up
+function focusRange() {
+  if (!is3d.value) { is3d.value = true; setMap3d(map, true, { remember: false, tilt: 0 }); label3d() }
+  rangeOpen.value = false
   const peak = range.value.properties.summit
-  if (peak) map.flyTo({ center: peak, zoom: PEAK_ZOOM, ...(is3d.value ? { pitch: 55 } : {}), duration: 2000 })
-  else map.fitBounds(featureBounds(range.value), { padding: 20, ...(is3d.value ? { pitch: 55 } : {}) })
-  sheet.value = null
-  if (is3d.value) map.once('moveend', (e) => { if (!e.originalEvent) orbit() })
+  const padding = { top: 40, bottom: PEEK_PX, left: 20, right: 20 }
+  if (peak) map.flyTo({ center: peak, zoom: PEAK_ZOOM, pitch: 55, padding, duration: 2200 })
+  else map.fitBounds(featureBounds(range.value), { padding, pitch: 55 })
+  map.once('moveend', (e) => { if (!e.originalEvent) orbit() })
 }
 
-function openRange(f) { range.value = f; sheet.value = 'range'; saveNote.value = ''; fcDay.value = 0 }
+function openRange(f) {
+  range.value = f; sheet.value = 'range'; saveNote.value = ''; fcDay.value = 0
+  focusRange()
+}
+// The drawer: a tap on its head toggles it, a swipe up or down pulls it
+let swipeY = null
+function drawerTouchStart(e) { swipeY = e.touches[0].clientY }
+function drawerTouchEnd(e) {
+  if (swipeY == null) return
+  const dy = e.changedTouches[0].clientY - swipeY
+  swipeY = null
+  if (dy < -30) rangeOpen.value = true
+  else if (dy > 30) rangeOpen.value = false
+}
+function closeRange() { sheet.value = null }
+// Leaving the range (closed, or another panel opened): the view's bottom margin goes back to none
+watch(() => sheet.value, (s) => {
+  if (s === 'range' || s === 'obs') return
+  rangeOpen.value = false
+  if (map && map.getPadding().bottom) map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 })
+})
+
+// The range under the view's centre, offered as a chip while no panel is open: zoomed in, the labels
+// give way to the reports, so the range stays one tap away (author, 2026-12-30)
+const hereRange = ref(null)
+function updateHere() {
+  if (!map || !rangeFeatures.length || map.getZoom() < 8) { hereRange.value = null; return }
+  const c = map.getCenter()
+  hereRange.value = rangeFeatures.find((f) => inRange(f, c.lat, c.lng)) || null
+}
 
 // "Save this range" for use with no signal (lib/offline.js): one range's elevation and map tiles,
 // kept by the service worker. The button shows the progress, then when it was last saved.
@@ -259,6 +294,7 @@ function applyRangeOpacity() {
   if (map?.getLayer('ranges-fill')) map.setPaintProperty('ranges-fill', 'fill-opacity', rangeOpacity(anyOverlay() ? 0.3 : 1))
 }
 let rangeFeatures = []
+let mapClickBound = false
 
 function pillImage() {
   // 40×40 px at pixel ratio 2: a rounded dark pill that stretches around the text
@@ -300,6 +336,17 @@ async function drawRanges() {
       const hit = e.features?.[0]
       if (hit) openRange(rangeFeatures[hit.properties.i])
     })
+    // A tap on the map: pulls an open range drawer down; zoomed out, a tap inside a range focuses it
+    // (its label may have given way to another one)
+    if (!mapClickBound) map.on('click', (e) => { // once: drawRanges runs again on each background change
+      if (map.getLayer('ranges-label') && map.queryRenderedFeatures(e.point, { layers: ['ranges-label'] }).length) return
+      if (sheet.value === 'range' && rangeOpen.value) { rangeOpen.value = false; return }
+      if (map.getZoom() >= 11) return
+      const f = rangeFeatures.find((r) => inRange(r, e.lngLat.lat, e.lngLat.lng))
+      if (f) openRange(f)
+    })
+    mapClickBound = true
+    updateHere()
     map.on('mouseenter', 'ranges-label', () => { map.getCanvas().style.cursor = 'pointer' })
     map.on('mouseleave', 'ranges-label', () => { map.getCanvas().style.cursor = '' })
     drawForecast()
@@ -414,6 +461,7 @@ onMounted(async () => {
     onRemove() {},
   }, 'bottom-right')
   map.on('zoomend', () => { zoom.value = map.getZoom(); updatePins() })
+  map.on('moveend', updateHere)
   map.on('style.load', () => {
     map.addSource('blur', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
     map.addLayer({ id: 'blur-fill', type: 'fill', source: 'blur', paint: { 'fill-color': '#ffcc33', 'fill-opacity': 0.08 } })
@@ -557,7 +605,13 @@ async function newReport() {
 
     <button class="fab" @click="newReport"><Icon name="plus" size="20" /><span>{{ t('newReport') }}</span></button>
 
-    <div v-if="sheet" class="sheet-backdrop" @click="sheet = null"></div>
+    <!-- The range under the view, one tap away while no panel is open -->
+    <button v-if="hereRange && !sheet" type="button" class="here-chip" @click="openRange(hereRange)">
+      <Icon name="mountain" size="16" />{{ rangeName(hereRange, lang) }}<Icon name="chevronUp" size="16" />
+    </button>
+
+    <!-- The range drawer keeps the map in use: no dark backdrop -->
+    <div v-if="sheet && sheet !== 'range'" class="sheet-backdrop" @click="sheet = null"></div>
     <div v-if="sheet === 'layers'" class="sheet layers-sheet">
       <!-- Background: one row of thumbnails with a short name; the full name is the tooltip -->
       <div class="base-row" role="radiogroup" :aria-label="t('mapLayers')">
@@ -630,9 +684,18 @@ async function newReport() {
       <p class="hint">{{ t('ovNote') }}</p>
     </div>
 
-    <div v-if="sheet === 'range' && range" class="sheet">
-      <h1>{{ rangeName(range, lang) }}</h1>
-      <p class="hint">{{ t('summitApprox') }} {{ range.properties.summit_m }} m · {{ range.properties.area_km2 }} km²</p>
+    <div v-if="sheet === 'range' && range" :class="['sheet', 'range-drawer', { peek: !rangeOpen }]">
+      <div class="drawer-top" @touchstart.passive="drawerTouchStart" @touchend="drawerTouchEnd">
+        <button type="button" class="drawer-pull" :aria-expanded="rangeOpen" :aria-label="rangeOpen ? t('showLess') : t('showMore')"
+          @click="rangeOpen = !rangeOpen"><span class="sheet-grab"></span></button>
+        <div class="drawer-title" @click="rangeOpen = !rangeOpen">
+          <h1>{{ rangeName(range, lang) }}</h1>
+          <p class="hint">{{ t('summitApprox') }} {{ range.properties.summit_m }} m · {{ range.properties.area_km2 }} km²
+            <template v-if="forecastOf(range)"> · <span v-for="row in bandRows(forecastOf(range))" :key="row.k"
+              :class="['fc-level', 'fc-mini', { low: row.b.confidence === 'low' }]" :style="{ '--lvl': DANGER_COLORS[row.b.danger] }">{{ row.b.danger }}</span></template></p>
+        </div>
+        <button class="icon-btn" :aria-label="t('close')" @click="closeRange"><Icon name="close" /></button>
+      </div>
       <!-- The forecast under test (signed-in testers): two bands, the problems on 4 aspects -->
       <section v-if="forecastOf(range)" class="fc-block">
         <p class="fc-test"><Icon name="alert" size="14" />{{ t('fcUnderTest') }}</p>
@@ -665,7 +728,7 @@ async function newReport() {
       <p v-else class="r-note"><Icon name="clock" size="16" />{{ t('noRatingYet') }} — {{ t('noRatingWhy') }}</p>
       <router-link v-if="session && range.properties.model" :to="`/snowpack/${range.properties.id}`" class="btn-sm wide-sm r-gap">
         <Icon name="pit" size="16" />{{ t('expectedSnowpack') }}</router-link>
-      <button class="btn-sm wide-sm r-gap" @click="zoomToRange"><Icon name="expand" size="16" />{{ t('zoomToRange') }}</button>
+      <button class="btn-sm wide-sm r-gap" @click="focusRange"><Icon name="expand" size="16" />{{ t('zoomToRange') }}</button>
       <button class="btn-sm wide-sm r-gap save-range" :disabled="!!saving" @click="saveThisRange">
         <Icon name="download" size="16" />
         <template v-if="saving?.id === range.properties.id">{{ t('saving') }} {{ saving.total ? Math.round((saving.done / saving.total) * 100) : 0 }}%</template>

@@ -10,9 +10,12 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
 - a published pit beside the model point of its band, nearest aspect and day (mock-up 3.4);
 - the daily evaluation log (`forecast_checks`, migration 0013; `gr_forecast.py check`): each night the
   last 7 days' forecasts, leads 0–3, beside the reports in each range and band: expert-opinion levels
-  and problems, reports with signs of instability or avalanches, pits. `bulletin_level` is typed in by
-  hand from the Avalanche Safety in Greece bulletin; the job never overwrites it. The log prints the
-  model's level against the median expert opinion per lead.
+  and problems, reports with signs of instability or avalanches, pits. The log prints the model's
+  level against the median expert opinion per lead.
+  - **The testers' reports are the benchmark** (author, 2026-12-30). The Avalanche Safety in Greece
+    bulletins are general notes on the whole country: few, with no per-range detail. So they are a
+    rough check only. `bulletin_level` is optional, for the odd day a bulletin is specific to a range;
+    the job never overwrites it.
 
 Not yet done: the restart test of section 4.
 
@@ -90,7 +93,7 @@ Not yet done: the restart test of section 4.
 5. **Writer.** One `forecasts` row per range: `bands` as in migration 0011, `model` naming the frozen setup and the run date. Valid from 06:00 local to the next day's 06:00.
 6. **Log.** Every run's signals kept on disk, as D-14 requires ("what Rucksack said each day, with the rules version"). Profiles xz-compressed, as now.
 7. **App change** (A1 only): a band may have problems and no level; the map's neutral "can't be ruled out" tint; wording from model-testing.md ("its silence is the informative part").
-8. **First week:** run daily, compare with Avalanche Safety in Greece bulletins and the resort reports (D-15). Nothing changes in the rules from it (D-26: changes go through a test).
+8. **First week:** run daily, compare with the testers' reports (`forecast_checks`), with the resort reports (D-15) and, roughly, the national Avalanche Safety in Greece notes. Nothing changes in the rules from it (D-26: changes go through a test).
 
 ## 3. The level estimate (v0), improved as we go
 
