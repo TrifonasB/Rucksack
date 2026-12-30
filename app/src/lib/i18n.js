@@ -293,6 +293,7 @@ const T = {
   noRatingWhy: ['το μοντέλο κινδύνου δοκιμάζεται ακόμα.', 'the danger model is still being tested.'],
   zoomToRange: ['Πίσω στην ψηλότερη κορυφή', 'Back to the highest peak'],
   showMore: ['Περισσότερα', 'Show more'], showLess: ['Λιγότερα', 'Show less'],
+  goToRange: ['Μετάβαση:', 'Go to'],
   recentObs: ['Πρόσφατες παρατηρήσεις', 'Recent observations'],
   summitApprox: ['Κορυφή περίπου', 'Summit about'],
   outlineDraft: ['Τα όρια είναι πρόχειρα (έδαφος πάνω από 1.200 μ. γύρω από την κορυφή) και θα διορθωθούν.', 'Outlines are a draft (ground above 1,200 m around the summit) and will be corrected.'],

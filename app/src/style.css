@@ -168,7 +168,9 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .here-chip { position: absolute; z-index: 1000; left: 50%; transform: translateX(-50%); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 56px);
   display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 19px;
   border: 1px solid var(--line); background: rgba(11, 29, 46, .9); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600;
-  cursor: pointer; max-width: calc(100% - 120px); white-space: nowrap; }
+  cursor: pointer; max-width: calc(100% - 120px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Over the pulled-down range drawer (104 px), above the map's own controls' row */
+.here-chip.over-drawer { z-index: 1300; bottom: 116px; border-color: var(--accent); }
 /* A report in full, over the map or the review list */
 .obs-sheet { max-height: 85vh; padding-top: 6px; }
 .sheet-fixed, .sheet-backdrop.sheet-fixed { position: fixed; }

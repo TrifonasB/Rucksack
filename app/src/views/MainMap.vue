@@ -605,9 +605,11 @@ async function newReport() {
 
     <button class="fab" @click="newReport"><Icon name="plus" size="20" /><span>{{ t('newReport') }}</span></button>
 
-    <!-- The range under the view, one tap away while no panel is open -->
-    <button v-if="hereRange && !sheet" type="button" class="here-chip" @click="openRange(hereRange)">
-      <Icon name="mountain" size="16" />{{ rangeName(hereRange, lang) }}<Icon name="chevronUp" size="16" />
+    <!-- The range under the view, one tap away: while no panel is open, and over the pulled-down drawer
+         once the map has been moved to another range (author, 2026-12-30) -->
+    <button v-if="hereRange && (!sheet || (sheet === 'range' && !rangeOpen && hereRange !== range))" type="button"
+      :class="['here-chip', { 'over-drawer': sheet === 'range' }]" @click="openRange(hereRange)">
+      <Icon name="mountain" size="16" /><template v-if="sheet === 'range'">{{ t('goToRange') }}&nbsp;</template>{{ rangeName(hereRange, lang) }}<Icon name="chevronUp" size="16" />
     </button>
 
     <!-- The range drawer keeps the map in use: no dark backdrop -->
