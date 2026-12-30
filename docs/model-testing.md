@@ -903,6 +903,18 @@ Read:
 - **M4 with the free-air wind, unchanged 7.7 m/s:** fires on 29-48 % of the days whose bulletin names wind slab, but on 38-66 % of the other snow days (10 m: 0 % and 5-8 %). It wakes up, but fires on most snow days and is not selective. (In this sample only Slovenia's bulletins name wind slab on snow days, so the selectivity rests on them.)
 - **Not measured:** the effect on SNOWPACK's snowpack (new-snow density, settling, slab structure) and on AVAPRO's wind-slab problem, which reads SNOWPACK's wind transport. Feeding free-air wind as `VW` would also overstate the turbulent fluxes on sheltered slopes; the drift-only column `VW_DRIFT`, as in tests 7b-7c, is the cleaner way.
 
+### Wind-slab threshold for the free-air wind (method fixed 2026-12-31, user: "fix the threshold now", before any variant is scored)
+
+**Why:** the Greek forecast now reads the free-air wind (ECMWF IFS 0.25°, 850-700 hPa at the point's height) but keeps M4's 7.7 m/s, set for the 10 m wind, so its wind-slab rule fires on almost every snowfall. The first check of the free-air-wind round; weather only, no SNOWPACK, so the 2021-24 rerun is untouched. [Script](../trial/eu_wind_fit.py), output `runs/eu/wind-fit.md`.
+
+- **Data:** the European tuning regions (Apennines left out), season **2024-25** (the only full tuning season with free-air wind), top band of each region, Dec-Apr. Snow and temperature from ECMWF IFS 9 km at the band (as the runs); wind from ECMWF IFS 0.25° free air at the band's height (as the Greek forecast).
+- **Labels:** a wind-slab day = the bulletin names wind slab on the band; other days = every other bulletin day. The count of wind-slab days per country is reported first. Countries whose bulletins never name wind slab in the season are left out of the scoring (their bulletins carry no wind-slab information) and listed.
+- **Variants (16):** M4's logic (snow, then wind hours, lee slopes within 67.5° of the downwind direction) with threshold 7.7, 10, 12.5 or 15 m/s; at least 3 or 6 hours of that wind after the first snow hour in the 72 h before 09:00 UTC; snow condition ≥ 5 mm in those 72 h (as M4), or ≥ 5 mm in the 7 days before with the wind hours counted in the 72 h (old snow the wind can still move).
+- **Criteria (as test 7):** 1. fires (any aspect) on ≥ 50 % of wind-slab region-days; 2. fires on ≤ 20 % of the other bulletin region-days; 3. on wind-slab days whose bulletin names aspects, fires more often on the named aspects than on the others, pooled.
+- **Choice:** among the variants meeting all three, the one with the highest share on wind-slab days; a tie goes to the lower rate on other days, then to the higher threshold. If none meets all three, no threshold is proposed, and the variants are reported as they are.
+- **Second look:** the chosen variant on 2025-26 (seen data), same regions, reported, not judged. The Greek wind-slab bulletin days (tests 7-7c) follow as a separate check.
+- The result goes to the Greek forecast's owner; `gr_forecast.py` is not changed from here.
+
 ### Rule sets to compare (fixed 2026-12-30, user: "find the best rule set", before any of the new sets is scored)
 
 Every set is scored the same way: a region-day is flagged when any rule of the set fires on any slope-point in any setup, judged by the final rule (level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+). The best set is the one that passes; if none passes, the one with the highest level-3+ rate whose level-1 rate is no higher, and the reverse (as the go / no-go). Tuning scores are 2021-24 without the Apennines (holdout A); 2025-26 is reported as a second look, labelled "seen"; holdouts A and B are scored once at the end.
