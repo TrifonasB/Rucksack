@@ -841,8 +841,9 @@ Notes, not used for any decision: (b) is the only set that meets both catch rule
 | 9b. Ours with north thin weak layers | 69 / 91 / 42 | 57 / 79 / 52 |
 | 9c. Ours plus wind and warming | 92 / 99 / 57 ✓ | 90 / 98 / 60 |
 | 9d. gr-v1-lite plus wind and warming | 89 / 98 / 36 | 85 / 97 / 28 |
+| 9e. 9d plus a basal weak layer at any time | 89.8 / 98.5 / 45.5 | 87 / 97 / 44 |
 
-Read: the field rules fire on very few quiet days but miss a third to two-thirds of level-3+ days. Requiring a weak layer to be loaded in the last week (9a, 9d) cuts the level-1 alarms from 57 to 35-36 % on 2021-24 (60 to 27-28 % on 2025-26) for 3-5 points of level 3+; level 4+ stays at 97-98 %. Wind and warming (E3, E4) add almost nothing to our set (9c = 1). E6 (north slopes with thin snow) loses too much. No hybrid passes yet; 9d misses rule 1 by 1 point on 2021-24.
+Read: the field rules fire on very few quiet days but miss a third to two-thirds of level-3+ days. Requiring a weak layer to be loaded in the last week (9a, 9d) cuts the level-1 alarms from 57 to 35-36 % on 2021-24 (60 to 27-28 % on 2025-26) for 3-5 points of level 3+; level 4+ stays at 97-98 %. Wind and warming (E3, E4) add almost nothing to our set (9c = 1). E6 (north slopes with thin snow) loses too much. No hybrid passes yet; 9d misses rule 1 by 1 point on 2021-24. 9e (scored after 9a-9d) misses it by 0.2 points (89.8 %; ours 91.6 / 99.0 / 56.8 to one decimal) and meets rules 2 and 3 with 11 points fewer level-1 alarms than ours; on 2025-26 (seen) it misses rules 1 and 2. A 0.2-point miss is inside the season-to-season noise, so it is reported as a miss, and 9e is not tuned further to cross the line.
 
 ### Holdouts for the tuning phase (fixed 2026-12-30, user, before the go / no-go is scored and before any new rule is tried)
 

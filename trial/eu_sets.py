@@ -125,13 +125,13 @@ def load_with_field(p: dict, season: int, name: str) -> dict | None:
     return sig
 
 
-def cell(rows: list, ks: tuple, seasons: list[int]) -> str:
+def cell(rows: list, ks: tuple, seasons: list[int], dp: int = 0) -> str:
     if any(not set(ks) <= PRESENT.get(s, set()) or set(ks) & MISSING.get(s, set()) for s in seasons):
         return "n/a"
     fh = es.final_headline(rows, ks)
     if not fh["n3"][1]:
         return "-"
-    return f"{fh['h3']:.0f} / {fh['h4']:.0f} / {fh['l1']:.0f}{' ✓' if fh['pass'] else ''}"
+    return f"{fh['h3']:.{dp}f} / {fh['h4']:.{dp}f} / {fh['l1']:.{dp}f}{' ✓' if fh['pass'] else ''}"
 
 
 def main() -> int:
@@ -161,7 +161,7 @@ def main() -> int:
              "| Set | Rules | Pooled | " + " | ".join(names) + " |", "|---|---|---|" + "---|" * len(names)]
     for label, ks in SETS:
         per = [cell([r for r in rows if r[2][0] == s], ks, [s]) for s in a.season]
-        lines.append(f"| {label} | {', '.join(ks)} | {cell(rows, ks, a.season)} | " + " | ".join(per) + " |")
+        lines.append(f"| {label} | {', '.join(ks)} | {cell(rows, ks, a.season, 1)} | " + " | ".join(per) + " |")
     text = "\n".join(lines) + "\n"
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(text)
