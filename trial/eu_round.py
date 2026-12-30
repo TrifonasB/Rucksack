@@ -321,19 +321,29 @@ def lwc_index(p) -> float | None:
     return float(np.sum(thick * np.asarray(lwc, dtype=float)) / h[-1] / 3.0) if h[-1] > 0 else None
 
 
+# Rules versions whose weak-layer rule (pwl_state, weather_loaded) is gr-v1's. gr-v1.1 (commit 7a9e592)
+# moved M4 to the free-air wind and only stores the layer's depth and grain in pwl_state; weather_loaded
+# keeps the 10 m wind, so PWL is unchanged (checked 2026-12-31).
+PWL_AS_GR_V1 = ("gr-v1", "gr-v1.1")
+
+
 def _gr_v1():
     """gr-v1's weak-layer rule (commit dd309d4, trial/gr_forecast.py), used as it is (rule set 10,
-    docs/model-testing.md, fixed 2026-12-30). Refuses a later rules version, which would be a new set."""
+    docs/model-testing.md, fixed 2026-12-30). None for a rules version not checked to keep it: PWL is
+    then left out of the signals (set 10 n/a), rather than stopping the region (2026-12-31)."""
     import gr_forecast as gr
-    if gr.RULES != "gr-v1":
-        raise RuntimeError(f"gr_forecast.py has rules {gr.RULES}, set 10 is fixed to gr-v1")
+    if gr.RULES not in PWL_AS_GR_V1:
+        return None
     return gr.pwl_state, gr.weather_loaded
 
 
-def pwl(profs: dict, when: datetime, wx_z: dict, azi: float) -> bool:
+def pwl(profs: dict, when: datetime, wx_z: dict, azi: float) -> bool | None:
     """gr-v1 PWL: a persistent weak layer within reach (top 20-94 cm deep, 150 cm after 50 cm of new
     snow) and loaded in the last 7 days (20 cm of new snow, wind loading on the slope or rain)."""
-    pwl_state, weather_loaded = _gr_v1()
+    rule = _gr_v1()
+    if rule is None:
+        return None
+    pwl_state, weather_loaded = rule
     return bool(pwl_state(profs.get(when), when, weather_loaded(wx_z, when, azi))["active"])
 
 
@@ -410,7 +420,9 @@ def signals(p: dict, season: int, only: str | None = None) -> None:
                     s["P77"] = p77(profs[when])
                     li = lwc_index(profs.get(when.replace(hour=12)))
                     s["LWCi"] = bool(li is not None and li >= 1.0)
-                    s["PWL"] = pwl(profs, when, wx[z], azi)  # rule set 10, gr-v1 (fixed 2026-12-30)
+                    pw = pwl(profs, when, wx[z], azi)  # rule set 10, gr-v1 (fixed 2026-12-30)
+                    if pw is not None:
+                        s["PWL"] = pw
                 s.update(av.get(d.isoformat(), {"AVnap": False, "AVpap": False, "AVdap": False, "AVwap": False}
                                 if s.get("snow") else {}))
                 per_day[d.isoformat()] = s
