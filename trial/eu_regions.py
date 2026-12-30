@@ -133,11 +133,41 @@ def elevations(rid: str, pts: list) -> list[float]:
     return z
 
 
+def holdout(season: int) -> int:
+    with open(os.path.join(OUT, f"points-{season}.json"), encoding="utf-8") as f:
+        left = json.load(f)["left_out"]
+    geoms = {rid: (prov, geom) for prov, rid, geom in regions(season)}
+    points = []
+    for r in sorted(left, key=lambda q: q["id"]):
+        top = r["max_z"]
+        if top is None or not 1800 <= top < MIN_Z:
+            continue
+        pts = grid(geoms[r["id"]][1])
+        z = elevations(r["id"], pts)  # cached by the main run
+        k = max(range(len(z)), key=lambda i: z[i] if z[i] is not None else -1e9)
+        band = int(top // 100 * 100)
+        points.append({"id": r["id"], "provider": r["provider"], "lat": pts[k][0], "lon": pts[k][1],
+                       "max_z": round(top), "elevations": [band], "samples": len(pts)})
+        print(f"{r['id']:24s} top {top:6.0f} m, band {band} m", flush=True)
+    out = {"season": season, "valid_on": f"{season + 1}-01-01", "made": date.today().isoformat(),
+           "holdout": "B, docs/model-testing.md (fixed 2026-12-30)", "points": points, "left_out": []}
+    with open(os.path.join(OUT, f"points-{season}-holdout.json"), "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=1)
+    print(f"\n{len(points)} holdout regions")
+    return 0
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", type=int, required=True)
+    ap.add_argument("--holdout", action="store_true",
+                    help="holdout B (docs/model-testing.md, fixed 2026-12-30): from points-<season>.json, the "
+                         "regions left out whose highest sample is 1,800-1,999 m, one band rounded down to 100 m, "
+                         "written to points-<season>-holdout.json")
     a = ap.parse_args()
+    if a.holdout:
+        return holdout(a.season)
     os.makedirs(OUT, exist_ok=True)
     points, left_out = [], []
     for provider, rid, geom in regions(a.season):

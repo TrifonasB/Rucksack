@@ -43,7 +43,7 @@ import sys
 import time
 import traceback
 import urllib.error
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from datetime import date, datetime, timedelta
 
 import numpy as np
@@ -64,6 +64,24 @@ ICON_FROM = 2023  # first full ICON-EU season in Open-Meteo (archive check, 2026
 TRACE, WET, LOAD_CM, EARLY_D, FRESH_D, DEEP_CM, WARM_K = 0.1, 1.0, 10.0, 3.0, 5.0, 10.0, 3.0
 NEW = ("M1d", "M3a", "M3b", "M3c", "M7a")
 MIN_FREE_GB = 40  # the runner starts no new region with less free disk than this
+MIN_FREE_RAM_GB = 4.0  # adaptive workers: no new region below this much free memory (2026-12-30)
+
+
+def free_ram_gb() -> float:
+    if sys.platform != "win32":
+        return float("inf")
+    import ctypes
+
+    class Status(ctypes.Structure):
+        _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+    s = Status()
+    s.dwLength = ctypes.sizeof(Status)
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s))
+    return s.ullAvailPhys / 2**30
 
 
 def variants(season: int) -> list:
@@ -72,7 +90,9 @@ def variants(season: int) -> list:
 
 
 def points(season: int) -> list[dict]:
-    with open(os.path.join(EU, "regions", f"points-{season}.json"), encoding="utf-8") as f:
+    # RUCKSACK_EU_POINTS: another points file (holdout B), set in main
+    name = os.environ.get("RUCKSACK_EU_POINTS", f"points-{season}.json")
+    with open(os.path.join(EU, "regions", name), encoding="utf-8") as f:
         pts = json.load(f)["points"]
     for k, p in enumerate(sorted(pts, key=lambda q: q["id"])):  # 3-character station prefix
         p["prefix"] = "E" + np.base_repr(k, 36).rjust(2, "0")
@@ -447,9 +467,12 @@ def main() -> int:
     ap.add_argument("--archive-profiles", action="store_true",
                     help="keep the profiles gzip-compressed (.pro.gz) instead of deleting them")
     ap.add_argument("--model-dir", help="write the model runs here, not runs/eu/model (a check run)")
+    ap.add_argument("--points", help="points file under runs/eu/regions (holdout B: points-<season>-holdout.json)")
     a = ap.parse_args()
     if a.model_dir:
         os.environ["RUCKSACK_EU_MODEL"] = os.path.abspath(a.model_dir)
+    if a.points:
+        os.environ["RUCKSACK_EU_POINTS"] = a.points
     pts = [p for p in points(a.season) if a.region is None or p["id"] == a.region]
     for p in pts:  # weather first, one request at a time (the free API's limits)
         for _n, model, *_r in variants(a.season):
@@ -459,15 +482,34 @@ def main() -> int:
     if sys.platform == "win32":  # no idle standby during the runs (test 8c)
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+    # Adaptive workers (user, 2026-12-30): up to --workers regions at once, one more started per
+    # minute while free memory stays above MIN_FREE_RAM_GB; below it no new region starts until
+    # memory is back (running regions are never stopped, so no work is lost).
+    pending, running, k, held = list(pts), {}, 0, False
     with ProcessPoolExecutor(max_workers=a.workers) as ex:
-        futs = {ex.submit(job, p, a.season, a.signals_only, a.keep_profiles, a.per_slope, a.archive_profiles): p for p in pts}
-        for k, fu in enumerate(as_completed(futs), start=1):
-            try:
-                line = fu.result()
-            except Exception as e:  # report and go on
-                tb = "".join(traceback.format_exception(e)).rstrip().replace("\n", "\n    ")
-                line = f"{futs[fu]['id']}: RUNNER ERROR {type(e).__name__}: {e}\n    {tb}"
-            print(f"[{k}/{len(pts)}] {line}", flush=True)
+        while pending or running:
+            if pending and len(running) < a.workers:
+                ram = free_ram_gb()
+                if not running or ram >= MIN_FREE_RAM_GB:
+                    p = pending.pop(0)
+                    running[ex.submit(job, p, a.season, a.signals_only, a.keep_profiles, a.per_slope,
+                                      a.archive_profiles)] = p
+                    if held:
+                        print(f"memory back ({ram:.1f} GB free): {len(running)} regions running", flush=True)
+                    held = False
+                elif not held:
+                    print(f"only {ram:.1f} GB memory free: holding at {len(running)} regions", flush=True)
+                    held = True
+            done, _ = wait(running, timeout=60 if pending else None, return_when=FIRST_COMPLETED)
+            for fu in done:
+                k += 1
+                try:
+                    line = fu.result()
+                except Exception as e:  # report and go on
+                    tb = "".join(traceback.format_exception(e)).rstrip().replace("\n", "\n    ")
+                    line = f"{running[fu]['id']}: RUNNER ERROR {type(e).__name__}: {e}\n    {tb}"
+                del running[fu]
+                print(f"[{k}/{len(pts)}] {line}", flush=True)
     return 0
 
 

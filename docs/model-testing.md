@@ -807,6 +807,39 @@ The rounds 1-3 headline, for reference: 79 % / 42 % (fails). Per setup (level 3+
 
 **Runner:** all five seasons rerun **slope by slope** (`--per-slope`, the runner check above) into `runs/eu/model-perslope`, keeping the stored combined-runner results. This is also the planned slope-by-slope rerun: our frozen set (a) is rescored on it next to its stored scores. Profiles and their time series are kept xz-compressed (`--archive-profiles`, user, 2026-12-29; a slope's 91 MB profile becomes 11 MB, gzip gave 23 MB), so later rules can be computed without rerunning SNOWPACK. Scored once with `eu_score.py --season 2021 2022 2023 2024 2025 --m3 M3c`, pooled and per season.
 
+### Holdouts for the tuning phase (fixed 2026-12-30, user, before the go / no-go is scored and before any new rule is tried)
+
+**Why:** after the go / no-go, new rule variants are tuned on 2021-24 (user, 2026-12-30). All five seasons of the 44 regions have been seen, so two sets are kept out of the tuning to check the result on.
+
+**A. Apennine holdout (seen data, kept out of the tuning).** The 8 IT-MeteoMont regions: 10-2, 11-1, 11-2, 11-3, 11-5, 12-1, 13-3, 14-1 (a whole range, so neighbouring regions with shared weather can't leak into it). They were scored in rounds 1-3 and the gold test, so this guards only against fitting the *new* rules to them, not against the earlier choices. Every tuning score on 2021-24 is computed without them. They are scored once, at the end, all seasons, for the variants chosen by then, with no change after. The 2025-26 go / no-go, fixed earlier, still includes them.
+
+**B. Unseen regions (never modelled or scored).** The 11 regions left out by the 2,000 m rule whose highest sample is 1,800-1,999 m: SI-10 (1,958 m), RO-2 (1,959), IT-MeteoMont-11-4 (1,954), -11-6 (1,944), -12-2 (1,927), -13-2 (1,986), -08-2 (1,810), SI-1 (1,896), SI-4 (1,872), IT-57-AP-01 (1,882), ES-NA (1,857). Their 2025-26 labels were downloaded with the rest and never scored. Season 2025-26, all three setups, slope by slope, with archived profiles, into a separate folder (`runs/eu/model-holdout`) so no other scoring can include them. One band per region at the highest sample rounded down to 100 m (for example 1,900 m), 8 aspects, otherwise the European method unchanged. Scored **once, at the very end**, for the final variant and the off-the-shelf sets, under the final rule. Nothing about them is looked at before then. Limits: they are lower than the other regions (a test of how the rules carry over to lower Greek ranges, which is useful in itself), and they share the 2025-26 weather with seen neighbours, so they are not fully independent of the gold test.
+
+### Rule sets to compare (fixed 2026-12-30, user: "find the best rule set", before any of the new sets is scored)
+
+Every set is scored the same way: a region-day is flagged when any rule of the set fires on any slope-point in any setup, judged by the final rule (level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+). The best set is the one that passes; if none passes, the one with the highest level-3+ rate whose level-1 rate is no higher, and the reverse (as the go / no-go). Tuning scores are 2021-24 without the Apennines (holdout A); 2025-26 is reported as a second look, labelled "seen"; holdouts A and B are scored once at the end.
+
+**Field rules (E), from the rules of thumb in the app ([`app/src/lib/fieldRules.js`](../app/src/lib/fieldRules.js), Avalanche Safety in Greece).** Where a rule gives no number, the number below is ours, fixed here:
+- **E1 new snow:** about 30 cm → M5 (≥ 30 cm in 72 h). **E2 rate:** over 50 cm in 12 h → M5r.
+- **E3 wind with snow:** wind during the snowfall or 1-3 days after, "even 10 cm": ≥ 10 cm new snow in 72 h and 10 m wind ≥ 7.7 m/s (`LI-1997`) for ≥ 3 h on that day or in the 72 h before (new snow, wind slab).
+- **E4 warming or rain after snowfall:** ≥ 10 cm new snow (younger than 3 days) at the day's or the previous day's 09:00 UTC reading, and on the day (UTC) either ≥ 3 rain hours (air above the setup's rain line, ≥ 0.5 mm/h) or a highest air temperature at slope height above 0 °C and ≥ 5 °C above the day before (wet snow, gliding snow; new snow).
+- **E5 snow on an ice crust** → M1d. **E6 weak layers, north and thin snow:** A-22 on N, NE or NW slopes with snow depth ≤ 100 cm (persistent weak layers).
+- E3, E4 and E6 are computed from the stored signals (new snow, snow depth, A-22) and the cached weather at slope height ([`trial/eu_sets.py`](../trial/eu_sets.py)), so they can be scored on all seasons without SNOWPACK.
+
+| # | Set | What fires | Data it needs |
+|---|---|---|---|
+| 1 | Ours, frozen (variant I) | M2, M5, M5r, M6, A-22, M3c | all seasons (stored signals) |
+| 2 | Ours, all signals (variant H) | 1 + M1d, M7a, M14 | all seasons |
+| 3 | AVAPRO as shipped | AVnap, AVpap, AVdap, AVwap | 2025-26 only (profiles) |
+| 4 | Literature | P77, LWCi | 2025-26 only (profiles) |
+| 5 | Field rules | E1-E6 | all seasons |
+| 5b | Field rules without our numbers (user, 2026-12-30) | E1, E2, E5: E3, E4 and E6 left out, since their numbers are ours, not the source's | all seasons |
+| 6 | Field rules, weather only | E1-E4 | all seasons |
+| 6b | Field rules, weather only, without our numbers | E1, E2 (M5, M5r) | all seasons |
+| 7 | Baseline: new snow only | M5 | all seasons |
+| 8 | Baseline: always on | every day | for reference: shows what rule 3 rules out |
+| 9 | Hybrids | built from the best parts of 1-6 once they are scored, each fixed here before it is scored | as its parts |
+
 ### Test 7c method: drift with a warmer switch and stronger wind (fixed 2026-12-03, before the run)
 
 **Why.** The diagnostics above suggest two reasons test 7b's drift fires so little. The user chose both changes (2026-12-03). **This is a post-hoc test on the same 15 bulletins** that motivated it: a pass is provisional and must be confirmed on new labels (comparison regions, D-24, or the 2026-27 season).
