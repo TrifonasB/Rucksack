@@ -202,6 +202,29 @@ function rangeIndexMask(list, z, x, y, size) {
   return g.getImageData(0, 0, size, size).data
 }
 
+// Where two bands meet (author, 2026-12-30: "blend the different shades of danger"), the colour passes
+// from one to the other over BLEND_M either side of the edge: two levels' colours mix, and a band whose
+// aspect is not flagged fades out instead of stopping at a line. bands: highest first; z: the height that
+// picks the band; alphaOf(band): its opacity here (0: not painted).
+const BLEND_M = 75
+function blendBands(out, i, bands, z, cover, alphaOf) {
+  const k = bands.findIndex((q) => z >= q.from)
+  if (k < 0) return
+  let parts = [[bands[k], 1]]
+  const up = k > 0 ? bands[k - 1].from - z : Infinity // below the edge with the band above
+  const down = z - bands[k].from // above the edge with the band below
+  if (up < BLEND_M) parts = [[bands[k - 1], 0.5 - up / (2 * BLEND_M)], [bands[k], 0.5 + up / (2 * BLEND_M)]]
+  else if (k + 1 < bands.length && down < BLEND_M) parts = [[bands[k], 0.5 + down / (2 * BLEND_M)], [bands[k + 1], 0.5 - down / (2 * BLEND_M)]]
+  let a = 0, rr = 0, gg = 0, bb = 0
+  for (const [b, w] of parts) {
+    const aw = alphaOf(b) * w
+    if (!aw) continue
+    const c = DANGER_RGB[b.danger]
+    a += aw; rr += c[0] * aw; gg += c[1] * aw; bb += c[2] * aw
+  }
+  if (a > 0) set(out, i, [rr / a, gg / a, bb / a], Math.round(a * cover))
+}
+
 // Painters: (heights, size, z, y, params, out RGBA, x)
 const PAINTERS = {
   // Limited to avalanche terrain (author, 2026-12-30: "also limit the danger zones"): release slopes on
@@ -226,26 +249,24 @@ const PAINTERS = {
       if (!r) return
       const row = Math.floor(i / size), col = i % size
       const line = g ? lineAt(g, lons[col], rowLat(z, y, row + 0.5, size)) - DANGER_BELOW_LINE : -Infinity
+      const sector = SECTOR[Math.round(aspect / 90) % 4]
       if (!T) {
         // Zoomed out (cells too coarse for the slopes): the band's problem aspects, as before
-        const b = r.bands.find((q) => h[i] >= q.from)
-        if (!b || h[i] < line || slope < DANGER_COARSE_MIN || !b.aspects.has(SECTOR[Math.round(aspect / 90) % 4])) return
-        set(out, i, DANGER_RGB[b.danger], Math.round(DANGER_ON * cover))
+        if (h[i] < line || slope < DANGER_COARSE_MIN) return
+        blendBands(out, i, r.bands, h[i], cover, (b) => (b.aspects.has(sector) ? DANGER_ON : 0))
         return
       }
       const ts = T.slope[i]
       if (ts >= AVY_POSSIBLE) {
         // Release ground: its own band, on the band's problem aspects only, on the snow
-        const b = r.bands.find((q) => h[i] >= q.from)
-        if (!b || h[i] < line) return
-        if (slope < NO_ASPECT_BELOW || !b.aspects.has(SECTOR[Math.round(aspect / 90) % 4])) return
-        set(out, i, DANGER_RGB[b.danger], Math.round((ts >= AVY_RELEASE ? DANGER_ON : DANGER_POSSIBLE) * cover))
+        if (h[i] < line || slope < NO_ASPECT_BELOW) return
+        const a = ts >= AVY_RELEASE ? DANGER_ON : DANGER_POSSIBLE
+        blendBands(out, i, r.bands, h[i], cover, (b) => (b.aspects.has(sector) ? a : 0))
       } else if (T.runSect[i]) {
         // Runout: the band of its highest release top, if one of the tops' aspects is flagged there
-        const b = r.bands.find((q) => T.runTop[i] >= q.from)
-        if (!b || T.runTop[i] < line) return
-        if (![0, 1, 2, 3].some((k) => (T.runSect[i] & (1 << k)) && b.aspects.has(SECTOR[k]))) return
-        set(out, i, DANGER_RGB[b.danger], Math.round(DANGER_RUNOUT * cover))
+        if (T.runTop[i] < line) return
+        blendBands(out, i, r.bands, T.runTop[i], cover,
+          (b) => ([0, 1, 2, 3].some((k) => (T.runSect[i] & (1 << k)) && b.aspects.has(SECTOR[k])) ? DANGER_RUNOUT : 0))
       }
     })
   },
