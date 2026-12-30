@@ -1002,6 +1002,13 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 - **Drift helps (go for the full round)** if both hold, on these regions' region-days, against the free-air M4 (7.7 m/s, 3 h, 72 h) on the same days: (1) WSf's rate on wind-slab days divided by its rate on other snow days is higher than M4's; (2) on wind-slab days with named aspects, WSf's named-to-other ratio is at least M4's. Reported too: WSo, and each rule's rate on wind-slab days.
 - **If it fails:** no full round; report and the user decides.
 
+**After the full round: every variation re-scored (user, 2026-12-31, fixed before the round runs).** Not only AVAPRO: every set scored so far is scored again with drift, against the same set without drift.
+- **Sets:** 1-10 and the hybrids 9a-9e (set 10 is gr-v1's weak-layer rule, PWL-lite in 9a-9e), AVAPRO's four flags, and the literature signals (P77, LWCi). All are scored by the same final rule: level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+.
+- **Fair pairs:** drift runs only the ECMWF and ICON-EU setups, so each "without drift" row uses the same two setups from the stored runs. The usual three-setup row is shown beside it for reference.
+- **Wind rules** (M4, E3, and the wind load in PWL and PWL-lite) are scored twice, on the 10 m wind and on the free-air wind, so the drift effect and the wind effect can be told apart.
+- **Data:** 2024-25 (a tuning season), 2025-26 (seen, slope by slope) and the 11 unseen regions in 2025-26. Each is reported separately; 2021-24 has no free-air wind.
+- **Needed first:** AVAPRO on the drift runs (it needs a per-slope time series), fixed and checked on the small run's output before the full round.
+
 ### French wind-slab labels (method fixed 2026-12-31, user, before any label is read into a score)
 
 **Why:** Météo-France's bulletins in the EAWS archive carry danger levels but no structured problems; wind slab appears only in the French text. Reading it adds a third country with aspects to the wind-slab checks, which now rest on Spain and Slovenia ([script](../trial/eu_fr_windslab.py), output `runs/eu/bulletins/labels-fr-ws-<season>.json`; the scored labels files are not changed).
