@@ -73,6 +73,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", type=int, default=2024)
     ap.add_argument("--variant", help="one variant only, 'T,H,snow hours' (the second look)")
+    ap.add_argument("--only-apennines", action="store_true", help="the Apennine regions only (direction check)")
+    ap.add_argument("--points", help="another points file in runs/eu/regions (holdout B regions)")
     ap.add_argument("--label", default="tuning")
     ap.add_argument("--out", default=os.path.join(EU, "wind-fit.md"))
     a = ap.parse_args()
@@ -81,12 +83,14 @@ def main() -> int:
         t, h, s = a.variant.split(",")
         grid = [(float(t), int(h), int(s))]
     season = a.season
+    if a.points:
+        os.environ["RUCKSACK_EU_POINTS"] = a.points
     with open(os.path.join(EU, "bulletins", f"labels-{season}.json"), encoding="utf-8") as f:
         labels = json.load(f)
     model = variants(season)[0][1]
     rows = []  # (country, region, named wind slab, named aspects or None, {variant: (fires, lee)})
     for p in points(season):
-        if p["id"] in APENNINES:
+        if (p["id"] in APENNINES) != a.only_apennines:
             continue
         lab = es.label_for(labels, p["id"])
         if not lab:
@@ -111,7 +115,8 @@ def main() -> int:
     used = [c for c in countries if cover[c][0]]
     rows = [r for r in rows if r[0] in used]
     lines = [f"# Wind-slab threshold for the free-air wind, {season}-{(season + 1) % 100:02d} ({a.label})", "",
-             "Top band, Dec-Apr, Apennines left out. Wind: ECMWF IFS 0.25° free air at the band's height.", "",
+             f"Top band, Dec-Apr, {'Apennines only' if a.only_apennines else 'Apennines left out'}"
+             + (f", points `{a.points}`" if a.points else "") + ". Wind: ECMWF IFS 0.25° free air at the band's height.", "",
              "**Wind-slab days by country** (bulletin names wind slab on the band / bulletin days): "
              + "; ".join(f"{c} {cover[c][0]} / {cover[c][1]}" for c in countries)
              + ". Left out (never named): " + (", ".join(c for c in countries if c not in used) or "none") + ".", "",
