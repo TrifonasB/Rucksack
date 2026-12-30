@@ -17,6 +17,7 @@ import Consent from './views/Consent.vue'
 import Credits from './views/Credits.vue'
 import Rules from './views/Rules.vue'
 import ModelSnowpack from './views/ModelSnowpack.vue'
+import MountainWeather from './views/MountainWeather.vue'
 
 const router = createRouter({
   history: createWebHashHistory(), // GitHub Pages has no server-side routing
@@ -33,6 +34,7 @@ const router = createRouter({
     { path: '/credits', component: Credits },
     { path: '/rules', component: Rules },
     { path: '/snowpack/:id', component: ModelSnowpack, props: true, meta: { bare: true } }, // the floating back button
+    { path: '/weather/:id', component: MountainWeather, props: true, meta: { bare: true } },
     // Addresses from earlier versions
     { path: '/draft/:id', redirect: (to) => `/report/${to.params.id}` },
     { path: '/capture/:id', redirect: (to) => `/report/${to.params.id}` },

@@ -13,6 +13,17 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
   its profiles are trimmed; the forecast run adds its own days up to today and each height's daily
   snow and rain from the model weather, one row a range. The app names today's weak layers with the
   day each was buried (followed back to when it lay at the surface);
+- the mountain weather (`model_weather`, migration 0018; the app's "Mountain weather" screen, read by
+  everyone): each model height's hourly weather from 14 days before the run to the end of the forecast,
+  the profile setup's weather model. New snow in cm is the snow water (at 1 °C or colder) over the
+  fresh-snow density of Hedstrom & Pomeroy (1998). The app (`lib/mountainWeather.js`) lists the
+  snowfalls (start, end, hours, cm, the most in 12 h, the wind during them), charts the last 10 days and
+  the next, and applies the field rules (`lib/fieldRules.js`) with the model's own numbers: new snow
+  30 cm or 50 cm in 12 h; wind from 28 km/h (7.7 m/s) for 3 h after 10 cm or more; a rise of 5 °C to
+  above 0 °C, or rain, after a snowfall (the rule names no number); a thaw and frost just before a
+  snowfall; a thaw and frost with no snow since; days since the last snowfall. The model's wind is a
+  ~9 km average and rarely reaches 28 km/h, so the wind rule seldom applies; the screen says so. Its
+  write has its own error handling, so the job runs on before the migration;
 - the run summary: the forecast run ends with a `SUMMARY` line in the nightly log naming every
   range-setup that did not run cleanly and the bands that rest on fewer setups; the range sheet shows
   "2 of 3 models ran" on such a band (`setups_total` in each band);

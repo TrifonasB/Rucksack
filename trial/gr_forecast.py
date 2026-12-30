@@ -49,6 +49,7 @@ Usage:  .venv/Scripts/python trial/gr_forecast.py season [--range vardousia] [--
 import argparse
 import glob
 import json
+import math
 import os
 import shutil
 import sys
@@ -596,6 +597,47 @@ def season_row(p: dict, weather: dict, model: str, issued: str, today: date) -> 
             "precip": {str(z): daily_precip(weather[(p["id"], model, z)], today) for z in p["elevations"]}}
 
 
+# ---------------------------------------------------------------- mountain weather
+
+WEATHER_PAST_DAYS = 14  # hours kept before the run (author, 2026-12-30: "the past 10 days at least")
+SNOW_AT_C = 1.0  # snow at 1 °C or colder, as daily_precip
+
+
+def new_snow_density(ta: float) -> float:
+    """Fresh-snow density (kg/m³) from the air temperature, Hedstrom & Pomeroy (1998):
+    67.92 + 51.25 e^(T / 2.59), for T at or below 0 °C; its 0 °C value up to SNOW_AT_C."""
+    return 67.92 + 51.25 * math.exp(min(ta, 0.0) / 2.59)
+
+
+def weather_row(p: dict, weather: dict, model: str, issued: str, now: datetime) -> dict:
+    """The model_weather row (migration 0018): each model height's hourly weather from WEATHER_PAST_DAYS
+    before the run to the end of the forecast, the setup's weather model. Per height, hour by hour:
+    t air °C, p precipitation mm, s new snow cm (snow water over the fresh-snow density; 0 for rain),
+    w wind km/h, d wind direction °, c cloud %. None where the model has no value."""
+    first = now - timedelta(days=WEATHER_PAST_DAYS)
+    heights, start = {}, None
+    for z in p["elevations"]:
+        h = weather[(p["id"], model, z)]["hourly"]
+        idx = [i for i, t in enumerate(h["time"]) if datetime.fromisoformat(t) >= first]
+        if not idx:
+            continue
+        start = start or h["time"][idx[0]]
+        r1 = lambda v: None if v is None else round(v, 1)
+        r0 = lambda v: None if v is None else round(v)
+        t = [h["temperature_2m"][i] for i in idx]
+        pr = [h["precipitation"][i] for i in idx]
+        heights[str(z)] = {
+            "t": [r1(v) for v in t], "p": [r1(v) for v in pr],
+            "s": [None if a is None or b is None else (round(10 * b / new_snow_density(a) * 10, 1) if a <= SNOW_AT_C else 0)
+                  for a, b in zip(t, pr)],
+            "w": [r0(None if v is None else v * 3.6) for v in (h["wind_speed_10m"][i] for i in idx)],
+            "d": [r0(h["wind_direction_10m"][i]) for i in idx],
+            "c": [r0(h["cloud_cover"][i]) for i in idx],
+        }
+    return {"range_id": p["id"], "issued_at": issued, "model": model, "start": start + ":00Z" if start else None,
+            "heights": heights}
+
+
 # ---------------------------------------------------------------- weak layers, gr-v1
 
 def weather_loaded(wx: dict, when: datetime, azi: float) -> bool:
@@ -775,7 +817,7 @@ def forecast(a) -> int:
         table = json.load(f)
     log_dir = os.path.join(GR, "log", now.strftime("%Y-%m-%dT%H"))
     os.makedirs(log_dir, exist_ok=True)
-    rows, prof_rows, season_rows = [], [], []
+    rows, prof_rows, season_rows, weather_rows = [], [], [], []
     for p in pts:
         prof = {sid: {} for sid, *_x in stations(p)}
         sig = {v[0]: {sid: slope_signals(p, v[0], sid, azi, weather[(p["id"], v[1], z)], days,
@@ -804,6 +846,9 @@ def forecast(a) -> int:
             sr = season_row(p, weather, prof_model, result["issued_at"], today)
             if sr:
                 season_rows.append(sr)
+            wr = weather_row(p, weather, prof_model, result["issued_at"], now)
+            if wr["heights"]:
+                weather_rows.append(wr)
         for d in days:
             day = result["days"][d.isoformat()]
             text = "; ".join(f"{b} {day[b]['height_m']} m: level {day[b]['danger']}, " + (", ".join(
@@ -816,6 +861,8 @@ def forecast(a) -> int:
         json.dump(prof_rows, f)
     with open(os.path.join(log_dir, "season-rows.json"), "w", encoding="utf-8") as f:
         json.dump(season_rows, f, separators=(",", ":"))
+    with open(os.path.join(log_dir, "weather-rows.json"), "w", encoding="utf-8") as f:
+        json.dump(weather_rows, f, separators=(",", ":"))
     if a.write:
         if a.setup or a.range:
             raise SystemExit("a check run (--range or --setup) is never written")
@@ -826,6 +873,14 @@ def forecast(a) -> int:
             for sr in season_rows:
                 upsert_rows("model_seasons", [sr], "range_id")
             print(f"{len(season_rows)} season rows written", flush=True)
+        # The mountain weather (migration 0018): one row a range. Its own try, so a database without
+        # the table yet does not stop the rest of the job
+        try:
+            for wr in weather_rows:
+                upsert_rows("model_weather", [wr], "range_id")
+            print(f"{len(weather_rows)} weather rows written", flush=True)
+        except Exception as e:
+            print(f"weather rows not written: {type(e).__name__}: {e}", flush=True)
     # The summary (2026-12-30: a setup that stops early must not pass unnoticed): every range-setup whose
     # season or forecast run was not clean, or whose bands ran on fewer setups than all
     print(summary(pts, setups, season_status, status, rows), flush=True)

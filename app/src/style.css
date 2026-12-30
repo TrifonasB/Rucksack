@@ -595,6 +595,7 @@ a.acct-row { text-decoration: none; }
 .rs-main { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; text-decoration: none; }
 .rs-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .rs-row .btn-sm { width: 100%; min-height: 46px; }
+.rs-wide { width: 100%; min-height: 46px; text-decoration: none; }
 .rs-h2 { font-size: var(--fs-md); margin: 16px 0 2px; }
 .rs-report { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line);
   background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }

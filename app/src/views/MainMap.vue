@@ -837,6 +837,8 @@ async function newReport() {
       <div class="rs-actions">
         <router-link v-if="session && range.properties.model" :to="`/snowpack/${range.properties.id}`" class="btn rs-main">
           <Icon name="pit" size="18" />{{ t('expectedSnowpack') }}</router-link>
+        <router-link v-if="range.properties.model" :to="`/weather/${range.properties.id}`" class="btn-sm rs-wide">
+          <Icon name="snow" size="16" />{{ t('mountainWeather') }}</router-link>
         <div class="rs-row">
           <button type="button" class="btn-sm" @click="focusRange"><Icon name="expand" size="16" />{{ t('zoomToRange') }}</button>
           <button type="button" class="btn-sm save-range" :disabled="!!saving" @click="saveThisRange">
