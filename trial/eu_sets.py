@@ -62,6 +62,8 @@ SETS = [
     ("10. gr-v1 headline", ("M2", "M5", "M5r", "PWL", "M3c")),
 ]
 PRESENT: dict[int, set] = {}  # season -> signal keys found in its files
+MISSING: dict[int, set] = {}  # season -> optional keys absent on some snow day
+OPTIONAL = ("AVnap", "AVpap", "AVdap", "AVwap", "P77", "LWCi", "PWL")
 _orig_load = es.load_signals
 
 
@@ -92,6 +94,8 @@ def load_with_field(p: dict, season: int, name: str) -> dict | None:
             if not s:
                 continue
             keys.update(s)
+            if s.get("snow"):  # a rule missing anywhere makes its sets n/a for the season
+                MISSING.setdefault(season, set()).update(k for k in OPTIONAL if k not in s)
             s["ALWAYS"] = True
             if not s.get("snow"):
                 s["E3"] = s["E4"] = s["E6"] = False
@@ -121,7 +125,7 @@ def load_with_field(p: dict, season: int, name: str) -> dict | None:
 
 
 def cell(rows: list, ks: tuple, seasons: list[int]) -> str:
-    if any(not set(ks) <= PRESENT.get(s, set()) for s in seasons):
+    if any(not set(ks) <= PRESENT.get(s, set()) or set(ks) & MISSING.get(s, set()) for s in seasons):
         return "n/a"
     fh = es.final_headline(rows, ks)
     if not fh["n3"][1]:

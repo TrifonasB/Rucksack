@@ -822,6 +822,28 @@ All three setups rerun slope by slope (`runs/eu/model-perslope`, 44 regions, 17,
 
 Notes, not used for any decision: (b) is the only set that meets both catch rules (1 and 2); it misses rule 3 by 4 points. Per signal, AVAPRO's wet-snow flag (29 / 14 %) and the LWC index (45 / 17 %) separate their problem days about as well as M3c (14 / 7 %) while firing more often. Run slope by slope, our frozen set scores 88 / 97.6 / 58, against 88 / 98.2 / 59 in the combined-runner gold run: the runner difference moves rule 2 across its line, so a one-point margin on a single season is not meaningful.
 
+### Rule sets and hybrids, first scores (2026-12-30)
+
+[`trial/eu_sets.py`](../trial/eu_sets.py), Apennines (holdout A) left out. Level 3+ / level 4+ / level 1 region-days flagged; ✓ = passes the final rule. Tuning: 2021-24, stored signals (combined runner), 43,612 region-setup-days. Second look: 2025-26 slope by slope, **seen**, 14,081 region-setup-days.
+
+| Set | 2021-24 pooled | 2025-26 (seen) |
+|---|---|---|
+| 1. Ours, frozen | 92 / 99 / 57 ✓ | 90 / 98 / 60 |
+| 2. Ours, all signals | 98 / 100 / 80 | 98 / 98 / 74 |
+| 3. AVAPRO as shipped | n/a | 96 / 100 / 65 |
+| 4. Literature | n/a | 97 / 97 / 81 |
+| 5. Field rules E1-E6 | 67 / 94 / 30 | 67 / 87 / 46 |
+| 5b. Field rules without our numbers | 55 / 87 / 9 | 52 / 80 / 5 |
+| 6. Weather only E1-E4 | 47 / 89 / 4 | 49 / 80 / 2 |
+| 6b. M5 + M5r | 36 / 80 / 1 | 36 / 73 / 1 |
+| 7. M5 only | 35 / 80 / 1 | 36 / 73 / 1 |
+| 9a. Ours with gr-v1-lite | 88 / 98 / 35 | 85 / 97 / 27 |
+| 9b. Ours with north thin weak layers | 69 / 91 / 42 | 57 / 79 / 52 |
+| 9c. Ours plus wind and warming | 92 / 99 / 57 ✓ | 90 / 98 / 60 |
+| 9d. gr-v1-lite plus wind and warming | 89 / 98 / 36 | 85 / 97 / 28 |
+
+Read: the field rules fire on very few quiet days but miss a third to two-thirds of level-3+ days. Requiring a weak layer to be loaded in the last week (9a, 9d) cuts the level-1 alarms from 57 to 35-36 % on 2021-24 (60 to 27-28 % on 2025-26) for 3-5 points of level 3+; level 4+ stays at 97-98 %. Wind and warming (E3, E4) add almost nothing to our set (9c = 1). E6 (north slopes with thin snow) loses too much. No hybrid passes yet; 9d misses rule 1 by 1 point on 2021-24.
+
 ### Holdouts for the tuning phase (fixed 2026-12-30, user, before the go / no-go is scored and before any new rule is tried)
 
 **Why:** after the go / no-go, new rule variants are tuned on 2021-24 (user, 2026-12-30). All five seasons of the 44 regions have been seen, so two sets are kept out of the tuning to check the result on.
@@ -840,7 +862,7 @@ Every set is scored the same way: a region-day is flagged when any rule of the s
 - **E4 warming or rain after snowfall:** ≥ 10 cm new snow (younger than 3 days) at the day's or the previous day's 09:00 UTC reading, and on the day (UTC) either ≥ 3 rain hours (air above the setup's rain line, ≥ 0.5 mm/h) or a highest air temperature at slope height above 0 °C and ≥ 5 °C above the day before (wet snow, gliding snow; new snow).
 - **E5 snow on an ice crust** → M1d. **E6 weak layers, north and thin snow:** A-22 on N, NE or NW slopes with snow depth ≤ 100 cm (persistent weak layers).
 - **PWL-lite (`PWLl`, added 2026-12-30 with the hybrids):** gr-v1's PWL without the profiles, for the seasons whose profiles were not kept: A-22 on the slope, and the slope loaded in the 7 days to the reading: daily new snow (`hn24`) summing to ≥ 20 cm over the day and the 6 before, or M4 (wind loading on this slope) on the day or the 4 before, or ≥ 3 rain hours in the 7 days (as gr-v1's `weather_loaded`). It cannot check gr-v1's depth window (top 20-94 cm, 150 cm after 50 cm of new snow), so it fires at least as often as PWL. Whether it stands in for PWL is checked on 2025-26 and holdout B, where both exist.
-- **Hypotheses first on a small set (user, 2026-12-30):** a rule that needs a full rerun (about 2 days) is first checked on a small run; the full rerun follows only if the small run supports it. For gr-v1 the small check is PWL-lite against the exact PWL on 2025-26.
+- **Hypotheses first on a small set (user, 2026-12-30):** a rule that needs a full rerun (about 2 days) is first checked on a small run; the full rerun follows only if the small run supports it. For gr-v1 the small check is PWL-lite against the exact PWL on 2025-26. **Decision rule (fixed 2026-12-30, after 9a was scored on 2021-24 and 2025-26, before set 10 was scored):** the 2021-24 slope-by-slope rerun is worth proposing only if set 10 (exact PWL) on 2025-26, Apennines left out, either passes the final rule, or beats 9a (PWL-lite) on the same run by at least 2 points on level 3+ without a level-1 rate more than 2 points higher, or by at least 5 points lower on level 1 without a level 3+ more than 1 point lower. Otherwise PWL-lite stands in for PWL on 2021-24 and no rerun is proposed.
 - E3, E4 and E6 are computed from the stored signals (new snow, snow depth, A-22) and the cached weather at slope height ([`trial/eu_sets.py`](../trial/eu_sets.py)), so they can be scored on all seasons without SNOWPACK.
 
 | # | Set | What fires | Data it needs |
