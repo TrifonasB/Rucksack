@@ -101,6 +101,29 @@ nothing in the app may keep rules of its own. Done when every box is ticked:
 - [ ] the "why" page checked against a night run after the change (it reads `bands.rules`, so it
       should need nothing).
 
+## Wind slab: what is known and the test plan (2026-12-31)
+
+Known (EU bulletins that name wind slab: ES, SI, IT; docs/model-testing.md, "10 m against free-air
+wind by country", "Wind slab in the level table"): the weather alone cannot detect wind-slab days. M4
+on the 10 m wind almost never fires (3-4 % of wind-slab days); on the free-air wind it fires on 48-57 %
+of wind-slab days and on 72-77 % of other snow days. Its direction holds: on wind-slab days it fires on
+the named aspects 21-28 % against 4-11 %. In the level it misses 1-2 points fewer level-3+ days and
+over-warns 3-8 points more. So gr-v1.1 marks the wind-loaded slopes and leaves them out of the level.
+
+Test plan (the author decides each step; nothing changes in the forecast before):
+1. weather + weak layer (Snow model session, running): V1-lite now (PWL-lite with free-air wind
+   loading), exact V1 (wind loading counts as a load on a skier-reachable weak layer) and V2 (wind
+   slab only where a loaded slope's fresh snow lies on a weak base) after the 2021-24 rerun archives
+   the 2024-25 profiles, about 2-3 Jan. Measures: wind-slab days fired against other snow days, named
+   aspects against others, level missed / over-warned / exact, by country.
+2. SNOWPACK moving the snow (proposed, not started): its drift mode with a flat field and 4 slopes in
+   one run, the free-air wind as the drift wind (VW_DRIFT). The lee slopes gain drifted snow in their
+   own profiles; a wind-slab day is then drift deposited on a lee slope on a weak or poorly bonded
+   base (as in Reuter et al., 2022). Small run first: Vardousia, this season, one model, check the
+   lee and windward profiles after the windy snowfalls of 21 and 26 Dec; then a few ES and SI regions
+   on 2024-25 and 2025-26 (the free-air wind exists only from 2023-24), scored as in step 1; only if
+   it beats the other options, the Greek night run.
+
 ## What exists
 
 - **The chain runs, in `trial/`:**
