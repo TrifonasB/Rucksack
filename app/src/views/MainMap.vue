@@ -810,11 +810,15 @@ async function newReport() {
           </div>
           <!-- One row per model height, highest first -->
           <div class="rs-bands">
-            <div v-for="row in bandRows(forecastOf(range))" :key="row.k" class="rs-band">
+            <!-- a tap: why this level (WhyLevel.vue) -->
+            <router-link v-for="row in bandRows(forecastOf(range))" :key="row.k" class="rs-band rs-band-link"
+              :to="{ path: `/why/${range.properties.id}`, query: { day: forecastOf(range).valid_from, band: row.k } }"
+              :aria-label="`${t('whyLevel')}: ${t(`dl_${row.b.danger}`)}, ${row.label}`">
               <span class="rs-level" :style="{ '--lvl': DANGER_COLORS[row.b.danger] }">{{ row.b.danger }}</span>
               <span class="rs-text"><b>{{ t(`dl_${row.b.danger}`) }}</b><span>{{ row.label }}</span></span>
               <ProblemIcon v-for="p in row.b.problems || []" :key="p.type" :type="p.type" />
-            </div>
+              <Icon name="chevron" size="18" class="rs-band-go" />
+            </router-link>
           </div>
           <!-- Each problem once: its heights and aspects -->
           <ul v-if="problemRows(forecastOf(range)).length" class="rs-problems">

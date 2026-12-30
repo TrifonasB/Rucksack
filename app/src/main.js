@@ -18,6 +18,7 @@ import Credits from './views/Credits.vue'
 import Rules from './views/Rules.vue'
 import ModelSnowpack from './views/ModelSnowpack.vue'
 import MountainWeather from './views/MountainWeather.vue'
+import WhyLevel from './views/WhyLevel.vue'
 
 const router = createRouter({
   history: createWebHashHistory(), // GitHub Pages has no server-side routing
@@ -35,6 +36,7 @@ const router = createRouter({
     { path: '/rules', component: Rules },
     { path: '/snowpack/:id', component: ModelSnowpack, props: true, meta: { bare: true } }, // the floating back button
     { path: '/weather/:id', component: MountainWeather, props: true, meta: { bare: true } },
+    { path: '/why/:id', component: WhyLevel, props: true, meta: { bare: true } }, // ?day=valid_from&band=high
     // Addresses from earlier versions
     { path: '/draft/:id', redirect: (to) => `/report/${to.params.id}` },
     { path: '/capture/:id', redirect: (to) => `/report/${to.params.id}` },

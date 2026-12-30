@@ -747,6 +747,9 @@ def pwl_state(p, when: datetime, loaded_by_weather: bool) -> dict:
         active = PWL_TOP_CM <= depth <= reach and (load >= LOAD_CM or loaded_by_weather)
         out["flags"].append("active" if active else "dormant")
         out["active" if active else "dormant"] = True
+        # the shallowest weak layer's top and grain, for the "why" page (only stored, not a rule)
+        if out.get("depth") is None or depth < out["depth"]:
+            out["depth"], out["grain"] = round(depth, 1), iacs(g[k])[0]
     return out
 
 
@@ -766,12 +769,18 @@ def slope_signals(p: dict, setup: str, sid: str, azi: float, data: dict, days: l
     out = {}
     for d in days:
         when = datetime(d.year, d.month, d.day, 9)
-        s = asg.profile_signals(profs, when, asg.weather_signals(wx, when), azi)
+        ws = asg.weather_signals(wx, when)
+        s = asg.profile_signals(profs, when, ws, azi)
         if s is None:
             continue
+        # the weather the wind and rain rules read, kept for the "why" page (stored, not a rule)
+        s["wx"] = {"snow_mm": round(ws["snow_mm"], 1), "transport_hours": ws["transport_hours"],
+                   "lee": None if ws["lee"] is None else round(ws["lee"]), "rain_hours": ws["rain_hours"]}
         st = pwl_state(profs.get(when), when, weather_loaded(wx, when, azi)) if s.get("snow") else None
         if st:
             s["PWL"], s["PWLd"], s["load7"] = st["active"], st["dormant"] and not st["active"], st["load_cm"]
+            if st.get("depth") is not None:
+                s["pwl_depth"], s["pwl_grain"] = st["depth"], st["grain"]
         if profiles is not None:
             profiles[d.isoformat()] = caaml_profile(profs.get(when), when, st["flags"] if st else None)
         if s.get("snow"):
@@ -780,6 +789,8 @@ def slope_signals(p: dict, setup: str, sid: str, azi: float, data: dict, days: l
             today = tmax.get(d.isoformat())
             s["M3c"] = bool(s["M3"] and today is not None and all(x is not None for x in prev)
                             and today >= sum(prev) / 3 + WARM_K)
+            if today is not None and all(x is not None for x in prev):
+                s["tmax"], s["tmax_prev"] = round(today, 1), round(sum(prev) / 3, 1)
         out[d.isoformat()] = s
     return out
 
@@ -824,7 +835,52 @@ def band_problems(sig: dict, p: dict, z: int, day: str, table: dict) -> dict:
     # the estimate is always drawn as low confidence (section 3)
     return {"height_m": z, "danger": estimate(table, cell), "confidence": "low", "estimate": table["version"],
             "cell": cell, "setups_run": len(ran), "headline": headline, "problems": problems,
-            "dormant": dormant_aspects}
+            "dormant": dormant_aspects, "why": band_why(sig, p, z, day, table, fired, cell)}
+
+
+# ---------------------------------------------------------------- why this level (the app's "why" page)
+# Only what the rules above decided and the values they read: the page shows them and applies nothing.
+WHY_KEYS = ("hs", "hn24", "hn72", "hn12max", "lwc", "load7", "pwl_depth", "pwl_grain", "tmax", "tmax_prev", "wx")
+WHY_FLAGS = tuple(k for keys in PROBLEMS.values() for k in keys) + ("PWLd",)
+
+
+def level_source(table: dict, key: str) -> dict:
+    """The level table entry estimate() used: its part (cells, by_count, all), key, level, n, levels."""
+    for part, k in (("cells", key), ("by_count", count_key(key))):
+        if k in table[part]:
+            return {"part": part, "key": k, **table[part][k]}
+    return {"part": "all", "key": "all", **table["all"]}
+
+
+def band_why(sig: dict, p: dict, z: int, day: str, table: dict, fired: dict, cell: str) -> dict:
+    """{"level": the table entry used, "runs": {problem: {aspect: setups that fired it}} before the
+    agreement rule, "slopes": {aspect: {setup: the values read and the signals that fired}}}."""
+    runs = {k: {a: sum(a in v for v in by.values()) for a in ASPECTS} for k, by in fired.items() if by}
+    slopes: dict = {}
+    for setup, by_sid in sig.items():
+        for sid, z2, aspect, _azi in stations(p):
+            s = by_sid.get(sid, {}).get(day)
+            if z2 != z or not s:
+                continue
+            # NaN (ICON's runs have no liquid water) is not JSON: None
+            clean = lambda v: None if isinstance(v, float) and not math.isfinite(v) else v
+            slopes.setdefault(aspect, {})[setup] = {
+                **{k: clean(s[k]) for k in WHY_KEYS if k in s}, "snow": bool(s.get("snow")),
+                "fired": [k for k in WHY_FLAGS if s.get(k)]}
+    return {"level": level_source(table, cell), "runs": runs, "slopes": slopes}
+
+
+def rules_used(table: dict) -> dict:
+    """The rule numbers this run used, sent with every forecast row so the app states them and never
+    keeps its own (the author, 2026-12-30: everything must follow the model rules)."""
+    return {"rules": RULES, "level_table": table["version"], "quantile": table["quantile"], "min_n": table["min_n"],
+            "built_on": table["built_on"], "agree": 2,
+            "hn_cm": asg.HN_CM, "hn12_cm": asg.HN12_CM, "snow_mm": asg.SNOW_MM, "wind_ms": asg.WIND_MS,
+            "wind_hours": asg.WIND_HOURS, "lee_half": asg.LEE_HALF, "rain_t": asg.RAIN_T, "lwc_pct": asg.LWC_PCT,
+            "lwc_depth_cm": asg.LWC_DEPTH, "warm_k": WARM_K, "pu": asg.PU, "load_days": LOAD_DAYS,
+            "load_cm": LOAD_CM, "deep_load_cm": DEEP_LOAD_CM, "pwl_top_cm": PWL_TOP_CM,
+            "pwl_bottom_cm": PWL_BOTTOM_CM, "pwl_deep_cm": PWL_DEEP_CM,
+            "problems": {k: list(v) for k, v in PROBLEMS.items()}, "agree_problems": sorted(AGREE)}
 
 
 def forecast(a) -> int:
@@ -909,6 +965,7 @@ def forecast(a) -> int:
             "forecast_from": {f"{m} {z}": t for (r, m, z), t in first_ahead.items() if r == p["id"]},
             "split_m": p["split_m"],
             "level_table": table["version"],
+            "rules_used": rules_used(table),
             "days": {d.isoformat(): {b: {**band_problems(sig, p, z, d.isoformat(), table),
                                          **({"from_m": e} if e is not None else {})}
                                      for b, z, e in zip(names, zs, edges)} for d in days},
@@ -1004,7 +1061,7 @@ def rows_of(result: dict) -> list[dict]:
     rows = []
     for day, bands in result["days"].items():
         d = date.fromisoformat(day)
-        keep = ("danger", "confidence", "estimate", "headline", "setups_run")
+        keep = ("danger", "confidence", "estimate", "headline", "setups_run", "cell", "why")
         rows.append({
             "range_id": result["range_id"], "issued_at": result["issued_at"],
             "valid_from": athens_6am(d).isoformat(), "valid_to": athens_6am(d + timedelta(days=1)).isoformat(),
@@ -1015,7 +1072,9 @@ def rows_of(result: dict) -> list[dict]:
                     "dormant": bands[b].get("dormant", []),
                     "problems": [{"type": q["type"], "aspects": q["aspects"], "confidence": q["confidence"]}
                                  for q in bands[b]["problems"]]} for b in bands},
-                **({"snowline": result["snowline"][day]} if day in result.get("snowline", {}) else {})},
+                **({"snowline": result["snowline"][day]} if day in result.get("snowline", {}) else {}),
+                **({"rules": result["rules_used"]} if "rules_used" in result else {}),
+                "setups": {k: v["run"] for k, v in result["setups"].items()}},
             "model": f"{result['rules']} {result['level_table']}; " + ", ".join(
                 f"{k} to {v['season_end']}" for k, v in result["setups"].items()),
             "note_el": NOTE_EL, "note_en": NOTE_EN,

@@ -582,6 +582,8 @@ a.acct-row { text-decoration: none; }
 .rs-days i { width: 18px; height: 4px; border-radius: 2px; }
 .rs-bands { display: flex; flex-direction: column; gap: 2px; border-radius: 12px; overflow: hidden; }
 .rs-band { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--panel); }
+.rs-band-link { color: var(--text); text-decoration: none; }
+.rs-band-go { margin-left: auto; color: var(--muted); flex: none; }
 .rs-problems { list-style: none; margin: 0; padding: 0; }
 .rs-problems li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .rs-rose { width: 40px; height: 40px; flex-shrink: 0; }

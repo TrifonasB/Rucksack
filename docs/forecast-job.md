@@ -38,6 +38,14 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
   low of -2 °C or less, between two snowfalls); cold clear days (3 or more without snow, cloud up to
   40 %, a low of -5 °C or less; surface hoar where the wind stays under 15 km/h), each with the
   snowfall that buried it. The thresholds are picks, shown on the screen;
+- why this level (2026-12-31; the app's "Why this level" page, a tap on a band in the range sheet):
+  each band keeps `cell` and `why` (`band_why`): the level table entry used (`level`: part, key, n,
+  levels), the runs per aspect for every problem before the agreement rule (`runs`), and per aspect
+  and setup the values the rules read and the signals that fired (`slopes`: hs, hn24, hn72, hn12max,
+  lwc, load7, the shallowest weak layer's depth and grain, the day's high against the 3 days before,
+  and the 72 h weather the wind and rain rules read). Each row keeps the rule numbers of its run
+  (`bands.rules`, `rules_used`) and the setups' run status (`bands.setups`). The page only shows them:
+  it applies no rule, so it follows the model whenever its rules change;
 - the run summary: the forecast run ends with a `SUMMARY` line in the nightly log naming every
   range-setup that did not run cleanly and the bands that rest on fewer setups; the range sheet shows
   "2 of 3 models ran" on such a band (`setups_total` in each band);
@@ -62,6 +70,27 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
     the job never overwrites it.
 
 Not yet done: the restart test of section 4.
+
+## Before closing: rules aligned (mandatory)
+
+The author, 2026-12-30: "Keep this alignment as a mandatory step before this session closes. We will
+have to make sure that everything is aligned." The author tunes the model rules; once they are final,
+nothing in the app may keep rules of its own. Done when every box is ticked:
+
+- [ ] one rule file per version (e.g. `trial/rules/gr-v2.json`) holding every threshold; the model
+      (`asg_mechanisms.py`, `gr_forecast.py`) reads its numbers from it;
+- [ ] the mountain weather's field rules and season events computed by the job, with the model's own
+      weather input (the wind the model uses) and the rule file's numbers, and stored in
+      `model_weather`; `app/src/lib/mountainWeather.js` keeps no thresholds (today it keeps
+      `SNOW_CM`, `SNOW12_CM`, `DRIFT_KMH`, `DRIFT_HOURS`, `WARM_RISE`, the crust, ice and season-event
+      numbers, and its own warming rule, which differs from the model's M3c);
+- [ ] new snow in cm from SNOWPACK's own new snow, not the page's Hedstrom & Pomeroy estimate, so the
+      snowfalls, the season and the expected snowpack agree;
+- [ ] every page names the rule version it shows (the "why" page already does, from `bands.rules`);
+- [ ] rules the model does not use yet (crust, ice, facets) kept in the same file under the field
+      rules, marked as not in the model;
+- [ ] the "why" page checked against a night run after the change (it reads `bands.rules`, so it
+      should need nothing).
 
 ## What exists
 
