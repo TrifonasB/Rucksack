@@ -22,6 +22,8 @@ export const START_ZOOM = 6
 // One elevation source shared by contours, hillshade and the overlays (cached once)
 // sparse: Mapterhorn leaves out tiles over open sea (404); fall back to a lower zoom instead of failing
 const dem = new mlcontour.DemSource({ url: DEM_URL, encoding: 'terrarium', maxzoom: DEM_MAX_Z, minzoom: 0, sparse: true, worker: true, cacheSize: 200 })
+/** An elevation tile from the shared cache: { width, height, data: Float32Array of metres }. */
+export const getDemTile = (z, x, y, abort) => dem.getDemTile(z, x, y, abort)
 let protocolsReady = false
 function setupProtocols() {
   if (protocolsReady) return
@@ -50,12 +52,13 @@ const ELEVATION_TINT = ['interpolate', ['linear'], ['elevation'],
 // `snow` painter in overlays.js) so it is sharp at every zoom and the line can differ from place to
 // place. The line comes from the forecast job's snowlines row (migration 0015): the satellite's,
 // corrected by the model inside the ranges. Until one is loaded, no snow.
-// The same layer carries the ranges' glow (setRangeGlow), under the snow.
+// Under it the ranges' glow (setRangeGlow), its own layer so it can fade out as you zoom in.
 const SNOW_TILES = (v) => [`rk-terrain://snow/{z}/{x}/{y}?v=${v}`]
+const GLOW_TILES = (v) => [`rk-terrain://glow/{z}/{x}/{y}?v=${v}`]
 let paintVersion = 0
-/** Repaint the snow-and-glow layer after its snowline map, ranges or switch changed. */
-function repaintTerrain(map) {
-  map.getSource('snow')?.setTiles(SNOW_TILES(++paintVersion))
+/** Repaint a painted layer after its data or switch changed. */
+function repaintTerrain(map, id = 'snow') {
+  map.getSource(id)?.setTiles((id === 'glow' ? GLOW_TILES : SNOW_TILES)(++paintVersion))
 }
 /** Load the latest snowline map (today's, or the day before's) and paint it; false when none. */
 export async function loadSnow(map, supabase) {
@@ -71,7 +74,7 @@ export async function loadSnow(map, supabase) {
 export function setRangeGlow(map, features, on) {
   if (features) setGlowRanges(features)
   setGlowOn(on)
-  repaintTerrain(map)
+  repaintTerrain(map, 'glow')
 }
 const FONT = ['Noto Sans Regular']
 const FONT_BOLD = ['Noto Sans Bold']
@@ -103,6 +106,10 @@ function reliefLayers(lang) {
     { ...R, id: 'landuse-urban', type: 'fill', source: 'omt', 'source-layer': 'landuse', minzoom: 9,
       filter: ['match', ['get', 'class'], ['residential', 'suburb', 'neighbourhood', 'commercial', 'industrial'], true, false],
       paint: { 'fill-color': C.urban, 'fill-opacity': 0.45 } },
+    // The ranges' glow fades as you zoom in: the ranges are what you look for from far, the ground close up
+    { ...R, id: 'glow', type: 'raster', source: 'glow',
+      paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0,
+        'raster-opacity': ['interpolate', ['linear'], ['zoom'], 7, 1, 9, 0.75, 11, 0.4, 13, 0.15, 15, 0.05] } },
     { ...R, id: 'snow', type: 'raster', source: 'snow',
       paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } },
     { ...R, id: 'hillshade', type: 'hillshade', source: 'dem',
@@ -263,6 +270,7 @@ function buildStyle(lang) {
     // Painted from the elevation tiles: the ranges' glow and the snow (loadSnow, setRangeGlow)
     snow: { type: 'raster', tiles: SNOW_TILES(0), tileSize: 512, maxzoom: DEM_MAX_Z,
       attribution: 'Snow: <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a> (VIIRS)' },
+    glow: { type: 'raster', tiles: GLOW_TILES(0), tileSize: 512, maxzoom: DEM_MAX_Z },
   }
   const rasterLayers = []
   for (const [key, r] of Object.entries(RASTERS)) {

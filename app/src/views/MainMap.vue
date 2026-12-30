@@ -367,7 +367,7 @@ async function drawRanges() {
 }
 // The danger forecast under test (lib/danger.js): signed-in testers only (O-19, testing phase). Painted
 // ground by ground from the elevation tiles (overlays.js `danger`): each band's level above and below the
-// split height, stronger on the problems' aspects, striped when the confidence is low, only on the snow;
+// split height, on the problems' aspects only, striped when the confidence is low, only on the snow;
 // translucent, over the snow and the glow, under water, contours, roads and labels.
 const forecasts = ref(new Map())
 // The map shows the first day (now); the range sheet lets the day be chosen

@@ -11,6 +11,7 @@ import { structuralSigns } from '../lib/signs.js'
 import { session, supabase } from '../lib/supabase.js'
 import Icon from '../components/Icon.vue'
 import PitProfile from '../components/PitProfile.vue'
+import RangePlan from '../components/RangePlan.vue'
 import SnowProfileChart from '../components/SnowProfileChart.vue'
 import WarnMark from '../components/WarnMark.vue'
 
@@ -66,6 +67,7 @@ function markOf(s) {
   if (s.layers.some((l) => l.weak)) return 2
   return Math.max(0, ...[...structuralSigns(s.layers).values()].map((v) => v.sign))
 }
+const marks = computed(() => Object.fromEntries((day.value?.slopes || []).map((s) => [`${s.band}-${s.aspect}`, markOf(s)])))
 const slope = computed(() => slopeOf(pick.value.band, pick.value.aspect))
 const weakLayers = computed(() => (slope.value?.layers || []).filter((l) => l.weak))
 
@@ -107,6 +109,10 @@ watch(expert, (v) => { try { localStorage.setItem('snowpackExpert', v ? '1' : '0
         </tbody>
       </table>
       <p class="hint msp-key"><WarnMark :level="2" size="12" /> {{ t('mspWeak') }} · <WarnMark :level="1" size="12" /> {{ t('mspLayering') }}</p>
+
+      <!-- The range, north up, with a pin per model point and the chosen point's ground shaded -->
+      <RangePlan v-if="range" :feature="range" :points="day.slopes" :split="day.split_m" :pick="pick" :marks="marks"
+        @pick="pick = $event" />
 
       <!-- 3.2: the chosen point's profile -->
       <section v-if="slope" class="acct-card">

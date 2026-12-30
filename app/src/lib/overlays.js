@@ -116,7 +116,8 @@ const SNOW_LOW = [200, 216, 230], SNOW_HIGH = [246, 249, 252] // a little blue a
 
 // The ranges' glow (author, 2026-12-30: no border, the terrain glow): a warm tint inside each range
 // that rises with the ground, faint low down and full from GLOW_FULL, fading out softly at the range's
-// edge; the snow is painted over it. Set by the main map (setGlowRanges); off with the highlight switch.
+// edge; the snow is painted over it, and the map fades it out as you zoom in (mapbase.js). Set by the
+// main map (setGlowRanges); off with the highlight switch.
 let glowRanges = null
 let glowOn = true
 const GLOW_RGB = [214, 128, 72]
@@ -132,7 +133,6 @@ export function setGlowRanges(features) {
   })
 }
 export function setGlowOn(on) { glowOn = on }
-export const terrainPaintActive = () => !!snowGrid || (glowOn && !!glowRanges)
 
 // Web-mercator pixel position of a lon/lat in tile (z, x, y)
 const mercX = (lon, z, x, size) => (((lon + 180) / 360) * 2 ** z - x) * size
@@ -175,13 +175,13 @@ function rangeMask(z, x, y, size) {
 
 // The danger forecast under test, ground by ground (author, 2026-12-30: "different estimates per aspect
 // and elevation"; "the danger stays on the snow, the snow shows under it"): each pixel of a range takes
-// its band's level (above or below the forecast's split height) in the EAWS colour, stronger on the
-// aspects where that band's problems are, light elsewhere, white stripes when the level's confidence
-// is low. Only on the snow when a snowline map is loaded (no snow, no avalanche danger). Translucent,
-// over the snow. Set by the main map (setDangerRanges) for signed-in testers.
+// its band's level (above or below the forecast's split height) in the EAWS colour, on the aspects
+// where that band's problems are and nowhere else, white stripes when the level's confidence is low.
+// Only on the snow when a snowline map is loaded (no snow, no avalanche danger). Translucent, over the
+// snow. Set by the main map (setDangerRanges) for signed-in testers.
 let dangerRanges = null
 const DANGER_RGB = { 1: [204, 255, 102], 2: [255, 255, 0], 3: [255, 153, 0], 4: [255, 0, 0], 5: [139, 0, 0] } // danger.js DANGER_COLORS
-const DANGER_ON = 0.55, DANGER_OFF = 0.22 // opacity on a problem aspect, and on the band's other ground
+const DANGER_ON = 0.55 // opacity on a problem aspect
 const DANGER_BELOW_LINE = 100 // metres below the snowline the danger still shows (patchy snow at the line)
 const SECTOR = ['N', 'E', 'S', 'W'] // 90° sectors around each aspect
 /** ranges: [{ geometry, bands }] (a forecasts row's bands), or null for none. */
@@ -240,19 +240,29 @@ const PAINTERS = {
       if (!b) return
       const row = Math.floor(i / size), col = i % size
       if (g && h[i] < lineAt(g, lons[col], rowLat(z, y, row + 0.5, size)) - DANGER_BELOW_LINE) return
-      const onProblem = slope >= NO_ASPECT_BELOW && b.aspects.has(SECTOR[Math.round(aspect / 90) % 4])
-      let a = onProblem ? DANGER_ON : DANGER_OFF
+      // Only the aspects the band's problems are on (author, 2026-12-30: not the others, not even striped)
+      if (slope < NO_ASPECT_BELOW || !b.aspects.has(SECTOR[Math.round(aspect / 90) % 4])) return
+      let a = DANGER_ON
       let rgb = DANGER_RGB[b.danger]
-      if (b.low && Math.floor((x * size + col + y * size + row) / stripe) % 3 === 0) { rgb = [255, 255, 255]; a = Math.max(a, 0.45) }
+      if (b.low && Math.floor((x * size + col + y * size + row) / stripe) % 3 === 0) { rgb = [255, 255, 255]; a = 0.5 }
       set(out, i, rgb, Math.round(a * cover))
     })
   },
-  // The ranges' glow, then white above the snowline over it (fading in across the line, whitest 600 m
-  // above it; nothing where the grid says no snow). Heights unsmoothed: the edges follow the ground.
+  // The ranges' glow (its own layer, so the map can fade it as you zoom in, under the snow)
+  glow(h, size, z, y, p, out, x) {
+    const mask = rangeMask(z, x, y, size)
+    if (!mask) return
+    for (let i = 0; i < size * size; i++) {
+      if (!mask[i] || h[i] <= 0) continue
+      const t = Math.min(1, Math.max(0, (h[i] - GLOW_FROM) / (GLOW_FULL - GLOW_FROM)))
+      set(out, i, GLOW_RGB, Math.round(mask[i] * (GLOW_LOW + (GLOW_HIGH - GLOW_LOW) * t)))
+    }
+  },
+  // White above the snowline (fading in across the line, whitest 600 m above it; nothing where the grid
+  // says no snow). Heights unsmoothed: the edges follow the ground.
   snow(h, size, z, y, p, out, x) {
     const g = snowGrid
-    const mask = rangeMask(z, x, y, size)
-    if (!g && !mask) return
+    if (!g) return
     const lons = new Float64Array(size)
     for (let c = 0; c < size; c++) lons[c] = ((x + (c + 0.5) / size) / 2 ** z) * 360 - 180
     for (let r = 0; r < size; r++) {
@@ -260,27 +270,12 @@ const PAINTERS = {
       for (let c = 0; c < size; c++) {
         const i = r * size + c
         if (h[i] <= 0) continue
-        // The glow (alpha 0..1)
-        let ga = 0
-        if (mask && mask[i]) {
-          const t = Math.min(1, Math.max(0, (h[i] - GLOW_FROM) / (GLOW_FULL - GLOW_FROM)))
-          ga = (mask[i] / 255) * (GLOW_LOW + (GLOW_HIGH - GLOW_LOW) * t)
-        }
-        // The snow (alpha 0..1)
-        let sa = 0, srgb = SNOW_HIGH
-        if (g) {
-          const line = lineAt(g, lons[c], lat)
-          const d = h[i] - line
-          if (line < g.no_snow - 400 && d >= -SNOW_EDGE) {
-            sa = Math.min(1, (d + SNOW_EDGE) / (2 * SNOW_EDGE)) * 0.94
-            const t = Math.min(1, Math.max(0, d / 600))
-            srgb = [0, 1, 2].map((k) => SNOW_LOW[k] + (SNOW_HIGH[k] - SNOW_LOW[k]) * t)
-          }
-        }
-        if (!ga && !sa) continue
-        // Snow over glow
-        const a = sa + ga * (1 - sa)
-        set(out, i, [0, 1, 2].map((k) => Math.round((srgb[k] * sa + GLOW_RGB[k] * ga * (1 - sa)) / a)), Math.round(a * 255))
+        const line = lineAt(g, lons[c], lat)
+        const d = h[i] - line
+        if (line >= g.no_snow - 400 || d < -SNOW_EDGE) continue
+        const a = Math.min(1, (d + SNOW_EDGE) / (2 * SNOW_EDGE)) * 0.94
+        const t = Math.min(1, Math.max(0, d / 600))
+        set(out, i, [0, 1, 2].map((k) => Math.round(SNOW_LOW[k] + (SNOW_HIGH[k] - SNOW_LOW[k]) * t)), Math.round(a * 255))
       }
     }
   },
@@ -361,7 +356,8 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
   maplibregl.addProtocol('rk-terrain', async (req, abort) => {
     const u = new URL(req.url.replace('rk-terrain://', 'http://x/'))
     const [kind, z, x, y] = u.pathname.split('/').filter(Boolean)
-    if (kind === 'snow' && !terrainPaintActive()) return empty() // no snowline map and no glow (yet)
+    if (kind === 'snow' && !snowGrid) return empty() // no snowline map (yet)
+    if (kind === 'glow' && !(glowOn && glowRanges)) return empty() // no ranges (yet), or switched off
     if (kind === 'danger' && !dangerActive()) return empty() // signed out, or no forecast
     let tile
     try {
