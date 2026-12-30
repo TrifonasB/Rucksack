@@ -943,6 +943,20 @@ Read:
 - **Measures:** share of level 3+ region-days estimated below 3 (missed); share of level 1-2 region-days estimated at 3 or more (over-warned); exact; within one.
 - **Choice (false alarms preferred over misses):** the lowest share of missed level 3+ days on 2025-26; within 1 point of the lowest, the higher exact share; then the simpler variant (b before c before a). The result goes to the app session.
 
+**Result (2026-12-31, built once, judged once; `runs/eu/level-wind.md`). Chosen by the fixed rule: (a), wind slab on the free-air wind counted as a problem in the table.** 2025-26, 4,541 region-days (1,996 at level 3+):
+
+| Variant | Level 3+ missed | Level 1-2 over-warned (3+) | Exact | Within one |
+|---|---|---|---|---|
+| (0) today: 10 m table, free-air M4 | 17.5 % | 29.0 % | 60.3 % | 97.6 % |
+| **(a) free-air M4 as a problem** | **18.2 %** | 27.9 % | 60.6 % | 97.6 % |
+| (b) wind slab left out | 23.9 % | 20.3 % | 61.6 % | 98.3 % |
+| (c) wind slab only with new snow | 23.9 % | 20.3 % | 61.6 % | 98.3 % |
+
+- **Wind slab in the level catches about 6 points more level-3+ days** (18 against 24 % missed) for about 8 points more over-warning on level 1-2 days. Under the rule (misses weigh more than false alarms) it stays in the level. The direction finding still holds: it names the slopes.
+- **(c) equals (b):** new snow (M5, ≥ 30 cm in 72 h) and the free-air M4 are almost never both agreed by two setups on the same day, so "only with new snow" removes nearly all wind-slab cells.
+- **Today's forecast (0) is not running high against the rebuilt table:** it misses and over-warns about as much as (a). The 10 m table's fallback ("one more agreed problem" → 3) already gives wind-slab days a 3.
+- **Limits:** built on one season (2024-25, in-sample there) and judged on seen data (2025-26); whichever variant, the table misses about one level-3+ day in five.
+
 ### Rule sets to compare (fixed 2026-12-30, user: "find the best rule set", before any of the new sets is scored)
 
 Every set is scored the same way: a region-day is flagged when any rule of the set fires on any slope-point in any setup, judged by the final rule (level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+). The best set is the one that passes; if none passes, the one with the highest level-3+ rate whose level-1 rate is no higher, and the reverse (as the go / no-go). Tuning scores are 2021-24 without the Apennines (holdout A); 2025-26 is reported as a second look, labelled "seen"; holdouts A and B are scored once at the end.
