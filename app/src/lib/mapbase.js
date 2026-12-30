@@ -14,7 +14,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import mlcontour from 'maplibre-contour'
 
 maplibregl.setWorkerUrl(workerUrl)
-import { DEM_ATTRIBUTION, DEM_MAX_Z, DEM_URL, registerTerrainProtocol, reliefThumbnail, setSnowGrid } from './overlays.js'
+import { DEM_ATTRIBUTION, DEM_MAX_Z, DEM_URL, registerTerrainProtocol, reliefThumbnail, setGlowOn, setGlowRanges, setSnowGrid } from './overlays.js'
 
 export const GREECE = [22.0, 39.0] // [lon, lat]
 export const START_ZOOM = 6
@@ -50,7 +50,13 @@ const ELEVATION_TINT = ['interpolate', ['linear'], ['elevation'],
 // `snow` painter in overlays.js) so it is sharp at every zoom and the line can differ from place to
 // place. The line comes from the forecast job's snowlines row (migration 0015): the satellite's,
 // corrected by the model inside the ranges. Until one is loaded, no snow.
+// The same layer carries the ranges' glow (setRangeGlow), under the snow.
 const SNOW_TILES = (v) => [`rk-terrain://snow/{z}/{x}/{y}?v=${v}`]
+let paintVersion = 0
+/** Repaint the snow-and-glow layer after its snowline map, ranges or switch changed. */
+function repaintTerrain(map) {
+  map.getSource('snow')?.setTiles(SNOW_TILES(++paintVersion))
+}
 /** Load the latest snowline map (today's, or the day before's) and paint it; false when none. */
 export async function loadSnow(map, supabase) {
   const since = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)
@@ -58,8 +64,14 @@ export async function loadSnow(map, supabase) {
     .order('day', { ascending: false }).limit(1)
   if (error || !data?.length) return false
   setSnowGrid(data[0].grid)
-  map.getSource('snow')?.setTiles(SNOW_TILES(data[0].day))
+  repaintTerrain(map)
   return true
+}
+/** The ranges' glow on the Relief map: `features` the ranges (once loaded), `on` the highlight switch. */
+export function setRangeGlow(map, features, on) {
+  if (features) setGlowRanges(features)
+  setGlowOn(on)
+  repaintTerrain(map)
 }
 const FONT = ['Noto Sans Regular']
 const FONT_BOLD = ['Noto Sans Bold']
@@ -248,7 +260,7 @@ function buildStyle(lang) {
         contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level', overzoom: 1,
       })],
     },
-    // Painted from the elevation tiles once a snowline map is loaded (loadSnow); empty until then
+    // Painted from the elevation tiles: the ranges' glow and the snow (loadSnow, setRangeGlow)
     snow: { type: 'raster', tiles: SNOW_TILES(0), tileSize: 512, maxzoom: DEM_MAX_Z,
       attribution: 'Snow: <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a> (VIIRS)' },
   }

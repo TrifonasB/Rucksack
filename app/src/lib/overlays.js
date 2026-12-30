@@ -114,13 +114,73 @@ function lineAt(g, lon, lat) {
 const SNOW_EDGE = 40 // metres each side of the line over which the snow fades in
 const SNOW_LOW = [200, 216, 230], SNOW_HIGH = [246, 249, 252] // a little blue at the line, white higher up
 
+// The ranges' glow (author, 2026-12-30: no border, the terrain glow): a warm tint inside each range
+// that rises with the ground, faint low down and full from GLOW_FULL, fading out softly at the range's
+// edge; the snow is painted over it. Set by the main map (setGlowRanges); off with the highlight switch.
+let glowRanges = null
+let glowOn = true
+const GLOW_RGB = [214, 128, 72]
+const GLOW_FROM = 800, GLOW_FULL = 1300 // metres
+const GLOW_LOW = 0.2, GLOW_HIGH = 0.75 // opacity at the range's low ground and from GLOW_FULL up
+export function setGlowRanges(features) {
+  glowRanges = features.map((f) => {
+    const g = f.geometry
+    const rings = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map((p) => p[0])
+    const pts = rings.flat()
+    return { rings, bbox: [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])),
+      Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))] }
+  })
+}
+export function setGlowOn(on) { glowOn = on }
+export const terrainPaintActive = () => !!snowGrid || (glowOn && !!glowRanges)
+
+// Web-mercator pixel position of a lon/lat in tile (z, x, y)
+const mercX = (lon, z, x, size) => (((lon + 180) / 360) * 2 ** z - x) * size
+const mercY = (lat, z, y, size) => {
+  const r = (lat * Math.PI) / 180
+  return (((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z - y) * size
+}
+// The ranges over a tile as a soft mask (0..255 per pixel), or null when none touches it. Drawn on a
+// larger canvas and cropped, so the blur does not stop at the tile's edge.
+function rangeMask(z, x, y, size) {
+  if (!glowOn || !glowRanges) return null
+  const n = 2 ** z
+  const west = (x / n) * 360 - 180, east = ((x + 1) / n) * 360 - 180
+  const north = rowLat(z, y, 0, size), south = rowLat(z, y, size, size)
+  const pad = (east - west) * 0.1
+  const hit = glowRanges.filter((r) => r.bbox[0] < east + pad && r.bbox[2] > west - pad && r.bbox[1] < north + pad && r.bbox[3] > south - pad)
+  if (!hit.length) return null
+  const blur = Math.min(24, Math.max(2, 2 ** (z - 7))) // about 1 km of fade, at most 24 px
+  const m = Math.ceil(blur * 2)
+  const c = new OffscreenCanvas(size + 2 * m, size + 2 * m)
+  const g = c.getContext('2d')
+  g.filter = `blur(${blur}px)`
+  g.fillStyle = '#fff'
+  g.beginPath()
+  for (const r of hit) {
+    for (const ring of r.rings) {
+      ring.forEach(([lon, lat], k) => {
+        const px = mercX(lon, z, x, size) + m, py = mercY(lat, z, y, size) + m
+        if (k) g.lineTo(px, py); else g.moveTo(px, py)
+      })
+      g.closePath()
+    }
+  }
+  g.fill()
+  const a = g.getImageData(m, m, size, size).data
+  const out = new Uint8Array(size * size)
+  for (let i = 0; i < out.length; i++) out[i] = a[i * 4 + 3]
+  return out
+}
+
 // Painters: (heights, size, z, y, params, out RGBA, x)
 const PAINTERS = {
-  // White above the snowline, fading in across the line and whitest 600 m above it; nothing where the
-  // grid says no snow. Heights unsmoothed: the edge follows the ground exactly.
+  // The ranges' glow, then white above the snowline over it (fading in across the line, whitest 600 m
+  // above it; nothing where the grid says no snow). Heights unsmoothed: the edges follow the ground.
   snow(h, size, z, y, p, out, x) {
     const g = snowGrid
-    if (!g) return
+    const mask = rangeMask(z, x, y, size)
+    if (!g && !mask) return
     const lons = new Float64Array(size)
     for (let c = 0; c < size; c++) lons[c] = ((x + (c + 0.5) / size) / 2 ** z) * 360 - 180
     for (let r = 0; r < size; r++) {
@@ -128,13 +188,27 @@ const PAINTERS = {
       for (let c = 0; c < size; c++) {
         const i = r * size + c
         if (h[i] <= 0) continue
-        const line = lineAt(g, lons[c], lat)
-        if (line >= g.no_snow - 400) continue
-        const d = h[i] - line
-        if (d < -SNOW_EDGE) continue
-        const a = Math.min(1, (d + SNOW_EDGE) / (2 * SNOW_EDGE))
-        const t = Math.min(1, Math.max(0, d / 600))
-        set(out, i, [0, 1, 2].map((k) => Math.round(SNOW_LOW[k] + (SNOW_HIGH[k] - SNOW_LOW[k]) * t)), Math.round(a * 240))
+        // The glow (alpha 0..1)
+        let ga = 0
+        if (mask && mask[i]) {
+          const t = Math.min(1, Math.max(0, (h[i] - GLOW_FROM) / (GLOW_FULL - GLOW_FROM)))
+          ga = (mask[i] / 255) * (GLOW_LOW + (GLOW_HIGH - GLOW_LOW) * t)
+        }
+        // The snow (alpha 0..1)
+        let sa = 0, srgb = SNOW_HIGH
+        if (g) {
+          const line = lineAt(g, lons[c], lat)
+          const d = h[i] - line
+          if (line < g.no_snow - 400 && d >= -SNOW_EDGE) {
+            sa = Math.min(1, (d + SNOW_EDGE) / (2 * SNOW_EDGE)) * 0.94
+            const t = Math.min(1, Math.max(0, d / 600))
+            srgb = [0, 1, 2].map((k) => SNOW_LOW[k] + (SNOW_HIGH[k] - SNOW_LOW[k]) * t)
+          }
+        }
+        if (!ga && !sa) continue
+        // Snow over glow
+        const a = sa + ga * (1 - sa)
+        set(out, i, [0, 1, 2].map((k) => Math.round((srgb[k] * sa + GLOW_RGB[k] * ga * (1 - sa)) / a)), Math.round(a * 255))
       }
     }
   },
@@ -215,7 +289,7 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
   maplibregl.addProtocol('rk-terrain', async (req, abort) => {
     const u = new URL(req.url.replace('rk-terrain://', 'http://x/'))
     const [kind, z, x, y] = u.pathname.split('/').filter(Boolean)
-    if (kind === 'snow' && !snowGrid) return empty() // no snowline map loaded (yet)
+    if (kind === 'snow' && !terrainPaintActive()) return empty() // no snowline map and no glow (yet)
     let tile
     try {
       tile = await getDemTile(Number(z), Number(x), Number(y), abort)
