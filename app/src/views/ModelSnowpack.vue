@@ -15,6 +15,7 @@ import PitProfile from '../components/PitProfile.vue'
 import RangePlan from '../components/RangePlan.vue'
 import SeasonChart from '../components/SeasonChart.vue'
 import SnowProfileChart from '../components/SnowProfileChart.vue'
+import ChartZoom from '../components/ChartZoom.vue'
 import WarnMark from '../components/WarnMark.vue'
 
 const props = defineProps({ id: String })
@@ -137,8 +138,10 @@ watch(expert, (v) => { try { localStorage.setItem('snowpackExpert', v ? '1' : '0
         </div>
         <p v-if="!slope.layers.length" class="hint">{{ t('mspNoSnow') }}</p>
         <template v-else>
-          <div v-if="expert" class="msp-paper"><SnowProfileChart :layers="slope.layers" :tests="[]" :temps="slope.temps" :hs="slope.hs" /></div>
-          <PitProfile v-else :layers="slope.layers" :tests="[]" :temps="slope.temps" :hs="slope.hs" />
+          <ChartZoom :title="`${slope.height_m} m · ${slope.aspect} · 30°`">
+            <div v-if="expert" class="msp-paper"><SnowProfileChart :layers="slope.layers" :tests="[]" :temps="slope.temps" :hs="slope.hs" /></div>
+            <PitProfile v-else :layers="slope.layers" :tests="[]" :temps="slope.temps" :hs="slope.hs" />
+          </ChartZoom>
           <ul v-if="weakLayers.length" class="msp-weak">
             <li v-for="(l, i) in weakLayers" :key="i"><WarnMark :level="l.weak ? 2 : 1" size="14" />
               {{ t(l.weak ? 'mspWeakAt' : 'mspDormantAt') }} {{ Math.round(l.depthTop) }} cm · {{ [l.grainFormPrimary, l.grainFormSecondary].filter(Boolean).join('/') }}<template

@@ -1,5 +1,6 @@
 <!-- Tap a chart to see it full screen (author, 2026-12-31). The slot is drawn again in an overlay, as wide
-     as the screen allows; on a phone held upright it is turned sideways, so the chart gets the long side.
+     as the screen allows. It follows the device's orientation (author, 2026-12-31: "make the full screen
+     reports follow the device orientation"): turn the phone for a wide chart, keep it upright for a profile.
      The slot gets { full }: a chart can draw a wider version or extra labels when full screen.
      Closes with the button, a tap outside or Escape.
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
@@ -10,12 +11,10 @@ import Icon from './Icon.vue'
 
 defineProps({ title: String, off: Boolean }) // off: just the slot (a chart already full screen)
 const open = ref(false)
-const upright = ref(false)
-const fit = () => { upright.value = window.innerHeight > window.innerWidth }
 const key = (e) => { if (e.key === 'Escape') open.value = false }
 watch(open, (on) => {
-  if (on) { fit(); window.addEventListener('resize', fit); window.addEventListener('keydown', key) }
-  else { window.removeEventListener('resize', fit); window.removeEventListener('keydown', key) }
+  if (on) window.addEventListener('keydown', key)
+  else window.removeEventListener('keydown', key)
   document.documentElement.style.overflow = on ? 'hidden' : ''
 })
 onBeforeUnmount(() => { if (open.value) open.value = false })
@@ -30,7 +29,7 @@ const label = () => (lang.value === 'en' ? 'Full screen' : 'Πλήρης οθό�
   </div>
   <Teleport v-if="!off" to="body">
     <div v-if="open" class="cz-back" @click.self="open = false">
-      <div :class="['cz-full', { upright }]">
+      <div class="cz-full">
         <div class="cz-bar">
           <b>{{ title }}</b>
           <button type="button" class="icon-btn" :aria-label="lang === 'en' ? 'Close' : 'Κλείσιμο'" @click="open = false"><Icon name="close" /></button>
@@ -47,10 +46,9 @@ const label = () => (lang.value === 'en' ? 'Full screen' : 'Πλήρης οθό�
 .cz-hint { position: absolute; top: 2px; right: 2px; display: flex; padding: 4px; border-radius: 6px; background: rgba(15, 40, 64, .7); color: var(--text); pointer-events: none; }
 .cz-back { position: fixed; inset: 0; z-index: 3000; background: rgba(5, 15, 25, .92); }
 .cz-full { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: calc(100vw - 16px); max-width: 1200px;
-  max-height: calc(100vh - 16px); overflow: auto; background: var(--bg); border-radius: 12px; padding: 8px 12px 12px; }
-/* A phone held upright: the chart turned a quarter, to use the long side */
-.cz-full.upright { width: calc(100vh - 16px); max-width: none; max-height: calc(100vw - 16px); transform: translate(-50%, -50%) rotate(90deg); }
+  max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow: auto; background: var(--bg); border-radius: 12px; padding: 8px 12px 12px; }
 .cz-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.cz-body svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 90px); }
-.cz-full.upright .cz-body svg { max-height: calc(100vw - 90px); }
+.cz-body svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 90px); max-height: calc(100dvh - 90px); }
+/* Snow profiles: the paper grows with the screen */
+.cz-body .pit-profile, .cz-body .pcmp { max-width: none; margin: 0; }
 </style>

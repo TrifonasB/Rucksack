@@ -9,6 +9,7 @@ import Icon from './Icon.vue'
 import { session, supabase } from '../lib/supabase.js'
 import PitProfile from './PitProfile.vue'
 import ProfileCompare from './ProfileCompare.vue'
+import ChartZoom from './ChartZoom.vue'
 import { compareLayers, modelDay, modelPointFor, slopeFor } from '../lib/modelMatch.js'
 import { aspectName } from '../lib/terrain.js'
 import { lang, t } from '../lib/i18n.js'
@@ -146,7 +147,7 @@ function weatherText(w) {
         <h2 class="obs-h"><Icon name="pit" size="16" />{{ t('layers') }}
           <small v-if="o.total_depth_cm" class="muted">· {{ t('hs') }} {{ o.total_depth_cm }} cm</small>
           <small v-else-if="o.pit.snowProfileResults?.rucksackDeepSnow" class="muted">· {{ t('hs') }} > 200 cm</small></h2>
-        <PitProfile :layers="layers" :tests="tests" :temps="temps" :hs="o.total_depth_cm" />
+        <ChartZoom :title="t('layers')"><PitProfile :layers="layers" :tests="tests" :temps="temps" :hs="o.total_depth_cm" /></ChartZoom>
       </template>
       <p v-else-if="o.total_depth_cm" class="fine">{{ t('hs') }} {{ o.total_depth_cm }} cm</p>
       <template v-if="tests.length">
@@ -165,7 +166,7 @@ function weatherText(w) {
         <h2 class="obs-h"><Icon name="layers" size="16" />{{ t('cmpHead') }}</h2>
         <template v-if="cmpSlope">
           <p class="fine">{{ t('cmpWhat') }} {{ cmpSlope.height_m }} m · {{ cmpSlope.aspect }} · 30° · {{ t('cmpSameDay') }}</p>
-          <ProfileCompare :pit="layers" :model="cmpSlope.layers" :pit-hs="o.total_depth_cm" :model-hs="cmpSlope.hs" :cmp="cmp" />
+          <ChartZoom :title="t('cmpHead')"><ProfileCompare :pit="layers" :model="cmpSlope.layers" :pit-hs="o.total_depth_cm" :model-hs="cmpSlope.hs" :cmp="cmp" /></ChartZoom>
           <p class="fine"><span class="cmp-key agree"></span>{{ t('cmpAgree') }} {{ cmp.agree }} ·
             <span class="cmp-key partly"></span>{{ t('cmpPartly') }} {{ cmp.partly }} · ✕ {{ t('cmpNot') }} {{ cmp.not }}<template
               v-if="cmp.onlyModel.length"> · {{ t('cmpOnlyModel') }} {{ cmp.onlyModel.length }}</template></p>
