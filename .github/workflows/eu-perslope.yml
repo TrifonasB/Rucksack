@@ -53,7 +53,10 @@ jobs:
         run: |
           $url = 'https://gitlabext.wsl.ch/api/v4/projects/32/packages/generic/snowpack/3.7.0/Snowpack-3.7.0-x86_64.exe'
           $exe = Join-Path $env:RUNNER_TEMP 'Snowpack-3.7.0-x86_64.exe'
-          Invoke-WebRequest $url -OutFile $exe
+          foreach ($try in 1..5) {  # SLF's server sometimes times out (31 Dec: one job of 16)
+            try { Invoke-WebRequest $url -OutFile $exe -TimeoutSec 120; break }
+            catch { if ($try -eq 5) { throw }; Write-Host "download try $try failed: $_"; Start-Sleep 20 }
+          }
           Start-Process $exe -ArgumentList '/S' -Wait
           if (-not (Test-Path 'C:\Program Files\Snowpack\bin\snowpack.exe')) { throw 'SNOWPACK not installed' }
           Get-PSDrive C, D -ErrorAction SilentlyContinue | Format-Table Name, Used, Free
