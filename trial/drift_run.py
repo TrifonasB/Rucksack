@@ -196,6 +196,23 @@ def bare_reset(slopes: list, station, limit_cm: float) -> list:
 
 
 HANG_GRACE_S, PIECE_LIMIT_S = 30, 7200
+# A silent stall (2026-12-31, the crash-fix test, on the PC and on GitHub Actions): SNOWPACK started from a saved
+# state sits at 0 % processor with no [E] line, so only PIECE_LIMIT_S caught it, after 2 hours. A piece that uses
+# no processor time for STALL_S is killed as a failed try. A running SNOWPACK always uses processor time, so this
+# changes no result, only how fast a stuck try is given up.
+STALL_S = 600
+
+
+def cpu_seconds(p: subprocess.Popen) -> float | None:
+    """Processor time a process has used so far (Windows); None where it can't be read."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+    times = [wintypes.FILETIME() for _ in range(4)]
+    if not ctypes.windll.kernel32.GetProcessTimes(wintypes.HANDLE(int(p._handle)), *[ctypes.byref(t) for t in times]):
+        return None
+    return sum((t.dwHighDateTime << 32 | t.dwLowDateTime) for t in times[2:]) / 1e7  # kernel + user
 # run_on_break's level 4, off unless set: eu_drift_repeat.py, or RUCKSACK_DRIFT_WIDEN="1,3" (GitHub Actions)
 WIDEN_DAYS: tuple = tuple(int(x) for x in os.environ.get("RUCKSACK_DRIFT_WIDEN", "").split(",") if x.strip())
 
@@ -207,6 +224,7 @@ def run_watched(cmd: list, log: str, cwd: str) -> int:
     with open(log, "w", encoding="utf-8") as lf:
         p = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=cwd)
         t0, err_at = time.monotonic(), None
+        cpu_last, cpu_at = cpu_seconds(p), t0
         while p.poll() is None:
             time.sleep(2)
             now = time.monotonic()
@@ -214,10 +232,16 @@ def run_watched(cmd: list, log: str, cwd: str) -> int:
                 with open(log, encoding="utf-8", errors="replace") as rf:
                     if any(ln.startswith("[E]") for ln in rf):
                         err_at = now
-            if (err_at is not None and now - err_at > HANG_GRACE_S) or now - t0 > PIECE_LIMIT_S:
+            cpu = cpu_seconds(p)
+            if cpu is not None and (cpu_last is None or cpu > cpu_last + 0.5):
+                cpu_last, cpu_at = cpu, now
+            stalled = cpu is not None and now - cpu_at > STALL_S
+            if (err_at is not None and now - err_at > HANG_GRACE_S) or now - t0 > PIECE_LIMIT_S or stalled:
                 p.kill()
                 p.wait()
-                lf.write(f"\n[E] killed by the runner: {'hung after an error' if err_at else 'time limit'}\n")
+                why = ("hung after an error" if err_at else
+                       f"stalled (no processor time for {STALL_S // 60} min)" if stalled else "time limit")
+                lf.write(f"\n[E] killed by the runner: {why}\n")
                 return -1
     return p.returncode
 
