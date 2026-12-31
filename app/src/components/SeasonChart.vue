@@ -28,15 +28,39 @@ const yOf = (cm) => Y1 - (cm / top.value) * (Y1 - Y0)
 const xOf = (i) => X0 + i * colW.value
 const colour = (g) => GRAIN[grainBase(g)]?.c || '#b8c2cc'
 
-// One rect per day and segment, bottom to top; weak segments also outlined
+// Each day's column, normalized (author, 2026-12-31: "normalize the lines"): neighbouring segments of the
+// same grain class merged, and slivers under MIN_CM (not weak) merged into the layer below, so the
+// layers read as bands instead of stripes
+const MIN_CM = 2
+function normCol(col) {
+  const out = []
+  let below = 0
+  for (const [tp, g, weak] of col) {
+    const base = grainBase(g) || g, w = !!weak, last = out.at(-1)
+    if (last && last.base === base && last.weak === w) last.tp = tp
+    else if (last && !w && !last.weak && tp - below < MIN_CM) last.tp = tp
+    else out.push({ tp, base, weak: w })
+    below = tp
+  }
+  return out
+}
+// One rect per day and layer, bottom to top; the columns overlap a little so no seams show between days
 const rects = computed(() => shown.value.flatMap((d, i) => {
   let below = 0
-  return props.days[d][1].map(([tp, g, weak]) => {
-    const r = { x: xOf(i), w: colW.value + 0.3, y: yOf(tp), h: Math.max(0.6, yOf(below) - yOf(tp)), fill: colour(g), weak, key: `${d}-${tp}` }
+  return normCol(props.days[d][1]).map(({ tp, base, weak }) => {
+    const r = { x: xOf(i), w: colW.value + 0.8, y: yOf(tp), h: Math.max(0.6, yOf(below) - yOf(tp)), fill: colour(base), base, weak, key: `${d}-${tp}` }
     below = tp
     return r
   })
 }))
+// The legend: the grain classes drawn in this period, in the GRAIN order
+const legend = computed(() => {
+  const seen = new Set(rects.value.map((r) => r.base))
+  return Object.keys(GRAIN).filter((g) => seen.has(g)).map((g) => {
+    const name = t(`grain_${g}`)
+    return { g, c: GRAIN[g].c, name: name === `grain_${g}` ? g : name }
+  })
+})
 
 // The weak layers of the last day, each followed back to when it lay at the surface: that is the day it
 // was buried. A segment's height only sinks over time, so going back it is the weak (or same-grain)
@@ -50,6 +74,7 @@ const weakLayers = computed(() => {
   for (const [tp, g, weak] of last[1]) {
     if (weak && !out.some((w) => Math.abs(w.top - tp) < 3)) {
       let h = tp, buried = null
+      const path = [{ d: ds.at(-1), h: tp }] // its top, day by day back to when it was buried
       for (let i = ds.length - 2; i >= 0; i--) {
         const [hs, col] = props.days[ds[i]]
         const seg = col.filter(([t2, g2, w2]) => (w2 || grainBase(g2) === grainBase(g)) && t2 >= h - 3)
@@ -57,13 +82,19 @@ const weakLayers = computed(() => {
         if (!seg) { buried = ds[i + 1]; break }
         if (hs - seg[0] < 3) { buried = ds[i + 1]; break } // at the surface: buried the day after
         h = seg[0]
+        path.unshift({ d: ds[i], h })
       }
-      out.push({ top: tp, bottom: below, grain: g, buried })
+      out.push({ top: tp, bottom: below, grain: g, buried, path })
     }
     below = tp
   }
   return out.reverse().map((w, k) => ({ ...w, name: `${t('seasonWl')}${k + 1}` })) // the newest first
 })
+// Each weak layer as one line through the shown days, from the day it was buried
+const weakLines = computed(() => weakLayers.value.map((w) => {
+  const pts = w.path.map((p) => ({ i: shown.value.indexOf(p.d), h: p.h })).filter((p) => p.i >= 0)
+  return { name: w.name, d: pts.map((p, k) => `${k ? 'L' : 'M'}${(xOf(p.i) + colW.value / 2).toFixed(1)} ${yOf(p.h).toFixed(1)}`).join('') }
+}).filter((l) => l.d.includes('L')))
 const fmt = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang.value === 'en' ? 'en-GB' : 'el-GR', { day: 'numeric', month: 'numeric' })
 
 // Snow and rain bars (water equivalent), scaled to the period's wettest day
@@ -117,8 +148,12 @@ const hsNow = computed(() => (all.value.length ? Math.round(props.days[all.value
             {{ w.name }}<tspan v-if="w.buried"> · {{ fmt(w.buried) }}</tspan></text>
         </template>
         <g v-for="r in rects.filter((x) => x.weak)" :key="'w' + r.key">
-          <rect :x="r.x" :y="r.y" :width="r.w" :height="Math.max(1.2, r.h)" fill="#c62828" opacity="0.55" />
+          <rect :x="r.x" :y="r.y" :width="r.w" :height="Math.max(1.2, r.h)" fill="#c62828" opacity="0.35" />
         </g>
+        <template v-for="l in weakLines" :key="'l' + l.name">
+          <path :d="l.d" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" opacity="0.8" />
+          <path :d="l.d" fill="none" stroke="#c62828" stroke-width="2" stroke-linejoin="round" />
+        </template>
         <path :d="`M${X0} ${Y1}H${X1}`" stroke="#5b6b7a" />
         <g font-size="10" fill="#5b6b7a" text-anchor="middle">
           <text v-for="tk in ticks" :key="tk.d" :x="tk.x" :y="Y1 + 11">{{ tk.label }}</text>
@@ -132,6 +167,13 @@ const hsNow = computed(() => (all.value.length ? Math.round(props.days[all.value
         <text :x="X0" :y="296" font-size="10" fill="#5b6b7a">{{ t('seasonPrecip') }}</text>
       </svg>
     </div>
+    <!-- Legend (author, 2026-12-31): the grain classes in this period, the weak layers, snow and rain -->
+    <ul class="sc-legend">
+      <li v-for="l in legend" :key="l.g"><i :style="{ background: l.c }"></i>{{ l.name }}</li>
+      <li v-if="weakLayers.length"><i class="line"></i>{{ lang === 'en' ? 'Weak layer (WL), from the day buried' : 'Ασθενές στρώμα (ΑΣ), από τη μέρα που θάφτηκε' }}</li>
+      <li><i style="background: #4f7aa6"></i>{{ t('seasonSnow') }}</li>
+      <li><i style="background: #e08a2e"></i>{{ t('seasonRain') }}</li>
+    </ul>
     <ul v-if="events.length" class="sc-events">
       <li v-for="(e, i) in events" :key="i"><b>{{ fmt(e.d) }}</b><span :class="{ weak: e.weak }">{{ e.text }}</span></li>
     </ul>
@@ -143,6 +185,10 @@ const hsNow = computed(() => (all.value.length ? Math.round(props.days[all.value
 .sc-period { margin: 0; }
 .sc-paper { background: #f7f9fa; border-radius: 8px; padding: 4px; margin: 8px 0; }
 .sc-paper svg { display: block; width: 100%; height: auto; font-family: inherit; }
+.sc-legend { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-xs); color: var(--muted); }
+.sc-legend li { display: flex; align-items: center; gap: 5px; }
+.sc-legend i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.sc-legend i.line { height: 0; border-top: 2px solid #c62828; border-radius: 0; width: 16px; }
 .sc-events { list-style: none; margin: 0; padding: 0; }
 .sc-events li { display: grid; grid-template-columns: 52px 1fr; gap: 8px; font-size: var(--fs-sm); padding: 5px 0; border-top: 1px solid var(--line); }
 .sc-events .weak { color: #ff6b6b; font-weight: 600; }
