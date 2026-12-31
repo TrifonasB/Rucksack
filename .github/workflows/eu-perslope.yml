@@ -18,8 +18,8 @@ on:
         description: Prefix of the result artifacts
         default: perslope
       max_parallel:
-        description: 'Jobs at once; GitHub allows 20 for the whole account, and one stays free for deployments (user, 2026-12-31)'
-        default: '17'
+        description: 'Jobs at once; GitHub allows 20 for the whole account: our runs use at most 15, 5 stay free for deployments and other workflows (user, 2026-12-31)'
+        default: '15'
 
 permissions:
   contents: read

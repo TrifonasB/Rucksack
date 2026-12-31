@@ -206,6 +206,11 @@ def cmd_diff(a) -> None:
     print(f"{n} data lines differ")
 
 
+# GitHub runs 20 jobs at once for the whole account: our model runs use at most 15, and 5 stay free for
+# deployments and other workflows (user, 2026-12-31: "Use 15/5 slots").
+OUR_SLOTS = 15
+
+
 def same_json(x, y) -> bool:
     """Equal as written to the file: a missing value (NaN) equals a missing value, which == says it doesn't."""
     return json.dumps(x, sort_keys=True) == json.dumps(y, sort_keys=True)
@@ -268,7 +273,7 @@ def cmd_plan(a) -> None:
     if a.gh:  # the input object for `gh workflow run eu-perslope.yml --json < FILE`
         with open(a.gh, "w", encoding="utf-8") as f:
             json.dump({"jobs": json.dumps(out), "workers": "4", "label": a.label,
-                       "max_parallel": str(min(len(out), 19 - a.busy))}, f)
+                       "max_parallel": str(max(1, min(len(out), OUR_SLOTS - a.busy)))}, f)
     print(json.dumps(out))
     print(f"{len(todo)} region-seasons in {len(out)} jobs (control: {a.control or 'none'})", file=sys.stderr)
 
@@ -309,7 +314,7 @@ def main() -> int:
     ap.add_argument("--gh", help="plan: also write the workflow's input object to this file")
     ap.add_argument("--label", default="perslope")
     ap.add_argument("--busy", type=int, default=0,
-                    help="plan: cloud jobs already running elsewhere; 20 at once minus one kept free, minus these")
+                    help="plan: our cloud jobs already running in other runs; OUR_SLOTS minus these")
     ap.add_argument("--control", help="plan: a region-season finished here, as SEASON:ID (e.g. 2021:RO-1)")
     a = ap.parse_args()
     if a.cmd == "compare":
