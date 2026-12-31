@@ -1014,6 +1014,7 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 
 - **Read with care:** only 30 other snow days, so the day ratio is uncertain; WSf separates better but fires on only a fifth of wind-slab days, so it would add to M4 rather than replace it.
 - **The crashes repeat exactly** ([script](../trial/eu_drift_repeat.py), user, 2026-12-31): each failed run was run twice more, unchanged; all 6 crashed on the same day as before (24 Dec, 5 Jan, 30 Mar). So they come from the input or the snow state on those days, not from the machine, and a plain restart won't get past them.
+- **The crash days are mostly quiet** ([script](../trial/eu_drift_crashdays.py), `runs/eu/drift-crashdays.md`): 24 Dec and 5 Jan are cold, calm days with little snow (≤ 1.2 mm) and no hour that can drift snow (free-air wind ≥ 7.7 m/s below +1.2 °C). Only 30 Mar is a storm: the season's top drift day (24 drift hours, free-air wind 18 m/s, 8-15 mm snow the day before). So the crash day isn't chosen by storms; the bias comes from what is lost after it (the rest of the season on those slopes, storms included).
 - **Decision for the user:** the go rule needs both parts; the runner part failed. Options: a full round on ECMWF only (all ECMWF runs completed), or keep both setups and accept the ICON-EU crashes (each counts up to its break).
 
 **After the full round: every variation re-scored (user, 2026-12-31, fixed before the round runs).** Not only AVAPRO: every set scored so far is scored again with drift, against the same set without drift.
