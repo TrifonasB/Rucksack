@@ -5,7 +5,10 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
 **Built (2026-12-30):**
 - `trial/gr_forecast.py`: season run, forecast run (today and 3 days ahead), signals, problems, v0 level, writer, log;
 - `trial/gr_level.py` with `gr_level_v0.json`: the level table;
-- `trial/gr_daily.ps1`: the daily task on the author's PC (option B2, once a day at 04:00);
+- `trial/gr_daily.ps1`: the daily task on the author's PC (option B2, once a day at 04:00). The task
+  ("Rucksack daily forecast") stops after 8 h; it was 3 h until 2026-12-31, when a slow season run
+  (Windows Defender scanning every SNOWPACK write; `runs` is now excluded) outlived it: Windows ended
+  the script, the season runs finished on their own, and the forecast, check and snow steps never ran;
 - the expected snowpack per range (`model_profiles`, migration 0012; the app's "Expected snowpack" screen);
 - a published pit beside the model point of its band, nearest aspect and day (mock-up 3.4);
 - the season chart, "how it was built" (`model_seasons`, migration 0017; mock-up 3.3): the season run
