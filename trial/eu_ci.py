@@ -20,7 +20,8 @@ Two kinds of run:  drift     trial/eu_drift.py --no-finish   -> runs/eu/model-dr
   unpack   [--src DIR]                             runner: put the inputs under runs/eu/ (default ci/eu-input)
   pack     --kind K --season S --regions A B       runner: collect the results, write manifest.json
   compare  DIR --kind K                            here: compare DIR's results with this PC's
-  plan     --kind perslope --season S --jobs N     here: regions not yet done here, split into N jobs (JSON)
+  plan     --kind K --seasons S.. --jobs N         here: regions not yet done here, split into N jobs (JSON);
+                                                   drift: the setups in RUCKSACK_DRIFT_SETUPS
   merge    DIR --kind K                            here: move downloaded results in (never over finished ones)
 
 Usage:  .venv/Scripts/python trial/eu_ci.py compare ci-out --kind perslope
@@ -238,8 +239,15 @@ def cmd_sigdiff(a) -> None:
             print(f"  {k}: {n} slope-days differ; e.g. " + " | ".join(ex[k][:a.show]))
 
 
-def done_here(root: str, case: str, season: int) -> bool:
-    names = [v[0] for v in er.variants(season)]
+def setup_names(kind: str, season: int) -> list:
+    if kind == "drift":  # the drift runner's setups (RUCKSACK_DRIFT_SETUPS; the full round: ECMWF only)
+        import eu_drift as ed
+        return [v[0] for v in ed.setups(season)]
+    return [v[0] for v in er.variants(season)]
+
+
+def done_here(root: str, case: str, season: int, kind: str = "perslope") -> bool:
+    names = setup_names(kind, season)
     return all(os.path.exists(os.path.join(root, case, n, "done")) and
                os.path.exists(os.path.join(root, case, n, "output", "signals.json")) for n in names)
 
@@ -249,11 +257,12 @@ def cmd_plan(a) -> None:
     job gets about the same number of slope runs (bands x setups); plus a control job (user, 2026-12-31: one
     region finished here in every batch, whose signals must come out identical, or the batch isn't used)."""
     root, todo = ROOTS[a.kind], []
+    runs_per_band = 2 if a.kind == "drift" else 1  # drift: two runs per band (the two slope rotations)
     for s in a.seasons:
         a.season = s
         for p in regions(a):
-            if not done_here(root, f"{p['id']}-{s}", s):
-                todo.append((len(p["elevations"]) * len(er.variants(s)), s, p["id"]))
+            if not done_here(root, f"{p['id']}-{s}", s, a.kind):
+                todo.append((len(p["elevations"]) * len(setup_names(a.kind, s)) * runs_per_band, s, p["id"]))
     todo.sort(reverse=True)
     # One season per job (eu_round runs one season at a time), so each season gets its share of the jobs
     # by work, and within a season the regions are spread so every job's 4 cores stay busy.
@@ -267,10 +276,11 @@ def cmd_plan(a) -> None:
             k = load.index(min(load))
             load[k] += w
             ids[k].append(rid)
-        out += [f"{s} " + " ".join(x) for x in ids]
+        tag = f"{s}@{a.points}" if a.points else f"{s}"  # "<season>@<points file>" for another points file
+        out += [f"{tag} " + " ".join(x) for x in ids]
     if a.control:
         out.append(a.control.replace(":", " "))
-    if a.gh:  # the input object for `gh workflow run eu-perslope.yml --json < FILE`
+    if a.gh:  # the input object for `gh workflow run eu-perslope.yml (or eu-drift.yml) --json < FILE`
         with open(a.gh, "w", encoding="utf-8") as f:
             json.dump({"jobs": json.dumps(out), "workers": "4", "label": a.label,
                        "max_parallel": str(max(1, min(len(out), OUR_SLOTS - a.busy)))}, f)

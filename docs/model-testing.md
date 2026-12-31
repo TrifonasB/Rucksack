@@ -1049,6 +1049,13 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 - **Wind rules** (M4, E3, and the wind load in PWL and PWL-lite) are scored twice, on the 10 m wind and on the free-air wind, so the drift effect and the wind effect can be told apart.
 - **Data:** 2024-25 (a tuning season), 2025-26 (seen, slope by slope) and the 11 unseen regions in 2025-26. Each is reported separately; 2021-24 has no free-air wind.
 - **Needed first:** AVAPRO on the drift runs (it needs a per-slope time series), fixed and checked on the small run's output before the full round.
+- **Decided (user, 2027-01-01): "keep ours and start drift run".** Set 1 stays the model after the AVAPRO test. AVAPRO's per-slope series is not added to the drift runs, so AVAPRO's four flags are left out of the drift re-score (n/a there); every other set is re-scored as fixed above.
+
+**The full round as run (fixed 2027-01-01, before it starts).** GitHub Actions ([workflow](../.github/workflows/eu-drift.yml)), the ECMWF setup only (`RUCKSACK_DRIFT_SETUPS=ecmwf_ifs_iswr_p1.2`), the v5 runner with the stall guard, the 4th recovery step off.
+- **Regions:** every region of `points-2024.json` (47, Apennines included) and `points-2025.json` (44; the four regions of the small run are finished here), and the 11 unseen regions (`points-2025-holdout.json`), whose run without drift is `runs/eu/model-holdout`. 98 region-seasons in 7 jobs, at most 15 of GitHub's 20 slots (8 here).
+- **Control:** SI-3 2025-26, finished on this PC in the small run, reruns in the same batch. The batch is used only if its signals come out identical to this PC's (profiles identical, or, if they differ in the last digit, the signals computed from them identical).
+- **On this PC after the merge:** `eu_drift.py --finish-only` writes the signals and the drift surplus (WSf, WSo) for each region-setup; then the re-score.
+- **Inputs:** the free-air wind for ES-PE, ES-CL, ES-GU and IT-MeteoMont-14-1 (2024-26) was fetched here first and added to the `eu-data` branch, so the cloud and this PC read the same weather.
 
 ### GitHub Actions proof (method fixed 2026-12-31, user, before the first cloud run)
 

@@ -20,6 +20,9 @@ any drift run). The Greek drift runner (drift_run.py, v5: restart only where a r
 
 Usage:  .venv/Scripts/python trial/eu_drift.py --season 2025 --regions SI-3 SI-6 ES-CT-PA ES-CT-RF [--workers 4]
         .venv/Scripts/python trial/eu_drift.py --season 2025 --regions ... --accept   (runner criteria)
+        ... --inputs-only (fetch the weather caches only); --finish-only (signals and surplus after a cloud merge)
+  RUCKSACK_DRIFT_SETUPS  setups to run (default both; the full round: ecmwf_ifs_iswr_p1.2)
+  RUCKSACK_DRIFT_BASELINE  the run without drift (default runs/eu/model-perslope)
 """
 
 import argparse
@@ -42,8 +45,11 @@ from eu_wind_check import free_at, free_data
 from vardousia_trial import patch_ini
 
 MODEL_DRIFT = os.path.join(er.EU, "model-drift")
-BASELINE = os.path.join(er.EU, "model-perslope")
-SETUPS = ("ecmwf_ifs_iswr_p1.2", "icon_eu_iswr_p1.2")
+# The run without drift; the unseen regions' (holdout B) is runs/eu/model-holdout.
+BASELINE = os.environ.get("RUCKSACK_DRIFT_BASELINE") or os.path.join(er.EU, "model-perslope")
+# The full round runs ECMWF only (user, 2026-12-31): RUCKSACK_DRIFT_SETUPS=ecmwf_ifs_iswr_p1.2. An environment
+# variable, so the worker processes (fresh on Windows) see it too.
+SETUPS = tuple((os.environ.get("RUCKSACK_DRIFT_SETUPS") or "ecmwf_ifs_iswr_p1.2 icon_eu_iswr_p1.2").split())
 ROTATIONS = {0: ("N", "E", "S", "W"), 45: ("NE", "SE", "SW", "NW")}
 ANGLE = 30.0
 
@@ -210,6 +216,10 @@ def main() -> int:
     ap.add_argument("--accept", action="store_true")
     ap.add_argument("--no-finish", action="store_true",
                     help="SNOWPACK runs only (GitHub Actions); signals and drift surplus are computed here later")
+    ap.add_argument("--inputs-only", action="store_true",
+                    help="fetch the weather caches (free air and the setups' models) and stop")
+    ap.add_argument("--finish-only", action="store_true",
+                    help="signals and drift surplus for region-setups whose runs are all done (after a cloud merge)")
     a = ap.parse_args()
     if a.points:
         os.environ["RUCKSACK_EU_POINTS"] = a.points
@@ -223,6 +233,19 @@ def main() -> int:
         for _n, model, *_r in setups(a.season):
             for z in p["elevations"]:
                 er.fetch(p, a.season, model, z)
+    if a.inputs_only:
+        print(f"inputs in place for {len(pts)} regions", flush=True)
+        return 0
+    if a.finish_only:
+        with ProcessPoolExecutor(max_workers=a.workers) as ex:
+            futs = {ex.submit(finish, p, a.season, name): p for p in pts for name, *_r in setups(a.season)}
+            for fu in as_completed(futs):
+                try:
+                    print(fu.result(), flush=True)
+                except Exception as e:
+                    print(f"{futs[fu]['id']}: FINISH ERROR {type(e).__name__}: {e}\n{traceback.format_exc()}", flush=True)
+        print(accept(pts, a.season), flush=True)
+        return 0
     if sys.platform == "win32":
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)

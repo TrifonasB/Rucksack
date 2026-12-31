@@ -1,27 +1,28 @@
 # European drift runs on GitHub's free Windows runners (user, 2026-12-31). Runs SNOWPACK only
-# (trial/eu_drift.py --no-finish); the profiles come back as a workflow artifact and are compared,
-# scored and archived on the main PC (trial/eu_ci.py). Inputs (weather caches, points file) come from
-# ci/eu-input/. Started by hand: Actions > eu-drift > Run workflow, or `gh workflow run eu-drift.yml`.
+# (trial/eu_drift.py --no-finish); the profiles come back as one workflow artifact per job and are compared,
+# merged, finished (signals, drift surplus) and archived on the main PC (trial/eu_ci.py, eu_drift.py
+# --finish-only). Weather caches and points files come from the eu-data branch. Started by hand:
+# `gh workflow run eu-drift.yml --json < FILE`, FILE written by `eu_ci.py plan --kind drift --gh FILE`.
 name: eu-drift
 
 on:
   workflow_dispatch:
     inputs:
-      season:
-        description: Season (start year)
-        default: '2025'
-      regions:
-        description: Region ids, space-separated (one job)
+      jobs:
+        description: 'JSON list, one "<season>[@<points file>] <id> <id> ..." string per job (eu_ci.py plan)'
         required: true
-      points:
-        description: Points file under runs/eu/regions (empty = points-<season>.json)
-        default: ''
       workers:
-        description: Parallel SNOWPACK runs
+        description: Parallel SNOWPACK runs per job
         default: '4'
       label:
-        description: Name of the result artifact
+        description: Prefix of the result artifacts
         default: drift
+      setups:
+        description: Setups to run (the full round: ECMWF only, user 2026-12-31)
+        default: 'ecmwf_ifs_iswr_p1.2'
+      max_parallel:
+        description: 'Jobs at once; GitHub allows 20 for the whole account: our runs use at most 15, 5 stay free for deployments and other workflows (user, 2026-12-31)'
+        default: '15'
       widen:
         description: Crash fix (drift_run level 4), days to go back, e.g. "1,3"; empty = off
         default: ''
@@ -33,11 +34,22 @@ jobs:
   drift:
     runs-on: windows-latest
     timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.max_parallel) }}
+      matrix:
+        job: ${{ fromJSON(inputs.jobs) }}
     env:
       PYTHONUTF8: '1'
       RUCKSACK_DRIFT_WIDEN: ${{ inputs.widen }}
+      RUCKSACK_DRIFT_SETUPS: ${{ inputs.setups }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          ref: eu-data
+          path: eu-data
 
       - uses: actions/setup-python@v5
         with:
@@ -78,25 +90,30 @@ jobs:
           python -m pip install -q -r trial/requirements.txt ./vendor/awsome/punstable ./vendor/awsome/pwl
 
       - name: Inputs
-        run: python trial/eu_ci.py unpack
+        shell: bash
+        run: |
+          python trial/eu_ci.py unpack --src eu-data
+          set -- ${{ matrix.job }}
+          season="${1%%@*}"; pts=""; [ "$season" != "$1" ] && pts="--points ${1#*@}"
+          echo "SEASON=$season" >> "$GITHUB_ENV"
+          echo "PTS=$pts" >> "$GITHUB_ENV"; shift
+          echo "REGIONS=$*" >> "$GITHUB_ENV"
+          echo "NAME=${{ inputs.label }}-${{ matrix.job }}" | cut -c1-80 | tr ' @' '__' >> "$GITHUB_ENV"
 
       - name: Drift runs
         shell: bash
         run: |
-          pts=""; [ -n "${{ inputs.points }}" ] && pts="--points ${{ inputs.points }}"
-          python -u trial/eu_drift.py --season ${{ inputs.season }} --regions ${{ inputs.regions }} $pts \
+          python -u trial/eu_drift.py --season $SEASON --regions $REGIONS $PTS \
             --workers ${{ inputs.workers }} --no-finish
 
       - name: Pack
         if: always()
         shell: bash
-        run: |
-          pts=""; [ -n "${{ inputs.points }}" ] && pts="--points ${{ inputs.points }}"
-          python trial/eu_ci.py pack --season ${{ inputs.season }} --regions ${{ inputs.regions }} $pts --out ci-out
+        run: python trial/eu_ci.py pack --kind drift --season $SEASON --regions $REGIONS $PTS --out ci-out
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ inputs.label }}
+          name: ${{ env.NAME }}
           path: ci-out
           retention-days: 14
