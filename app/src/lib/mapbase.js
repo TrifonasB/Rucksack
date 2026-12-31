@@ -15,6 +15,7 @@ import mlcontour from 'maplibre-contour'
 
 maplibregl.setWorkerUrl(workerUrl)
 import { poiImage, poiLayers, poiSource, setPoiLang } from './pois.js'
+import { setSkiLang, skiLayers, skiSource } from './ski.js'
 import { DEM_ATTRIBUTION, DEM_MAX_Z, DEM_URL, registerTerrainProtocol, reliefThumbnail, setGlowOn, setGlowRanges, setSnowGrid } from './overlays.js'
 
 export const GREECE = [22.0, 39.0] // [lon, lat]
@@ -279,6 +280,7 @@ function buildStyle(lang) {
       attribution: 'Snow: <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a> (VIIRS)' },
     glow: { type: 'raster', tiles: GLOW_TILES(0), tileSize: 512, maxzoom: DEM_MAX_Z },
     'pois-gr': poiSource(),
+    'ski-gr': skiSource(),
   }
   const rasterLayers = []
   for (const [key, r] of Object.entries(RASTERS)) {
@@ -294,6 +296,7 @@ function buildStyle(lang) {
       { id: 'background', type: 'background', paint: { 'background-color': C.land } },
       ...rasterLayers,
       ...reliefLayers(lang),
+      ...skiLayers(lang),
       ...poiLayers(lang),
     ],
   }
@@ -369,6 +372,7 @@ export function setMapLang(map, lang) {
       ['case', ['has', 'ele'], ['concat', ['to-string', ['get', 'ele']], ' m'], ''], { 'font-scale': 0.85 }])
   }
   setPoiLang(map, lang)
+  setSkiLang(map, lang)
 }
 
 /** Metres above sea at [lon, lat], from the elevation tiles (z12, as the overlays); null where none. */

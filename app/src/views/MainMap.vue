@@ -9,6 +9,7 @@ import {
 } from '../lib/mapbase.js'
 import { ASPECTS, AVY_COLORS, AVY_MIN_Z, DEM_MAX_Z, FLAT_MAX, FLAT_RGB, PAINT_MAX_Z, SLOPE_CLASSES, addOverlay, removeOverlay, setDangerRanges } from '../lib/overlays.js'
 import { POI_KINDS, POI_LAYERS, featureKind, poiImageUrl } from '../lib/pois.js'
+import { SKI_DRAWN, SKI_TAP, skiLegend, skiText } from '../lib/ski.js'
 import MapLegend from '../components/MapLegend.vue'
 import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
@@ -602,11 +603,18 @@ function snowNote(f) {
   return `${line}${src ? ` (${src})` : ''} · ${t('snowUpdated')} ${when}`
 }
 const poiKinds = ref([]) // the kinds of point of interest in view
+const skiItems = ref([]) // the piste classes and lifts in view (lib/ski.js)
 function updatePoiKinds() {
-  if (!map || map.getZoom() < 11) { if (poiKinds.value.length) poiKinds.value = []; return }
+  if (!map || map.getZoom() < 11) {
+    if (poiKinds.value.length) poiKinds.value = []
+    if (skiItems.value.length) skiItems.value = []
+    return
+  }
   const seen = new Set(map.queryRenderedFeatures({ layers: POI_LAYERS.filter((id) => map.getLayer(id)) }).map(featureKind).filter(Boolean))
   const kinds = Object.keys(POI_KINDS).filter((k) => seen.has(k))
   if (kinds.join() !== poiKinds.value.join()) poiKinds.value = kinds
+  const ski = skiLegend(map.queryRenderedFeatures({ layers: SKI_DRAWN.filter((id) => map.getLayer(id)) }), lang.value === 'en')
+  if (ski.map((x) => x.label).join() !== skiItems.value.map((x) => x.label).join()) skiItems.value = ski
 }
 const legendSections = computed(() => {
   const out = []
@@ -638,6 +646,7 @@ const legendSections = computed(() => {
     if (observations.value.some((o) => o.blur_location)) items.push({ shape: 'ring', color: '#ffcc33', label: t('lgBlur') })
     out.push({ key: 'reports', title: t('lgReports'), items })
   }
+  if (skiItems.value.length) out.push({ key: 'ski', title: t('lgSki'), items: skiItems.value, note: t('lgSkiNote') })
   if (poiKinds.value.length) out.push({ key: 'pois', title: t('lgPois'),
     items: poiKinds.value.map((k) => ({ shape: 'img', src: poiImageUrl(k), label: POI_KINDS[k].name[en ? 1 : 0] })) })
   return out
@@ -667,6 +676,23 @@ function bindPoiTaps() {
   })
   map.on('mouseenter', POI_LAYERS, () => { map.getCanvas().style.cursor = 'pointer' })
   map.on('mouseleave', POI_LAYERS, () => { map.getCanvas().style.cursor = '' })
+  // A tap on a lift or piste (lib/ski.js): its type or grade and name, and the height where tapped.
+  // A point of interest under the finger wins.
+  map.on('click', SKI_TAP, async (e) => {
+    if (map.queryRenderedFeatures(e.point, { layers: POI_LAYERS.filter((id) => map.getLayer(id)) }).length) return
+    const fs = e.features || []
+    const f = fs.find((x) => x.properties.t === 'lift') || fs[0]
+    if (!f) return
+    const { title, name } = skiText(f.properties, lang.value === 'en')
+    const { lng, lat } = e.lngLat
+    const html = (m) => `<strong>${esc(title)}</strong>${name ? `<br>${esc(name)}` : ''}<br>${m != null ? `${m} m` : '–'}`
+    poiPopup?.remove()
+    const popupNow = poiPopup = new maplibregl.Popup({ offset: 6, maxWidth: '240px' }).setLngLat([lng, lat]).setHTML(html(null)).addTo(map)
+    const m = await elevationAt(lng, lat)
+    if (popupNow === poiPopup && popupNow.isOpen()) popupNow.setHTML(html(m))
+  })
+  map.on('mouseenter', SKI_TAP, () => { map.getCanvas().style.cursor = 'pointer' })
+  map.on('mouseleave', SKI_TAP, () => { map.getCanvas().style.cursor = '' })
 }
 
 function popup(o) {

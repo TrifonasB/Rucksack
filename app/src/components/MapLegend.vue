@@ -2,7 +2,7 @@
      filters"): one section per thing drawn now (the snow, the danger, avalanche terrain, slope classes,
      the terrain filter, reports, the points of interest in view), so it changes with the switches and
      the view. Folds to a small button; the choice is remembered on this phone.
-     sections: [{ key, title, items: [{ color, shape: 'box' | 'dot' | 'square' | 'ring' | 'img', src, label }], note }]
+     sections: [{ key, title, items: [{ color, shape: 'box' | 'dot' | 'square' | 'ring' | 'line' | 'dash' | 'lift' | 'img', src, label }], note }]
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { ref, watch } from 'vue'
@@ -26,7 +26,7 @@ watch(open, (v) => { try { localStorage.setItem('legendOpen', v ? '1' : '0') } c
         <ul>
           <li v-for="(it, i) in s.items" :key="i">
             <img v-if="it.shape === 'img'" :src="it.src" alt="" class="ml-img">
-            <i v-else :class="['ml-sw', it.shape || 'box']" :style="{ background: it.color }"></i>
+            <i v-else :class="['ml-sw', it.shape || 'box']" :style="{ background: it.color, color: it.color }"></i>
             <span>{{ it.label }}</span>
           </li>
         </ul>
@@ -52,6 +52,10 @@ watch(open, (v) => { try { localStorage.setItem('legendOpen', v ? '1' : '0') } c
 .ml-sw.dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #0b1d2e; box-shadow: 0 0 0 1px rgba(255,255,255,.8); }
 .ml-sw.square { width: 11px; height: 11px; border-radius: 2px; border: 2px solid #0b1d2e; box-shadow: 0 0 0 1px rgba(255,255,255,.8); }
 .ml-sw.ring { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 204, 51, .1) !important; border: 1px solid #ffcc33; box-shadow: none; }
+.ml-sw.line, .ml-sw.lift { height: 4px; border-radius: 2px; box-shadow: 0 0 0 1.5px rgba(255,255,255,.8); }
+.ml-sw.dash { height: 0; border-radius: 0; background: rgba(255,255,255,.8) !important; border-top: 4px dashed currentColor;
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,.8); }
+.ml-sw.lift { height: 2px; box-shadow: 0 0 0 2px #f2f5f7; }
 .ml-img { flex: none; width: 16px; height: 16px; }
 .ml-note { margin: 4px 0 0; color: var(--muted, #9fadb8); font-size: var(--fs-2xs, 11px); line-height: 1.3; }
 </style>

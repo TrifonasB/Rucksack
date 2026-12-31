@@ -316,6 +316,9 @@ const T = {
   lgBlur: ['Κατά προσέγγιση θέση', 'Approximate location'],
   lgPois: ['Σημεία ενδιαφέροντος', 'Points of interest'],
   lgFlat: ['Ήπιο έδαφος', 'Gentle ground'],
+  lgSki: ['Χιονοδρομικά', 'Ski areas'],
+  lgSkiNote: ['Από το OpenStreetMap. Μια πίστα μπορεί να είναι κλειστή· εκτός πίστας ισχύει η πρόγνωση.',
+    'From OpenStreetMap. A piste may be closed; off the pistes the forecast applies.'],
   scorecard: ['Μοντέλο και πεδίο', 'Model vs field'],
   // The snowline seen, in an Observations report (migration 0020)
   snowlineObs: ['Όριο χιονιού στο έδαφος', 'Snowline on the ground'],
