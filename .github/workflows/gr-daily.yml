@@ -1,0 +1,130 @@
+# The Greek daily forecast job in the cloud (user, 2026-12-31: "from next night's run ... on the cloud
+# and the PC is free and it can shut off"). The same steps as trial/gr_daily.ps1 on the author's PC:
+# the season run from 1 October, the forecast for today and the days after, the daily check and the
+# snowline map, written to Supabase. On GitHub's free Windows runners (public repository).
+#
+# - Nightly at 02:00 UTC (04:00 in Athens in winter), only while the repository variable GR_DAILY_CLOUD
+#   is 'true', so the PC's scheduled task and this job never both write. Switch: Settings > Secrets
+#   and variables > Actions > Variables, or `gh variable set GR_DAILY_CLOUD --body true`.
+# - By hand: Actions > gr-daily > Run workflow (write off: a test run, nothing written to Supabase).
+# - Writes with the repository secret SUPABASE_SECRET_KEY (the project's one secret key, the same as
+#   the PC's RUCKSACK_SUPABASE_SERVICE_KEY; usage-watch uses it too); the project URL comes from app/.env.
+# - The logs (runs/gr/log, every signal and problem, D-14) come back as a workflow artifact.
+name: gr-daily
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      write:
+        description: Write to Supabase (forecast, check, snow)
+        type: boolean
+        default: false
+      workers:
+        description: Parallel SNOWPACK runs
+        default: '4'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gr-daily
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    if: github.event_name != 'schedule' || vars.GR_DAILY_CLOUD == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 300
+    env:
+      PYTHONUTF8: '1'
+      WRITE: ${{ github.event_name == 'schedule' || inputs.write }}
+      WORKERS: ${{ inputs.workers || '4' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.10'
+
+      - name: Install SNOWPACK 3.7.0 (SLF's Windows installer)
+        shell: pwsh
+        run: |
+          $url = 'https://gitlabext.wsl.ch/api/v4/projects/32/packages/generic/snowpack/3.7.0/Snowpack-3.7.0-x86_64.exe'
+          $exe = Join-Path $env:RUNNER_TEMP 'Snowpack-3.7.0-x86_64.exe'
+          Invoke-WebRequest $url -OutFile $exe
+          Start-Process $exe -ArgumentList '/S' -Wait
+          if (-not (Test-Path 'C:\Program Files\Snowpack\bin\snowpack.exe')) { throw 'SNOWPACK not installed' }
+
+      - name: AWSOME tools at the pinned versions
+        shell: bash
+        run: |
+          set -e
+          clone() { git clone -q "$1" "vendor/awsome/$2" && git -C "vendor/awsome/$2" checkout -q "$3"; }
+          clone https://gitlab.com/avalanche-warning/snow-cover/model-chains/openavy/opensmeteo.git opensmeteo add474f
+          clone https://gitlab.com/avalanche-warning/snow-cover/model-chains/openavy/openavy.git openavy 642ecb6
+          clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/snowpacktools.git snowpacktools cf91feb
+          clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/instability/punstable.git punstable f24aeaa
+          clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/instability/pwl.git pwl b148dea
+          git -C vendor/awsome/snowpacktools apply ../../../trial/patches/snowpacktools-propthrshnap-float.patch
+
+      - name: Python packages (the main PC's exact versions)
+        shell: bash
+        run: |
+          python -m pip install -q -r ci/requirements-lock.txt
+          python -m pip install -q -r trial/requirements.txt ./vendor/awsome/punstable ./vendor/awsome/pwl
+
+      # The weather already fetched (past hours do not change), so each night asks Open-Meteo only for
+      # the new days
+      - uses: actions/cache@v4
+        with:
+          path: runs/gr/cache
+          key: gr-weather-${{ github.run_id }}
+          restore-keys: gr-weather-
+
+      - name: Supabase settings
+        shell: bash
+        env:
+          KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -a; . app/.env; set +a
+          echo "RUCKSACK_SUPABASE_URL=$VITE_SUPABASE_URL" >> "$GITHUB_ENV"
+          if [ "$WRITE" = "true" ] && [ -z "$KEY" ]; then
+            echo "::error::Secret SUPABASE_SECRET_KEY is not set (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+      - name: Season run (from 1 October)
+        working-directory: trial
+        run: python -u gr_forecast.py season --workers ${{ env.WORKERS }}
+
+      - name: Forecast
+        working-directory: trial
+        shell: bash
+        env:
+          RUCKSACK_SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          w=""; [ "$WRITE" = "true" ] && w="--write"
+          python -u gr_forecast.py forecast --workers $WORKERS $w
+
+      - name: Daily check
+        if: env.WRITE == 'true'
+        working-directory: trial
+        env:
+          RUCKSACK_SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python -u gr_forecast.py check --write
+
+      - name: Snowline map
+        if: env.WRITE == 'true'
+        working-directory: trial
+        env:
+          RUCKSACK_SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python -u gr_forecast.py snow --write
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gr-log-${{ github.run_id }}
+          path: runs/gr/log
+          retention-days: 90
