@@ -12,6 +12,7 @@ import { DRIFT_KMH, EVENT_SNOW_CM, FACET_CLOUD, FACET_DAYS, FACET_LO, FREEZE_C, 
 import { loadRanges, rangeName } from '../lib/ranges.js'
 import { session, supabase } from '../lib/supabase.js'
 import Icon from '../components/Icon.vue'
+import ChartZoom from '../components/ChartZoom.vue'
 
 const props = defineProps({ id: String })
 const L = (el, en) => (lang.value === 'en' ? en : el)
@@ -175,6 +176,8 @@ const tHi = computed(() => Math.max(5, ...days.value.map((d) => d.tMax)))
 const tY = (v) => 8 + ((tHi.value - v) / (tHi.value - tLo.value)) * 84
 const windMax = computed(() => Math.max(DRIFT_KMH + 10, ...days.value.map((d) => d.windMax)))
 const wY = (v) => 92 - (v / windMax.value) * 80
+// Full screen has room for every day's date
+const fullLabel = (d, i) => (i === todayIdx.value ? L('Σήμ.', 'Today') : new Date(`${d.day}T12:00:00`).getDate())
 const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${d.day}T12:00:00`).getDate() : '')
 </script>
 
@@ -217,6 +220,7 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
       <!-- The days: snow, temperature, wind -->
       <section class="acct-card mw-charts">
         <h2 class="mw-h2">{{ L(`Οι τελευταίες ${PAST_DAYS} ημέρες και οι επόμενες`, `The last ${PAST_DAYS} days and the next`) }}</h2>
+        <ChartZoom :title="`${t('mwNewSnow')} · ${height} m`" v-slot="{ full }">
         <div class="mw-label">{{ t('mwNewSnow') }}</div>
         <svg :viewBox="`0 0 ${W} 100`" role="img" :aria-label="days.map((d) => `${d.day}: ${r0(d.snow)} cm`).join(', ')">
           <line x1="0" :x2="W" y1="80" y2="80" class="mw-axis" />
@@ -228,8 +232,11 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
             <text v-if="d.rain >= 1" :x="(i + 0.5) * slot" y="94" class="mw-rain">{{ r0(d.rain) }}</text>
           </g>
         </svg>
+        <svg v-if="full" :viewBox="`0 0 ${W} 14`" aria-hidden="true"><text v-for="(d, i) in days" :key="d.day" :x="(i + 0.5) * slot" y="11" :class="['mw-day', { now: i === todayIdx }]">{{ fullLabel(d, i) }}</text></svg>
         <div class="mw-legend"><i class="sw snow"></i>{{ L('χιόνι, εκ.', 'snow, cm') }} <i class="sw rain"></i>{{ L('βροχή, χλστ.', 'rain, mm') }}</div>
+        </ChartZoom>
 
+        <ChartZoom :title="`${t('mwTemp')} · ${height} m`" v-slot="{ full }">
         <div class="mw-label">{{ t('mwTemp') }}</div>
         <svg :viewBox="`0 0 ${W} 100`" role="img" :aria-label="days.map((d) => `${d.day}: ${r0(d.tMin)} to ${r0(d.tMax)} °C`).join(', ')">
           <line x1="0" :x2="W" :y1="tY(0)" :y2="tY(0)" class="mw-zero" />
@@ -240,8 +247,11 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
               :class="['mw-t', { warm: d.tMax > 0, ahead: !d.past }]" />
           </g>
         </svg>
+        <svg v-if="full" :viewBox="`0 0 ${W} 14`" aria-hidden="true"><text v-for="(d, i) in days" :key="d.day" :x="(i + 0.5) * slot" y="11" :class="['mw-day', { now: i === todayIdx }]">{{ fullLabel(d, i) }}</text></svg>
         <div class="mw-legend">{{ L('η χαμηλότερη και η υψηλότερη της ημέρας', "the day's low to high") }}; <i class="sw warm"></i>{{ L('πάνω από 0°', 'above 0°') }}</div>
+        </ChartZoom>
 
+        <ChartZoom :title="`${t('mwWind')} · ${height} m`" v-slot="{ full }">
         <div class="mw-label">{{ t('mwWind') }}</div>
         <svg :viewBox="`0 0 ${W} 112`" role="img" :aria-label="days.map((d) => `${d.day}: ${d.wind} up to ${d.windMax} km/h from ${compass(d.windFrom) || '-'}`).join(', ')">
           <line x1="0" :x2="W" :y1="wY(DRIFT_KMH)" :y2="wY(DRIFT_KMH)" class="mw-drift" />
@@ -256,7 +266,9 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
               :transform="`translate(${(i + 0.5) * slot} 103) rotate(${(d.windFrom + 180) % 360})`" />
           </g>
         </svg>
+        <svg v-if="full" :viewBox="`0 0 ${W} 14`" aria-hidden="true"><text v-for="(d, i) in days" :key="d.day" :x="(i + 0.5) * slot" y="11" :class="['mw-day', { now: i === todayIdx }]">{{ fullLabel(d, i) }}</text></svg>
         <div class="mw-legend">{{ L('μέσος (στήλη) και ισχυρότερος (γραμμή), χλμ/ώ· το βέλος δείχνει πού φυσά', 'mean (bar) and strongest (line), km/h; the arrow points downwind') }}</div>
+        </ChartZoom>
         <svg :viewBox="`0 0 ${W} 14`" aria-hidden="true">
           <text v-for="(d, i) in days" :key="d.day" :x="(i + 0.5) * slot" y="11" :class="['mw-day', { now: i === todayIdx }]">{{ i === todayIdx ? L('Σήμ.', 'Today') : dayLabel(d, i) }}</text>
         </svg>

@@ -13,6 +13,7 @@ import { loadRanges, rangeName } from '../lib/ranges.js'
 import { session, supabase } from '../lib/supabase.js'
 import Icon from '../components/Icon.vue'
 import ProblemIcon from '../components/ProblemIcon.vue'
+import ChartZoom from '../components/ChartZoom.vue'
 
 const props = defineProps({ id: String })
 const route = useRoute()
@@ -226,6 +227,7 @@ const SETUP = { 'ecmwf_ifs_iswr_p1.2': 'ECMWF IFS · radiation', 'icon_eu_iswr_p
           <h2 class="why-h2">{{ L('Μέρες σαν αυτή, στις Άλπεις', 'Days like this, in the Alps') }}</h2>
           <p class="hint">{{ L(`Όταν το μοντέλο βρήκε τα ίδια προβλήματα, έτσι βαθμολόγησαν τη μέρα οι προγνώστες (Euregio, ${R?.built_on?.[0] ?? 2021}–${(R?.built_on?.slice(-1)[0] ?? 2024) % 100}).`,
             `When the model found these same problems, this is how forecasters rated the day (Euregio, ${R?.built_on?.[0] ?? 2021}–${(R?.built_on?.slice(-1)[0] ?? 2024) % 100}).`) }}</p>
+          <ChartZoom :title="L('Μέρες σαν αυτή, στις Άλπεις', 'Days like this, in the Alps')">
           <svg :viewBox="`0 0 ${W} 170`" role="img" :aria-label="hist.map((h) => `${h.k}: ${Math.round(h.pct)}%`).join(', ')">
             <line x1="0" :x2="W" y1="140" y2="140" class="why-axis" />
             <g v-for="h in hist" :key="h.k">
@@ -235,6 +237,7 @@ const SETUP = { 'ecmwf_ifs_iswr_p1.2': 'ECMWF IFS · radiation', 'icon_eu_iswr_p
               <text :x="(h.k - 1) * 64 + 33" y="160" :class="['why-pct', { on: h.k === level }]">{{ h.k }}</text>
             </g>
           </svg>
+          </ChartZoom>
           <p class="why-p">{{ L(`Δίνουμε το επίπεδο που ${Math.round((R?.quantile ?? 0.75) * 4)} στις 4 τέτοιες μέρες έφτασαν ή δεν ξεπέρασαν:`, `We give the level that ${Math.round((R?.quantile ?? 0.75) * 4)} in 4 of those days reached or stayed under:`) }}
             <b>{{ level }}</b>. {{ why.level.n?.toLocaleString(loc()) }} {{ L('ημέρες', 'days') }}.
             <template v-if="why.level.part !== 'cells'">{{ L('Λίγες μέρες με αυτόν ακριβώς τον συνδυασμό: χρησιμοποιήθηκαν όσες είχαν τον ίδιο αριθμό προβλημάτων.', 'Few days with exactly this mix: those with the same number of problems were used.') }}</template></p>
@@ -291,6 +294,7 @@ const SETUP = { 'ecmwf_ifs_iswr_p1.2': 'ECMWF IFS · radiation', 'icon_eu_iswr_p
       <!-- What led here -->
       <section v-if="wdays.length" class="acct-card">
         <h2 class="why-h2">{{ L(`Τι οδήγησε εδώ, στα ${band.height_m} μ.`, `What led here, at ${band.height_m} m`) }}</h2>
+        <ChartZoom :title="`${L('Τι οδήγησε εδώ', 'What led here')} · ${band.height_m} m`">
         <div class="why-label">{{ L('Νέο χιόνι ανά ημέρα (εκ.)', 'New snow per day (cm)') }}</div>
         <svg :viewBox="`0 0 ${W} 84`" role="img" :aria-label="wdays.map((d) => `${d.day}: ${Math.round(d.snow)} cm`).join(', ')">
           <line x1="0" :x2="W" y1="70" y2="70" class="why-axis" />
@@ -311,6 +315,7 @@ const SETUP = { 'ecmwf_ifs_iswr_p1.2': 'ECMWF IFS · radiation', 'icon_eu_iswr_p
             <text :x="(i + 0.5) * slot" y="76" :class="['why-tick', { on: d.isDay }]">{{ d.isDay ? L('Αυτή', 'This day') : new Date(`${d.day}T12:00:00`).getDate() }}</text>
           </g>
         </svg>
+        </ChartZoom>
         <router-link :to="`/weather/${id}`" class="btn-sm why-link"><Icon name="snow" size="16" />{{ t('mountainWeather') }}</router-link>
       </section>
 

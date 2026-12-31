@@ -7,16 +7,19 @@
 import { computed, ref, watch } from 'vue'
 import { lang, t } from '../lib/i18n.js'
 import { GRAIN, grainBase } from '../lib/profile.js'
+import ChartZoom from './ChartZoom.vue'
 
 const props = defineProps({
   days: Object, // { 'YYYY-MM-DD': [hs, [[top, grain, weak], ...]] }
   precip: Object, // { 'YYYY-MM-DD': [snow mm, rain mm] }
+  wide: Boolean, // full screen: twice as wide, so each day gets more room (ChartZoom)
+  bare: Boolean, // only the chart and its legend
 })
 const PERIODS = [['week', 7], ['month', 31], ['season', 999]]
 const period = ref(localStorage.getItem('seasonPeriod') || 'month')
 watch(period, (v) => { try { localStorage.setItem('seasonPeriod', v) } catch { /* private mode */ } })
 
-const W = 360, X0 = 34, X1 = 354, Y0 = 16, Y1 = 236, P0 = 250, P1 = 284
+const W = props.wide ? 720 : 360, X0 = 34, X1 = W - 6, Y0 = 16, Y1 = 236, P0 = 250, P1 = 284
 const all = computed(() => Object.keys(props.days || {}).sort())
 const shown = computed(() => all.value.slice(-(PERIODS.find(([k]) => k === period.value)?.[1] ?? 31)))
 const top = computed(() => {
@@ -126,14 +129,16 @@ const hsNow = computed(() => (all.value.length ? Math.round(props.days[all.value
 
 <template>
   <div class="sc">
-    <div class="sc-head">
+    <div v-if="!bare" class="sc-head">
       <div class="fc-days sc-period" role="radiogroup" :aria-label="t('seasonPeriod')">
         <button v-for="[k] in PERIODS" :key="k" role="radio" :aria-checked="period === k" :class="{ on: period === k }"
           @click="period = k">{{ t(`season_${k}`) }}</button>
       </div>
       <span v-if="hsNow != null" class="hint">HS {{ hsNow }} cm</span>
     </div>
-    <div class="sc-paper">
+    <ChartZoom :title="t('seasonTitle')" v-slot="{ full }" :off="bare">
+    <SeasonChart v-if="full" :days="days" :precip="precip" wide bare />
+    <div v-else class="sc-paper">
       <svg :viewBox="`0 0 ${W} 300`" role="img" :aria-label="t('seasonAlt')">
         <g stroke="#e3e7eb"><path v-for="v in yTicks" :key="v" :d="`M${X0} ${yOf(v)}H${X1}`" /></g>
         <g font-size="10" fill="#5b6b7a" text-anchor="end">
@@ -167,6 +172,7 @@ const hsNow = computed(() => (all.value.length ? Math.round(props.days[all.value
         <text :x="X0" :y="296" font-size="10" fill="#5b6b7a">{{ t('seasonPrecip') }}</text>
       </svg>
     </div>
+    </ChartZoom>
     <!-- Legend (author, 2026-12-31): the grain classes in this period, the weak layers, snow and rain -->
     <ul class="sc-legend">
       <li v-for="l in legend" :key="l.g"><i :style="{ background: l.c }"></i>{{ l.name }}</li>
@@ -174,7 +180,7 @@ const hsNow = computed(() => (all.value.length ? Math.round(props.days[all.value
       <li><i style="background: #4f7aa6"></i>{{ t('seasonSnow') }}</li>
       <li><i style="background: #e08a2e"></i>{{ t('seasonRain') }}</li>
     </ul>
-    <ul v-if="events.length" class="sc-events">
+    <ul v-if="events.length && !bare" class="sc-events">
       <li v-for="(e, i) in events" :key="i"><b>{{ fmt(e.d) }}</b><span :class="{ weak: e.weak }">{{ e.text }}</span></li>
     </ul>
   </div>
