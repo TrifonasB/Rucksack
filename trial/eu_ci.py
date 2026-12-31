@@ -213,11 +213,30 @@ def done_here(root: str, case: str, season: int) -> bool:
 
 
 def cmd_plan(a) -> None:
-    root = ROOTS[a.kind]
-    todo = [p["id"] for p in regions(a) if not done_here(root, f"{p['id']}-{a.season}", a.season)]
-    jobs = [" ".join(todo[k::a.jobs]) for k in range(min(a.jobs, len(todo)))]
-    print(json.dumps(jobs))
-    print(f"{len(todo)} regions to run in {len(jobs)} jobs", file=sys.stderr)
+    """Jobs as "<season> <id> <id> ..." strings: region-seasons not done here, heaviest first, spread so each
+    job gets about the same number of slope runs (bands x setups); plus a control job (user, 2026-12-31: one
+    region finished here in every batch, whose signals must come out identical, or the batch isn't used)."""
+    root, todo = ROOTS[a.kind], []
+    for s in a.seasons:
+        a.season = s
+        for p in regions(a):
+            if not done_here(root, f"{p['id']}-{s}", s):
+                todo.append((len(p["elevations"]) * len(er.variants(s)), s, p["id"]))
+    todo.sort(reverse=True)
+    n = min(a.jobs, len(todo))
+    load, jobs = [0] * n, [dict() for _ in range(n)]
+    for w, s, rid in todo:
+        k = load.index(min(load))
+        load[k] += w
+        jobs[k].setdefault(s, []).append(rid)
+    out = [f"{s} " + " ".join(ids) for j in jobs for s, ids in sorted(j.items())]
+    if a.control:
+        out.append(a.control.replace(":", " "))
+    if a.gh:  # the input object for `gh workflow run eu-perslope.yml --json < FILE`
+        with open(a.gh, "w", encoding="utf-8") as f:
+            json.dump({"jobs": json.dumps(out), "workers": "4", "label": a.label}, f)
+    print(json.dumps(out))
+    print(f"{len(todo)} region-seasons in {len(out)} jobs (control: {a.control or 'none'})", file=sys.stderr)
 
 
 def cmd_merge(a) -> None:
@@ -252,6 +271,10 @@ def main() -> int:
     ap.add_argument("--dest")
     ap.add_argument("--src")
     ap.add_argument("--jobs", type=int, default=20)
+    ap.add_argument("--seasons", type=int, nargs="*", default=[])
+    ap.add_argument("--gh", help="plan: also write the workflow's input object to this file")
+    ap.add_argument("--label", default="perslope")
+    ap.add_argument("--control", help="plan: a region-season finished here, as SEASON:ID (e.g. 2021:RO-1)")
     a = ap.parse_args()
     if a.cmd == "compare":
         return cmd_compare(a)

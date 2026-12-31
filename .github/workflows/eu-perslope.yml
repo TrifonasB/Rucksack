@@ -8,11 +8,8 @@ name: eu-perslope
 on:
   workflow_dispatch:
     inputs:
-      season:
-        description: Season (start year)
-        default: '2021'
       jobs:
-        description: 'JSON list, one string of space-separated region ids per job (eu_ci.py plan)'
+        description: 'JSON list, one "<season> <id> <id> ..." string per job (eu_ci.py plan)'
         required: true
       workers:
         description: Regions at once per job
@@ -32,7 +29,7 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        regions: ${{ fromJSON(inputs.jobs) }}
+        job: ${{ fromJSON(inputs.jobs) }}
     env:
       PYTHONUTF8: '1'
       RUCKSACK_MIN_FREE_GB: '5'
@@ -78,20 +75,24 @@ jobs:
           python -m pip install -q -r trial/requirements.txt ./vendor/awsome/punstable ./vendor/awsome/pwl
 
       - name: Inputs
-        run: python trial/eu_ci.py unpack --src eu-data
+        shell: bash
+        run: |
+          python trial/eu_ci.py unpack --src eu-data
+          set -- ${{ matrix.job }}
+          echo "SEASON=$1" >> "$GITHUB_ENV"; shift
+          echo "REGIONS=$*" >> "$GITHUB_ENV"
+          echo "NAME=${{ inputs.label }}-${{ matrix.job }}" | cut -c1-80 | tr ' ' '_' >> "$GITHUB_ENV"
 
       - name: Slope-by-slope runs, signals and AVAPRO
         shell: bash
         run: |
-          python -u trial/eu_round.py --season ${{ inputs.season }} --regions ${{ matrix.regions }} \
+          python -u trial/eu_round.py --season $SEASON --regions $REGIONS \
             --workers ${{ inputs.workers }} --per-slope --archive-profiles --model-dir runs/eu/model-perslope
 
       - name: Pack
         if: always()
         shell: bash
-        run: |
-          python trial/eu_ci.py pack --kind perslope --season ${{ inputs.season }} --regions ${{ matrix.regions }} --out ci-out
-          echo "NAME=${{ inputs.label }}-${{ inputs.season }}-$(echo '${{ matrix.regions }}' | cut -d' ' -f1)" >> "$GITHUB_ENV"
+        run: python trial/eu_ci.py pack --kind perslope --season $SEASON --regions $REGIONS --out ci-out
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1040,6 +1040,7 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 - **The signals are identical:** both setups' signals files, every rule on every slope and day, AVAPRO's four flags included.
 - **The profiles differ only in the last printed digit of tiny numbers:** 64 to 565 of about 190,000 data lines per profile, all in four output columns (codes 0901-0904) holding rates around a millionth or smaller (for example 3.165463e-05 against 3.165462e-05). Snow depth, layers, temperatures, densities and grain types match. AVAPRO's time series differ only where a zero is printed as -0.000.
 - **Why:** floating-point rounding in the last digit, which depends on the processor model. GitHub's runners don't all have the same processor: the first try's ECMWF setup was identical, the second try's wasn't. So even all-cloud runs aren't guaranteed bit-identical with each other.
+- **Decision (user, 2026-12-31): "signals identical" is the test,** for the AVAPRO rerun and the drift full round. Every cloud batch also reruns one region finished on this PC (the control: RO-1 2021-22); the batch is used only if the control's signals files are identical to this PC's. The paused local rerun was stopped (its finished regions kept, its scheduled task deleted) and 2021-24's remaining regions go to GitHub Actions.
 
 ### Holdout C: fresh test data (proposed 2026-12-31; approved by the user the same day; nothing in it has been read)
 
