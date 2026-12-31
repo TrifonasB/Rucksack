@@ -323,8 +323,10 @@ def lwc_index(p) -> float | None:
 
 # Rules versions whose weak-layer rule (pwl_state, weather_loaded) is gr-v1's. gr-v1.1 (commit 7a9e592)
 # moved M4 to the free-air wind and only stores the layer's depth and grain in pwl_state; weather_loaded
-# keeps the 10 m wind, so PWL is unchanged (checked 2026-12-31).
-PWL_AS_GR_V1 = ("gr-v1", "gr-v1.1")
+# keeps the 10 m wind, so PWL is unchanged (checked 2026-12-31). gr-v1.2 (commit 3d8ee32) adds level 1
+# and "no rating" on quiet bands only; pwl_state and weather_loaded are untouched (checked 2026-12-31,
+# after the AVAPRO rerun's control region on GitHub Actions came out without PWL).
+PWL_AS_GR_V1 = ("gr-v1", "gr-v1.1", "gr-v1.2")
 
 
 def _gr_v1():

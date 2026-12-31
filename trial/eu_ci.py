@@ -164,13 +164,13 @@ def cmd_compare(a) -> int:
             continue
         with open(path, encoding="utf-8") as f1, open(mine, encoding="utf-8") as f2:
             x, y = json.load(f1), json.load(f2)
-        if x == y:
+        if same_json(x, y):
             s_same += 1
         else:
             s_diff += 1
             keys = sorted({k for sid in set(x) | set(y) for d in set(x.get(sid, {})) | set(y.get(sid, {}))
                            for k in set((x.get(sid, {}).get(d) or {})) | set((y.get(sid, {}).get(d) or {}))
-                           if (x.get(sid, {}).get(d) or {}).get(k) != (y.get(sid, {}).get(d) or {}).get(k)})
+                           if not same_json((x.get(sid, {}).get(d) or {}).get(k), (y.get(sid, {}).get(d) or {}).get(k))})
             print(f"{case}/{name}/signals.json: DIFFERENT in {', '.join(keys[:12])}")
     if s_same or s_diff:
         print(f"signals: identical {s_same}, different {s_diff}")
@@ -204,6 +204,33 @@ def cmd_diff(a) -> None:
                 print(f"line {k}: code {xs[0]}; {len(cols)} of {len(xs)} values differ; first: "
                       + "; ".join(f"{xs[j]} vs {ys[j]}" for j in cols[:4]))
     print(f"{n} data lines differ")
+
+
+def same_json(x, y) -> bool:
+    """Equal as written to the file: a missing value (NaN) equals a missing value, which == says it doesn't."""
+    return json.dumps(x, sort_keys=True) == json.dumps(y, sort_keys=True)
+
+
+def cmd_sigdiff(a) -> None:
+    """Per signal key: slope-days that differ between DIR's signals.json files and this PC's, with examples."""
+    root = ROOTS[a.kind]
+    for path in sorted(glob.glob(os.path.join(a.dir, "*", "*", "output", "signals.json"))):
+        case, name = path.replace("\\", "/").split("/")[-4:-2]
+        with open(path, encoding="utf-8") as f1, open(os.path.join(root, case, name, "output", "signals.json"),
+                                                      encoding="utf-8") as f2:
+            x, y = json.load(f1), json.load(f2)
+        n_days, per_key, ex = 0, {}, {}
+        for sid in sorted(set(x) | set(y)):
+            for d in sorted(set(x.get(sid, {})) | set(y.get(sid, {}))):
+                n_days += 1
+                xd, yd = x.get(sid, {}).get(d) or {}, y.get(sid, {}).get(d) or {}
+                for k in set(xd) | set(yd):
+                    if not same_json(xd.get(k), yd.get(k)):
+                        per_key[k] = per_key.get(k, 0) + 1
+                        ex.setdefault(k, []).append(f"{sid} {d}: {xd.get(k)!r} vs {yd.get(k)!r}")
+        print(f"{case}/{name}: {n_days} slope-days")
+        for k, n in sorted(per_key.items()):
+            print(f"  {k}: {n} slope-days differ; e.g. " + " | ".join(ex[k][:a.show]))
 
 
 def done_here(root: str, case: str, season: int) -> bool:
@@ -266,7 +293,7 @@ def cmd_merge(a) -> None:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("inputs", "data", "unpack", "pack", "compare", "plan", "merge", "diff"))
+    ap.add_argument("cmd", choices=("inputs", "data", "unpack", "pack", "compare", "plan", "merge", "diff", "sigdiff"))
     ap.add_argument("dir", nargs="?")
     ap.add_argument("file", nargs="?", help="diff: case/setup/file, as compare prints it")
     ap.add_argument("--show", type=int, default=8)
@@ -288,7 +315,7 @@ def main() -> int:
     if a.cmd == "compare":
         return cmd_compare(a)
     {"inputs": cmd_inputs, "data": cmd_data, "unpack": cmd_unpack, "pack": cmd_pack, "plan": cmd_plan,
-     "merge": cmd_merge, "diff": cmd_diff}[a.cmd](a)
+     "merge": cmd_merge, "diff": cmd_diff, "sigdiff": cmd_sigdiff}[a.cmd](a)
     return 0
 
 
