@@ -223,13 +223,19 @@ def cmd_plan(a) -> None:
             if not done_here(root, f"{p['id']}-{s}", s):
                 todo.append((len(p["elevations"]) * len(er.variants(s)), s, p["id"]))
     todo.sort(reverse=True)
-    n = min(a.jobs, len(todo))
-    load, jobs = [0] * n, [dict() for _ in range(n)]
-    for w, s, rid in todo:
-        k = load.index(min(load))
-        load[k] += w
-        jobs[k].setdefault(s, []).append(rid)
-    out = [f"{s} " + " ".join(ids) for j in jobs for s, ids in sorted(j.items())]
+    # One season per job (eu_round runs one season at a time), so each season gets its share of the jobs
+    # by work, and within a season the regions are spread so every job's 4 cores stay busy.
+    total = sum(w for w, *_ in todo) or 1
+    out = []
+    for s in sorted({s for _w, s, _r in todo}):
+        items = [(w, rid) for w, ss, rid in todo if ss == s]
+        n = max(1, min(len(items), round(a.jobs * sum(w for w, _ in items) / total)))
+        load, ids = [0] * n, [[] for _ in range(n)]
+        for w, rid in items:
+            k = load.index(min(load))
+            load[k] += w
+            ids[k].append(rid)
+        out += [f"{s} " + " ".join(x) for x in ids]
     if a.control:
         out.append(a.control.replace(":", " "))
     if a.gh:  # the input object for `gh workflow run eu-perslope.yml --json < FILE`
