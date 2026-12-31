@@ -41,6 +41,15 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
   two setups or more agree), shown in the range sheet and on the "why" page. It is not a problem, not
   in the level table cell and not in the level. SNOWPACK's input and the weak layers' "loaded by
   wind" (`weather_loaded`) keep the 10 m wind, as in gr-v1;
+- rules gr-v1.2 (author, 2026-12-31: "in EAWS 1 is still danger ... I would expect danger free days or
+  aspects and also danger 1"): a band where no problem fired in any setup (M4 included) took the table's
+  "none" level, always 2. Now, over every slope and setup of such a band: under 30 cm of snow everywhere
+  is no rating (`danger` null, `rating` "no_snow"); under 10 cm of new snow in 72 h, no buried
+  persistent weak layer (A22, M6) and under 1 m of snow is level 1 (`rating` "low"); otherwise the table
+  (`rating` "table"). EU check on stored signals (2021-24, per region-day): the level-1 rule fits 16 % of
+  the silent days, the bulletin said 1 on 72 % of them and 3+ on 2.2 % (2025-26 second look: 61 %,
+  3.6 %); under 30 cm the bulletins said 1 on 117 of 136 days, 2 on 19, never 3. The app shows "–" / "No
+  rating" and adds a "low is not safe: check the snow" note to every 1 and every no rating;
 - the season (`season`, migration 0019): each height day by day from 1 October to the end of the
   forecast (new snow, rain, low, high, the free wind's mean, strongest and direction, cloud; about 15
   KB a range). The app lists the season events (`seasonEvents`): snowfalls of 10 cm or more; wind of

@@ -41,9 +41,15 @@ export async function loadForecasts() {
 export const BAND_KEYS = ['low', 'mid', 'high']
 const halfway = (a, b) => Math.floor((a + b) / 2 / 50) * 50
 
+// Rules gr-v1.2: a band with too little snow has no level ("no rating", as EAWS): danger null, rating
+// 'no_snow'. Shown as "–", never painted (no problem aspects), and with the field-test note like level 1.
+export const rated = (b) => !!b && (!!b.danger || b.rating === 'no_snow')
+/** Level 1 or no rating: the bands that get the "check the snow yourself" note. */
+export const lowBand = (b) => rated(b) && (b.danger ?? 0) <= 1
+
 /** A forecasts row's bands, highest first: [{ k, b, from (m, null for the lowest), height }]. */
 export function forecastBands(bands) {
-  const list = BAND_KEYS.filter((k) => bands?.[k]?.danger).map((k) => ({ k, b: bands[k], height: bands[k].height_m }))
+  const list = BAND_KEYS.filter((k) => rated(bands?.[k])).map((k) => ({ k, b: bands[k], height: bands[k].height_m }))
   list.forEach((x, i) => { x.from = i === 0 ? null : x.b.from_m ?? (x.k === 'high' ? bands.split_m ?? null : null) })
   return list.reverse()
 }
@@ -61,7 +67,7 @@ export function slopeBands(slopes) {
 /** A range's highest level, and whether that band's confidence is low. */
 export function mapLevel(f) {
   const bands = BAND_KEYS.map((k) => f.bands?.[k]).filter((b) => b?.danger)
-  if (!bands.length) return null
+  if (!bands.length) return BAND_KEYS.some((k) => rated(f.bands?.[k])) ? { danger: null, low: false } : null
   const top = bands.reduce((a, b) => (b.danger > a.danger ? b : a))
   return { danger: top.danger, low: bands.some((b) => b.danger === top.danger && b.confidence === 'low') }
 }

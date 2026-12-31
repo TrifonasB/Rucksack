@@ -356,7 +356,12 @@ const T = {
   mspDormantAt: ['Αδρανές αδύναμο στρώμα στα', 'Dormant weak layer at'],
   // The range sheet (redesign 2026-12-30)
   summit: ['Κορυφή', 'Summit'], fcAt: ['στα', 'at'], fcAllHeights: ['Όλα τα υψόμετρα', 'All heights'],
-  fcNoProblem: ['Χωρίς σαφές πρόβλημα', 'No distinct problem'], fcUntil: ['έως', 'until'],
+  fcNoProblem: ['Χωρίς σαφές πρόβλημα', 'No distinct problem'],
+  // rules gr-v1.2: level 1 and "no rating" (too little snow), each with a note to check the snow
+  dl_none: ['Χωρίς βαθμίδα', 'No rating'], dl_none_why: ['Λίγο χιόνι για βαθμίδα κινδύνου', 'Too little snow for a danger level'],
+  fcFieldShort: ['Χαμηλός δεν σημαίνει ασφαλής: ελέγξτε το χιόνι', 'Low is not safe: check the snow'],
+  fcFieldNote: ['Χαμηλός κίνδυνος ή χωρίς βαθμίδα δεν σημαίνει ασφάλεια. Μεμονωμένες πλαγιές, ρεματιές και φρέσκες συσσωρεύσεις μπορεί να φύγουν. Ελέγξτε το χιόνι επί τόπου: σημάδια αστάθειας και ένα γρήγορο τεστ.',
+    'Low danger or no rating does not mean safe. Single slopes, gullies and fresh drifts can still slide. Check the snow on the spot: signs of instability and a quick test.'], fcUntil: ['έως', 'until'],
   saveForOffline: ['Χάρτης offline', 'Save offline'], rangeReports: ['Αναφορές', 'Reports'],
   warningSigns: ['σημάδια κινδύνου', 'warning signs'],
   mspWeakAt: ['Επίμονο αδύναμο στρώμα στα', 'Persistent weak layer at'],

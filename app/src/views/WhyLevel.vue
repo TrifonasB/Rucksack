@@ -37,6 +37,25 @@ const band = computed(() => row.value?.bands?.[route.query.band] || null)
 const why = computed(() => band.value?.why || null)
 const R = computed(() => row.value?.bands?.rules || null) // the rule numbers the run used
 const level = computed(() => band.value?.danger)
+// Rules gr-v1.2: on a band where no problem fired, level 1 ("low") or no rating ("no_snow") from the
+// snow the runs had (why.quiet); otherwise the level table ("table")
+const rating = computed(() => band.value?.rating || why.value?.rating || 'table')
+const quiet = computed(() => (rating.value !== 'table' ? why.value?.quiet || null : null))
+const quietChecks = computed(() => {
+  const q = quiet.value, r = R.value || {}
+  if (!q) return []
+  if (rating.value === 'no_snow') {
+    return [{ ok: true, text: L(`Το βαθύτερο χιόνι σε όλες τις πλαγιές και τα μοντέλα: ${Math.round(q.hs_max)} εκ. (κάτω από ${r.quiet_thin_cm ?? 30})`,
+      `The deepest snow on any slope in any run: ${Math.round(q.hs_max)} cm (under ${r.quiet_thin_cm ?? 30} cm)`) }]
+  }
+  return [
+    { ok: q.hn72_max < (r.quiet_hn72_cm ?? 10), text: L(`Νέο χιόνι σε 3 ημέρες: έως ${Math.round(q.hn72_max)} εκ. (κάτω από ${r.quiet_hn72_cm ?? 10})`,
+      `New snow in 3 days: up to ${Math.round(q.hn72_max)} cm (under ${r.quiet_hn72_cm ?? 10} cm)`) },
+    { ok: !q.weak_layer, text: L('Κανένα θαμμένο επίμονο ασθενές στρώμα σε καμία πλαγιά', 'No buried persistent weak layer on any slope') },
+    { ok: q.hs_max < (r.quiet_hs_cm ?? 100), text: L(`Το βαθύτερο χιόνι: ${Math.round(q.hs_max)} εκ. (κάτω από ${r.quiet_hs_cm ?? 100})`,
+      `The deepest snow: ${Math.round(q.hs_max)} cm (under ${r.quiet_hs_cm ?? 100} cm)`) },
+  ]
+})
 const dayLabel = computed(() => (row.value ? new Date(row.value.valid_from).toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'short' }) : ''))
 
 // The level table: how forecasters rated days with these problems
@@ -177,9 +196,9 @@ const SETUP = { 'ecmwf_ifs_iswr_p1.2': 'ECMWF IFS · radiation', 'icon_eu_iswr_p
     <p v-else-if="!band" class="r-note"><Icon name="clock" size="16" />{{ L('Δεν βρέθηκε αυτή η πρόγνωση.', 'This forecast was not found.') }}</p>
     <template v-else>
       <div class="why-head">
-        <span class="why-level" :style="{ background: DANGER_COLORS[level] }">{{ level }}</span>
+        <span class="why-level" :style="{ background: DANGER_COLORS[level] || 'var(--line)' }">{{ level ?? '–' }}</span>
         <div>
-          <h1 class="page-title">{{ L('Γιατί', 'Why') }} {{ t(`dl_${level}`) }}</h1>
+          <h1 class="page-title">{{ L('Γιατί', 'Why') }} {{ t(level ? `dl_${level}` : 'dl_none') }}</h1>
           <p class="hint">{{ agreedN
             ? L(`${agreedN} ${agreedN === 1 ? 'πρόβλημα' : 'προβλήματα'} από 2 ή περισσότερα από τα ${total} μοντέλα`, `${agreedN} ${agreedN === 1 ? 'problem' : 'problems'} found by 2 or more of the ${total} model runs`)
             : L('Κανένα πρόβλημα με συμφωνία μοντέλων', 'No problem the model runs agree on') }}<template v-if="singleN">{{ L(`, και ${singleN} από ένα μόνο`, `, and ${singleN} by one run only`) }}</template></p>
@@ -188,8 +207,22 @@ const SETUP = { 'ecmwf_ifs_iswr_p1.2': 'ECMWF IFS · radiation', 'icon_eu_iswr_p
 
       <p v-if="!why" class="r-note"><Icon name="clock" size="16" />{{ L('Η εξήγηση έρχεται με τον επόμενο νυχτερινό υπολογισμό.', 'The explanation comes with the next night run.') }}</p>
       <template v-else>
+        <!-- gr-v1.2: level 1 or no rating, from the snow the runs had; low is not safe -->
+        <section v-if="quiet" class="acct-card">
+          <h2 class="why-h2">{{ rating === 'no_snow' ? L('Λίγο χιόνι για βαθμίδα', 'Too little snow for a rating') : L('Ήσυχη χιονοκάλυψη', 'A quiet snowpack') }}</h2>
+          <p class="hint">{{ rating === 'no_snow'
+            ? L('Κανένα πρόβλημα, και τόσο λίγο χιόνι που δεν δίνουμε βαθμίδα (όπως η EAWS «χωρίς βαθμίδα»).', 'No problem, and so little snow that we give no level (as EAWS "no rating").')
+            : L('Κανένα πρόβλημα, και τα τρία παρακάτω ισχύουν σε όλες τις πλαγιές και τα μοντέλα: επίπεδο 1.', 'No problem, and all three below hold on every slope in every run: level 1.') }}</p>
+          <ul class="why-checks">
+            <li v-for="(c, k) in quietChecks" :key="k" :class="{ off: !c.ok }"><Icon :name="c.ok ? 'check' : 'info'" size="16" /><span>{{ c.text }}</span></li>
+          </ul>
+          <p class="why-p">{{ rating === 'no_snow'
+            ? L('Σε τέτοιες μέρες στην Ευρώπη τα δελτία έδωσαν 1 σχεδόν πάντα, ποτέ 3.', 'On days like this in Europe the bulletins said 1 nearly always, never 3.')
+            : L('Σε τέτοιες μέρες στην Ευρώπη τα δελτία έδωσαν 1 στις 7 από τις 10, 3 ή περισσότερο σε 2 στις 100.', 'On days like this in Europe the bulletins said 1 on 7 in 10, 3 or more on 2 in 100.') }}</p>
+          <p class="rs-field"><Icon name="info" size="16" /><span>{{ t('fcFieldNote') }} <router-link to="/guide">{{ t('guide') }}</router-link></span></p>
+        </section>
         <!-- The level table: days like this in the Alps -->
-        <section v-if="hist" class="acct-card">
+        <section v-if="hist && !quiet" class="acct-card">
           <h2 class="why-h2">{{ L('Μέρες σαν αυτή, στις Άλπεις', 'Days like this, in the Alps') }}</h2>
           <p class="hint">{{ L(`Όταν το μοντέλο βρήκε τα ίδια προβλήματα, έτσι βαθμολόγησαν τη μέρα οι προγνώστες (Euregio, ${R?.built_on?.[0] ?? 2021}–${(R?.built_on?.slice(-1)[0] ?? 2024) % 100}).`,
             `When the model found these same problems, this is how forecasters rated the day (Euregio, ${R?.built_on?.[0] ?? 2021}–${(R?.built_on?.slice(-1)[0] ?? 2024) % 100}).`) }}</p>

@@ -86,7 +86,18 @@ ASPECTS = {a: asg.AZIMUTHS[a] for a in ("N", "E", "S", "W")}
 KEEP_DAYS = 10  # profile days kept after a season run (M1d looks back 8 days from a reading)
 AHEAD_API = "https://api.open-meteo.com/v1/forecast"
 AHEAD_DAYS = 3  # readings today and the 3 days after (author, 2026-12-30: one evaluation a day, more days)
-RULES = "gr-v1.1"  # signals -> problems, section 2 step 4; named in every forecast row
+RULES = "gr-v1.2"  # signals -> problems, section 2 step 4; named in every forecast row
+# gr-v1.2 (author, 2026-12-31: "in EAWS 1 is still danger ... I would expect danger free days or aspects
+# and also danger 1"): a band where no problem fired in any setup took the table's "none" level, always 2.
+# Now, on such a band (every slope of the band, every setup):
+#   no rating ("no_snow"): no slope has QUIET_THIN_CM of snow or more (EU 2021-24: on region-days with
+#     under 30 cm on every slope the bulletins said 1 on 117 of 136, 2 on 19, never 3; 2025-26: 1 on 4 of 4)
+#   level 1 ("low"): under QUIET_HN72_CM of new snow in 72 h, no buried persistent weak layer (A22, M6),
+#     under QUIET_HS_CM of snow (EU 2021-24: 16 % of the silent region-days; the bulletin said 1 on 72 %,
+#     3 or more on 2.2 %; 2025-26 second look: 61 %, 3.6 %). The check was per region-day (all heights);
+#     here it is per band. The app adds a field-test note to every 1 and every "no rating".
+QUIET_HN72_CM, QUIET_HS_CM, QUIET_THIN_CM = 10.0, 100.0, 30.0
+QUIET_WEAK = ("A22", "M6")
 # gr-v1.1 (author, 2026-12-31: "go on with the recommendation"): M4 reads the free-air wind at the slope's
 # height (FREE_MODEL; the 10 m wind read about a fifth of it). On it, no threshold separates wind-slab
 # days from other days (EU 2024-25: 7.7 m/s fires on 47 % of wind-slab days and 31 % of the others, every
@@ -859,10 +870,38 @@ def band_problems(sig: dict, p: dict, z: int, day: str, table: dict) -> dict:
     # Weak layers there but not counted (gr-v1): dormant, or active in one setup only
     counted = next((set(q["aspects"]) for q in problems if q["type"] == "persistent_weak_layers"), set())
     dormant_aspects = [a for a in ASPECTS if a in dormant and a not in counted]
+    why = band_why(sig, p, z, day, table, fired, cell)
+    danger, rating = estimate(table, cell), "table"
+    quiet = quiet_band(sig, p, z, day) if not any(fired.values()) else None
+    if quiet:
+        danger, rating = (None, "no_snow") if quiet["thin"] else (1, "low") if quiet["low"] else (danger, rating)
+        why["quiet"] = quiet
+    why["rating"] = rating
     # the estimate is always drawn as low confidence (section 3)
-    return {"height_m": z, "danger": estimate(table, cell), "confidence": "low", "estimate": table["version"],
+    return {"height_m": z, "danger": danger, "rating": rating, "confidence": "low", "estimate": table["version"],
             "cell": cell, "setups_run": len(ran), "headline": headline, "problems": problems,
-            "dormant": dormant_aspects, "loaded": loaded, "why": band_why(sig, p, z, day, table, fired, cell)}
+            "dormant": dormant_aspects, "loaded": loaded, "why": why}
+
+
+def quiet_band(sig: dict, p: dict, z: int, day: str) -> dict | None:
+    """gr-v1.2, on a band where no problem fired: the deepest snow, the most new snow in 72 h and a buried
+    weak layer over every slope and setup of the band; thin: no rating, low: level 1."""
+    vals = [s for slopes in sig.values() for sid, z2, _a, _azi in stations(p) if z2 == z
+            for s in [slopes.get(sid, {}).get(day)] if s]
+    if not vals:
+        return None
+    def num(v):  # numpy numbers too
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            return 0.0
+        return v if math.isfinite(v) else 0.0
+    hs = max(num(s.get("hs")) if s.get("snow") else 0.0 for s in vals)
+    hn72 = max(num(s.get("hn72")) for s in vals)
+    weak = bool(any(s.get(k) for s in vals for k in QUIET_WEAK))  # numpy bools are not JSON
+    hs, hn72 = float(hs), float(hn72)
+    return {"hs_max": round(hs, 1), "hn72_max": round(hn72, 1), "weak_layer": weak, "thin": hs < QUIET_THIN_CM,
+            "low": hn72 < QUIET_HN72_CM and not weak and hs < QUIET_HS_CM}
 
 
 # ---------------------------------------------------------------- why this level (the app's "why" page)
@@ -908,7 +947,8 @@ def rules_used(table: dict) -> dict:
             "load_cm": LOAD_CM, "deep_load_cm": DEEP_LOAD_CM, "pwl_top_cm": PWL_TOP_CM,
             "pwl_bottom_cm": PWL_BOTTOM_CM, "pwl_deep_cm": PWL_DEEP_CM,
             "problems": {k: list(v) for k, v in PROBLEMS.items()}, "agree_problems": sorted(AGREE),
-            "info_only": sorted(INFO_ONLY), "wind": f"free {FREE_MODEL} {FREE_LEVELS[0]}-{FREE_LEVELS[1]} hPa"}
+            "info_only": sorted(INFO_ONLY), "quiet_hn72_cm": QUIET_HN72_CM, "quiet_hs_cm": QUIET_HS_CM,
+            "quiet_thin_cm": QUIET_THIN_CM, "quiet_weak": list(QUIET_WEAK), "wind": f"free {FREE_MODEL} {FREE_LEVELS[0]}-{FREE_LEVELS[1]} hPa"}
 
 
 def forecast(a) -> int:
@@ -1014,7 +1054,8 @@ def forecast(a) -> int:
                 weather_rows.append(wr)
         for d in days:
             day = result["days"][d.isoformat()]
-            text = "; ".join(f"{b} {day[b]['height_m']} m: level {day[b]['danger']}, " + (", ".join(
+            text = "; ".join(f"{b} {day[b]['height_m']} m: " + (f"level {day[b]['danger']}, " if day[b]["danger"]
+                                                                 else "no rating (thin snow), ") + (", ".join(
                 f"{q['type']} {''.join(q['aspects'])} ({q['setups']})" for q in day[b]["problems"]) or "none")
                 + (" [headline]" if day[b]["headline"] else "") for b in day)
             print(f"{p['id']} {d}: {text}", flush=True)
@@ -1089,7 +1130,7 @@ def rows_of(result: dict) -> list[dict]:
     rows = []
     for day, bands in result["days"].items():
         d = date.fromisoformat(day)
-        keep = ("danger", "confidence", "estimate", "headline", "setups_run", "cell", "why")
+        keep = ("danger", "rating", "confidence", "estimate", "headline", "setups_run", "cell", "why")
         rows.append({
             "range_id": result["range_id"], "issued_at": result["issued_at"],
             "valid_from": athens_6am(d).isoformat(), "valid_to": athens_6am(d + timedelta(days=1)).isoformat(),

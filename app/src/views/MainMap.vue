@@ -12,7 +12,7 @@ import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
 import { rememberSaved, saveRange, savedRanges } from '../lib/offline.js'
-import { ASPECTS4, DANGER_COLORS, forecastBands, loadForecasts, mapLevel } from '../lib/danger.js'
+import { ASPECTS4, DANGER_COLORS, forecastBands, loadForecasts, lowBand, mapLevel } from '../lib/danger.js'
 import { listDrafts, newDraft, saveDraft } from '../lib/drafts.js'
 import { downloadFile, exportObservation } from '../lib/report.js'
 import { isReviewer, session, supabase } from '../lib/supabase.js'
@@ -450,7 +450,13 @@ const fmtWhen = (iso) => new Date(iso).toLocaleString(lang.value === 'en' ? 'en-
 const bandRows = (fc) => forecastBands(fc.bands).map(({ k, b, height }) => ({ k, b, label: height ? `${height} m` : '?' }))
 // The range sheet (redesign 2026-12-30): the worst band first, each problem once with its heights and
 // aspects, and one line on the forecast's status
-const worstBand = (fc) => bandRows(fc).reduce((a, r) => (!a || r.b.danger > a.b.danger ? r : a), null)
+const worstBand = (fc) => bandRows(fc).reduce((a, r) => (!a || (r.b.danger ?? 0) > (a.b.danger ?? 0) ? r : a), null)
+// Rules gr-v1.2: a band may have no level ("no rating": too little snow); level 1 and no rating get the
+// field-test note
+const lvlText = (b) => b.danger ?? '–'
+const lvlName = (b) => t(b.danger ? `dl_${b.danger}` : 'dl_none')
+const lvlColor = (b) => DANGER_COLORS[b.danger] || 'var(--line)'
+const fieldNote = (fc) => bandRows(fc).some((r) => lowBand(r.b))
 function problemRows(fc) {
   const rows = bandRows(fc)
   const by = new Map()
@@ -798,10 +804,11 @@ async function newReport() {
       <template v-if="forecastOf(range)">
         <!-- Pulled down: the worst band of the chosen day -->
         <button v-if="!rangeOpen" type="button" class="rs-summary" @click="rangeOpen = true">
-          <span class="rs-level" :style="{ '--lvl': DANGER_COLORS[worstBand(forecastOf(range)).b.danger] }">{{ worstBand(forecastOf(range)).b.danger }}</span>
+          <span class="rs-level" :style="{ '--lvl': lvlColor(worstBand(forecastOf(range)).b) }">{{ lvlText(worstBand(forecastOf(range)).b) }}</span>
           <span class="rs-text">
-            <b>{{ t(`dl_${worstBand(forecastOf(range)).b.danger}`) }} {{ t('fcAt') }} {{ worstBand(forecastOf(range)).label }}</b>
-            <span>{{ problemRows(forecastOf(range)).map((p) => t(`prob_${p.type}`)).join(' · ') || t('fcNoProblem') }}</span>
+            <b>{{ lvlName(worstBand(forecastOf(range)).b) }} {{ t('fcAt') }} {{ worstBand(forecastOf(range)).label }}</b>
+            <span>{{ problemRows(forecastOf(range)).map((p) => t(`prob_${p.type}`)).join(' · ')
+              || (lowBand(worstBand(forecastOf(range)).b) ? t('fcFieldShort') : t('fcNoProblem')) }}</span>
           </span>
           <Icon name="chevronUp" size="20" />
         </button>
@@ -820,13 +827,16 @@ async function newReport() {
             <!-- a tap: why this level (WhyLevel.vue) -->
             <router-link v-for="row in bandRows(forecastOf(range))" :key="row.k" class="rs-band rs-band-link"
               :to="{ path: `/why/${range.properties.id}`, query: { day: forecastOf(range).valid_from, band: row.k } }"
-              :aria-label="`${t('whyLevel')}: ${t(`dl_${row.b.danger}`)}, ${row.label}`">
-              <span class="rs-level" :style="{ '--lvl': DANGER_COLORS[row.b.danger] }">{{ row.b.danger }}</span>
-              <span class="rs-text"><b>{{ t(`dl_${row.b.danger}`) }}</b><span>{{ row.label }}</span></span>
+              :aria-label="`${t('whyLevel')}: ${lvlName(row.b)}, ${row.label}`">
+              <span class="rs-level" :style="{ '--lvl': lvlColor(row.b) }">{{ lvlText(row.b) }}</span>
+              <span class="rs-text"><b>{{ lvlName(row.b) }}</b><span>{{ row.label }}<template v-if="!row.b.danger"> · {{ t('dl_none_why') }}</template></span></span>
               <ProblemIcon v-for="p in row.b.problems || []" :key="p.type" :type="p.type" />
               <Icon name="chevron" size="18" class="rs-band-go" />
             </router-link>
           </div>
+          <!-- Level 1 or no rating: low is not safe (author, 2026-12-31) -->
+          <p v-if="fieldNote(forecastOf(range))" class="rs-field"><Icon name="info" size="16" />
+            <span>{{ t('fcFieldNote') }} <router-link to="/guide">{{ t('guide') }}</router-link></span></p>
           <!-- Each problem once: its heights and aspects -->
           <ul v-if="problemRows(forecastOf(range)).length" class="rs-problems">
             <li v-for="p in problemRows(forecastOf(range))" :key="p.type">

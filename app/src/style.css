@@ -593,6 +593,10 @@ a.acct-row { text-decoration: none; }
 .rs-rose path { fill: var(--line); }
 .rs-rose path.on { fill: #ff9900; }
 .rs-note { margin: 0; font-size: var(--fs-sm); }
+.rs-field { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 0; padding: 8px 10px; border-radius: 8px;
+  background: rgba(204, 255, 102, .08); border: 1px solid rgba(204, 255, 102, .3); font-size: var(--fs-sm); }
+.rs-field svg { flex: none; margin-top: 2px; }
+.rs-field a { font-weight: 600; }
 .rs-status { display: flex; align-items: center; gap: 6px; margin: -4px 0 0; color: var(--muted); font-size: var(--fs-xs); }
 .rs-status svg { flex-shrink: 0; }
 .rs-actions { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
