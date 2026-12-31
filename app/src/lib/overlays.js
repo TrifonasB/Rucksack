@@ -90,17 +90,65 @@ async function avyTerrain(getDemTile, z, x, y, abort) {
   if (!T || f === 1) return T
   const key = `${z}/${x}/${y}`
   if (avyCache.has(key)) return avyCache.get(key)
-  // the part of the parent tile under this one, each cell repeated f times
+  // The part of the parent tile under this one, blended between the cells (author, 2026-12-31: blocky
+  // up close, "it does not smooth the edges"): the slope bilinear, so the 25° and 30° lines run smooth;
+  // the runout where the blended share of runout cells is half or more, with its neighbours' aspects
+  // and highest top.
   const { size } = T, part = size / f, ox = (x % f) * part, oy = (y % f) * part
   const C = { size, slope: new Float32Array(size * size), runSect: new Uint8Array(size * size), runTop: new Float32Array(size * size) }
+  const { cols, rows } = blendIndex(size, f, ox, oy)
   for (let r = 0; r < size; r++) {
+    const [y0, y1, ty] = rows[r]
     for (let c = 0; c < size; c++) {
-      const s = (oy + Math.floor(r / f)) * size + ox + Math.floor(c / f), o = r * size + c
-      C.slope[o] = T.slope[s]; C.runSect[o] = T.runSect[s]; C.runTop[o] = T.runTop[s]
+      const [x0, x1, tx] = cols[c], o = r * size + c
+      const a = y0 * size + x0, b = y0 * size + x1, d = y1 * size + x0, e = y1 * size + x1
+      C.slope[o] = (T.slope[a] * (1 - tx) + T.slope[b] * tx) * (1 - ty) + (T.slope[d] * (1 - tx) + T.slope[e] * tx) * ty
+      const run = ((T.runSect[a] ? 1 - tx : 0) + (T.runSect[b] ? tx : 0)) * (1 - ty) + ((T.runSect[d] ? 1 - tx : 0) + (T.runSect[e] ? tx : 0)) * ty
+      if (run >= 0.5) {
+        C.runSect[o] = T.runSect[a] | T.runSect[b] | T.runSect[d] | T.runSect[e]
+        C.runTop[o] = Math.max(T.runTop[a], T.runTop[b], T.runTop[d], T.runTop[e])
+      }
     }
   }
   cachePut(key, C)
   return C
+}
+
+// For a tile f times finer than its parent, starting at parent pixel (ox, oy): per column and row the
+// two parent cells around the pixel's centre and the weight of the second
+function blendIndex(size, f, ox, oy) {
+  const axis = (o) => Array.from({ length: size }, (_, k) => {
+    const g = Math.min(Math.max(o + (k + 0.5) / f - 0.5, 0), size - 1)
+    const i0 = Math.floor(g)
+    return [i0, Math.min(i0 + 1, size - 1), g - i0]
+  })
+  return { cols: axis(ox), rows: axis(oy) }
+}
+
+// Past the elevation data's zoom (DEM_MAX_Z), heights blended from the parent tile, so the danger and
+// avalanche layers can be painted finer than the 512 px tiles of zoom 12 (PAINT_MAX_Z)
+export const PAINT_MAX_Z = 14
+const demFine = new Map()
+async function demTile(getDemTile, z, x, y, abort) {
+  if (z <= DEM_MAX_Z) return getDemTile(z, x, y, abort)
+  const key = `${z}/${x}/${y}`
+  if (demFine.has(key)) return demFine.get(key)
+  const f = 2 ** (z - DEM_MAX_Z)
+  const P = await getDemTile(DEM_MAX_Z, Math.floor(x / f), Math.floor(y / f), abort)
+  const size = P.width, part = size / f
+  const { cols, rows } = blendIndex(size, f, (x % f) * part, (y % f) * part)
+  const h = new Float32Array(size * size), p = P.data
+  for (let r = 0; r < size; r++) {
+    const [y0, y1, ty] = rows[r]
+    for (let c = 0; c < size; c++) {
+      const [x0, x1, tx] = cols[c]
+      h[r * size + c] = (p[y0 * size + x0] * (1 - tx) + p[y0 * size + x1] * tx) * (1 - ty) + (p[y1 * size + x0] * (1 - tx) + p[y1 * size + x1] * tx) * ty
+    }
+  }
+  const t = { width: size, height: size, data: h }
+  demFine.set(key, t)
+  if (demFine.size > 32) demFine.delete(demFine.keys().next().value)
+  return t
 }
 
 function cachePut(key, v) {
@@ -294,7 +342,7 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
     }
     let tile
     try {
-      tile = await getDemTile(z, x, y, abort)
+      tile = await demTile(getDemTile, z, x, y, abort)
     } catch (e) {
       if (abort.signal.aborted) throw e
       return empty() // Mapterhorn has no tile here (404 over open sea)
@@ -320,7 +368,7 @@ export function registerTerrainProtocol(maplibregl, getDemTile) {
 const OVERLAY_STYLE = {
   filter: { minzoom: 9, opacity: 0.6, resampling: 'linear' }, // smooth when zoomed past the elevation data
   slopes: { minzoom: 9, opacity: 0.5, resampling: 'linear' },
-  avalanche: { minzoom: 11, opacity: 0.6, resampling: 'linear' }, // AVY_MIN_Z: coarser cells flatten the slopes
+  avalanche: { minzoom: 11, maxzoom: PAINT_MAX_Z, opacity: 0.6, resampling: 'linear' }, // AVY_MIN_Z: coarser cells flatten the slopes
 }
 
 export function overlayUrl(kind, params = {}) {
@@ -333,7 +381,7 @@ export function addOverlay(map, kind, params, beforeId) {
   const id = `ov-${kind}`
   map.addSource(id, {
     type: 'raster', tiles: [overlayUrl(kind, params)], tileSize: 512,
-    minzoom: st.minzoom, maxzoom: DEM_MAX_Z, attribution: DEM_ATTRIBUTION,
+    minzoom: st.minzoom, maxzoom: st.maxzoom ?? DEM_MAX_Z, attribution: DEM_ATTRIBUTION,
   })
   map.addLayer({
     id, type: 'raster', source: id, minzoom: st.minzoom,

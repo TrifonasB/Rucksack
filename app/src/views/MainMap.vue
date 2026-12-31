@@ -7,7 +7,7 @@ import {
   BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, featureBounds, gpsElement, initialBase, maplibregl,
   orbiting, pinElement, rememberBase, setBase as showBase, loadSnow, setMap3d, setRangeGlow, setMapLang, startOrbit, stopOrbit, stored3d,
 } from '../lib/mapbase.js'
-import { ASPECTS, AVY_COLORS, AVY_MIN_Z, DEM_MAX_Z, FLAT_MAX, FLAT_RGB, SLOPE_CLASSES, addOverlay, removeOverlay, setDangerRanges } from '../lib/overlays.js'
+import { ASPECTS, AVY_COLORS, AVY_MIN_Z, DEM_MAX_Z, FLAT_MAX, FLAT_RGB, PAINT_MAX_Z, SLOPE_CLASSES, addOverlay, removeOverlay, setDangerRanges } from '../lib/overlays.js'
 import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
@@ -436,7 +436,7 @@ function drawForecast() {
   }).filter(Boolean))
   const tiles = [`rk-terrain://danger/{z}/{x}/{y}?v=${++dangerVersion}`]
   if (map.getSource('forecast')) { map.getSource('forecast').setTiles(tiles); return }
-  map.addSource('forecast', { type: 'raster', tiles, tileSize: 512, maxzoom: DEM_MAX_Z })
+  map.addSource('forecast', { type: 'raster', tiles, tileSize: 512, maxzoom: PAINT_MAX_Z }) // finer than the elevation tiles: smooth edges up close
   map.addLayer({ id: 'forecast-fill', type: 'raster', source: 'forecast',
     layout: { visibility: show.value.forecast ? 'visible' : 'none' },
     paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } }, 'water')
