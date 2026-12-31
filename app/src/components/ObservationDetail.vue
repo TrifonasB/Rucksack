@@ -130,6 +130,7 @@ function weatherText(w) {
       <li v-if="signs.length"><Icon name="alert" size="14" /><span>{{ t('signs') }}</span>{{ signs.map(t).join(', ') }}</li>
       <li v-if="o.wind_transport"><Icon name="wind" size="14" /><span>{{ t('blowingSnow') }}</span>{{ t('yes') }}</li>
       <li v-if="o.new_snow_cm != null"><Icon name="snow" size="14" /><span>{{ t('newSnow') }}</span>{{ o.new_snow_cm }}</li>
+      <li v-if="o.snowline_m != null"><Icon name="elevation" size="14" /><span>{{ t('snowlineObs') }}</span>{{ o.snowline_m }} m</li>
       <li v-if="o.surface?.length"><Icon name="layers" size="14" /><span>{{ t('surface') }}</span>{{ o.surface.map(t).join(', ') }}</li>
       <li v-if="weatherText(o.weather)"><Icon name="cloud" size="14" /><span>{{ t('weather') }}</span>{{ weatherText(o.weather) }}</li>
       <li v-if="o.penetration && (o.penetration.foot_cm != null || o.penetration.ski_cm != null)"><Icon name="boot" size="14" />

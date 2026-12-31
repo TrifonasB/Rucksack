@@ -678,6 +678,7 @@ function popup(o) {
   if (signs.length) bits.push(`⚠ ${esc(signs.map(t).join(', '))}`)
   if (o.avalanches?.length) bits.push(`⚠ ${esc(t('avalanchesSeen'))}: ${o.avalanches.length}`)
   if (o.new_snow_cm != null) bits.push(`${esc(t('newSnow'))}: ${o.new_snow_cm}`)
+  if (o.snowline_m != null) bits.push(`${esc(t('snowlineObs'))}: ${o.snowline_m} m`)
   const tests = o.pit?.snowProfileResults?.stbTests || []
   if (tests.length) bits.push(esc(tests.map((x) => x.notation).join(' · ')))
   return `${head}${bits.length ? '<br>' + bits.join('<br>') : ''}`

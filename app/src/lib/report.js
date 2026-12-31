@@ -165,6 +165,7 @@ export function exportObservation(o) {
       : { none_observed: false, observed: [...signs, ...(o.wind_transport ? ['blowing_snow'] : [])] },
     blowing_snow: o.wind_transport ?? null,
     new_snow_24h_cm: o.new_snow_cm ?? null,
+    snowline_m: o.snowline_m ?? null, // where the snow on the ground starts, as seen (migration 0020)
     surface: (o.surface || []).map((s) => (s === 'sastrugi' ? 'wind_affected' : s)),
     weather: Object.keys(w).length ? {
       sky: strip(sky), precipitation: strip(w.precip), intensity: strip(w.precipIntensity),

@@ -17,7 +17,7 @@ export function draftAsRow(d) {
     kind: d.report,
     site_name: d.siteName || null,
     detail_level: d.detailed ? 'detailed' : 'quick',
-    signs: d.signs, new_snow_cm: d.newSnowCm, surface: d.surface, wind_transport: d.windTransport,
+    signs: d.signs, new_snow_cm: d.newSnowCm, snowline_m: d.snowlineM ?? null, surface: d.surface, wind_transport: d.windTransport,
     weather: d.weather, avalanches: d.avalanches, no_avalanches: d.noAvalanches && !d.avalanches.length,
     penetration: d.penetration, assessment: d.assessment, notes: d.notes, media_count: d.media.length,
     location_source: d.location?.source, gps_accuracy_m: d.location?.accuracy ?? null,

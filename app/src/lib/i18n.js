@@ -316,6 +316,14 @@ const T = {
   lgBlur: ['Κατά προσέγγιση θέση', 'Approximate location'],
   lgPois: ['Σημεία ενδιαφέροντος', 'Points of interest'],
   lgFlat: ['Ήπιο έδαφος', 'Gentle ground'],
+  // The snowline seen, in an Observations report (migration 0020)
+  snowlineObs: ['Όριο χιονιού στο έδαφος', 'Snowline on the ground'],
+  snowlineHelp: ['Το υψόμετρο από όπου αρχίζει το χιόνι στο έδαφος. Γράψτε το, ή πατήστε όταν βρίσκεστε στο όριο.',
+    'The height where the snow on the ground starts. Type it, or tap when you stand at the snow edge.'],
+  snowlineM: ['Υψόμετρο (m)', 'Height (m)'],
+  snowlineHere: ['Είμαι στο όριο τώρα', 'I\'m at the snowline'],
+  snowlineLocating: ['Εντοπισμός…', 'Locating…'],
+  snowlineNoFix: ['Δεν βρέθηκε η θέση σας· γράψτε το υψόμετρο', 'Could not find your position; type the height'],
   // The range sheet's snowline note (snowlines.ranges)
   snowLineNote: ['Όριο χιονιού', 'Snowline'], snowUpdated: ['ενημέρωση', 'updated'],
   snowNone: ['Χωρίς χιόνι στον δορυφόρο και στο μοντέλο', 'No snow seen by the satellite or the model'],

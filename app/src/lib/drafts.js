@@ -25,6 +25,7 @@ export function newDraft() {
     media: [], // [{ id, kind: 'photo'|'video'|'audio', mime, bytes, name }]
     signs: [], // 'none' alone = looked and saw none (O-33)
     newSnowCm: null,
+    snowlineM: null, // where the snow on the ground starts, metres (migration 0020)
     surface: [],
     windTransport: null,
     notes: '',
@@ -50,7 +51,7 @@ export function hasContent(d) {
   const p = d.pit || {}
   return own || d.avalanches?.length > 0 || d.noAvalanches != null || filled(d.assessment) || filled(d.penetration)
     || p.hs != null || p.deep || p.layers?.length > 0 || p.tests?.length > 0 || p.temps?.length > 0
-    || d.media?.length > 0 || d.signs?.length > 0 || d.newSnowCm != null || d.surface?.length > 0
+    || d.media?.length > 0 || d.signs?.length > 0 || d.newSnowCm != null || d.snowlineM != null || d.surface?.length > 0
     || d.windTransport != null || !!d.notes?.trim() || !!d.siteName || filled(d.override)
     || d.location?.source === 'map'
 }

@@ -44,7 +44,7 @@ function flags(o) {
   if (far('elevation_m', 300) || far('slope_deg', 20)) f.push('f_override')
   // The level the phone sent differs from the one the same check gives now (O-40: points use the sent one)
   if (o.check_level && o.check_level !== checkReport(o).level) f.push('f_level')
-  if (!o.signs?.length && o.new_snow_cm == null && !o.surface?.length && o.wind_transport == null
+  if (!o.signs?.length && o.new_snow_cm == null && o.snowline_m == null && !o.surface?.length && o.wind_transport == null
       && !o.avalanches?.length && !o.no_avalanches && !o.pit && !o.assessment
       && !o.notes && !o.media_count) f.push('f_empty')
   return f
@@ -172,6 +172,7 @@ function weatherText(w) {
             {{ [o.assessment.danger && `${t('dangerLevel')} ${o.assessment.danger}`, o.assessment.stability && t(`stab_${o.assessment.stability}`),
                 ...(o.assessment.problems || []).map((p) => t(`prob_${p}`))].filter(Boolean).join(' · ') }}</li>
           <li v-if="o.new_snow_cm != null"><Icon name="snow" size="14" /><span>{{ t('newSnow') }}</span>{{ o.new_snow_cm }}</li>
+          <li v-if="o.snowline_m != null"><Icon name="elevation" size="14" /><span>{{ t('snowlineObs') }}</span>{{ o.snowline_m }} m</li>
           <li v-if="o.surface?.length"><Icon name="layers" size="14" /><span>{{ t('surface') }}</span>{{ o.surface.map(t).join(', ') }}</li>
           <li v-if="o.wind_transport != null"><Icon name="wind" size="14" /><span>{{ t('windTransport') }}</span>{{ o.wind_transport ? t('yes') : t('no') }}</li>
           <li v-if="weatherText(o.weather)"><Icon name="cloud" size="14" /><span>{{ t('weather') }}</span>{{ weatherText(o.weather) }}</li>

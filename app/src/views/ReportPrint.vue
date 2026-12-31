@@ -135,6 +135,7 @@ const tiles = computed(() => {
   return [
     ['HS', x.pit && hsText.value],
     [lab('newSnow'), x.new_snow_cm != null && `${x.new_snow_cm} cm`],
+    [lab('snowlineObs'), x.snowline_m != null && `${x.snowline_m} m`],
     [`${lab('penetration')} · ${t('foot')}`, p.foot_cm != null && `${p.foot_cm} cm`],
     [`${lab('penetration')} · ${t('ski')}`, p.ski_cm != null && `${p.ski_cm} cm`],
     [t('swe'), water.value && `${water.value.swe} mm`],
@@ -259,6 +260,7 @@ function back() { if (window.history.length > 1) router.back(); else router.push
           <tbody>
             <tr v-if="signsText"><th>{{ t('signs') }}</th><td>{{ signsText }}</td></tr>
             <tr v-if="o.new_snow_cm != null"><th>{{ t('newSnow') }}</th><td>{{ o.new_snow_cm }}</td></tr>
+            <tr v-if="o.snowline_m != null"><th>{{ t('snowlineObs') }}</th><td>{{ o.snowline_m }} m</td></tr>
             <tr v-if="o.surface?.length"><th>{{ t('surface') }}</th><td>{{ o.surface.map(t).join(', ') }}</td></tr>
             <tr v-if="o.penetration && (o.penetration.foot_cm != null || o.penetration.ski_cm != null)"><th>{{ t('penetration') }}</th>
               <td>{{ [o.penetration.foot_cm != null && `${t('foot')} ${o.penetration.foot_cm}`, o.penetration.ski_cm != null && `${t('ski')} ${o.penetration.ski_cm}`].filter(Boolean).join(' · ') }}</td></tr>
@@ -266,7 +268,7 @@ function back() { if (window.history.length > 1) router.back(); else router.push
             <tr v-for="(a, i) in o.avalanches || []" :key="'a' + i"><th>{{ i === 0 ? t('avalanchesSeen') : '' }}</th><td>{{ avalancheText(a, t) }}</td></tr>
           </tbody>
         </table>
-        <p v-if="!signsText && o.new_snow_cm == null && !o.surface?.length && !o.avalanches?.length && !o.no_avalanches && !o.penetration"
+        <p v-if="!signsText && o.new_snow_cm == null && o.snowline_m == null && !o.surface?.length && !o.avalanches?.length && !o.no_avalanches && !o.penetration"
           class="muted">–</p>
       </section>
 

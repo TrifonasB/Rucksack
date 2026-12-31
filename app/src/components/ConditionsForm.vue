@@ -14,6 +14,8 @@ import {
 import FormSection from './FormSection.vue'
 import WeatherSection from './WeatherSection.vue'
 import Icon from './Icon.vue'
+import { elevationAt } from '../lib/mapbase.js'
+import { terrainAt } from '../lib/terrain.js'
 
 const props = defineProps({ draft: Object, part: { type: String, default: 'quick' } })
 const d = props.draft
@@ -40,6 +42,29 @@ function pickSnow(n) {
   snowExact.value = false
   d.newSnowCm = d.newSnowCm === n ? null : n
 }
+// The snowline seen (author, 2026-12-31: "a snowline input that accepts the elevation along with in my
+// current position button"): typed, or the height of where the observer stands now (a fresh GPS fix,
+// the height from the elevation tiles, which a saved range keeps offline; Open-Meteo's if none)
+const lineBusy = ref(false)
+const lineErr = ref(false)
+function lineHere() {
+  lineErr.value = false
+  if (!navigator.geolocation) { lineErr.value = true; return }
+  lineBusy.value = true
+  navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+    let m = await elevationAt(coords.longitude, coords.latitude)
+    if (m == null) m = await terrainAt(coords.latitude, coords.longitude).then((r) => r.elevation_m).catch(() => null)
+    if (m == null && Number.isFinite(coords.altitude)) m = Math.round(coords.altitude)
+    lineBusy.value = false
+    if (m == null) { lineErr.value = true; return }
+    d.snowlineM = Math.round(m / 10) * 10
+  }, () => { lineBusy.value = false; lineErr.value = true }, { enableHighAccuracy: true, maximumAge: 60000, timeout: 20000 })
+}
+function lineInput(ev) {
+  const v = ev.target.value === '' ? null : Number(ev.target.value)
+  d.snowlineM = v == null || !Number.isFinite(v) ? null : Math.min(3000, Math.max(0, Math.round(v)))
+}
+
 function pick(obj, key, value) { obj[key] = obj[key] === value ? null : value }
 function num(obj, key, ev) { obj[key] = ev.target.value === '' ? null : Number(ev.target.value) }
 function addAvalanche() {
@@ -53,6 +78,7 @@ const list = (arr) => arr.map((x) => t(x)).join(', ')
 const sum = computed(() => ({
   signs: sawNoSigns(d) ? t('none') : list(d.signs),
   snow: d.newSnowCm == null ? '' : `${d.newSnowCm} cm`,
+  line: d.snowlineM == null ? '' : `${d.snowlineM} m`,
   surface: list(d.surface),
   pen: d.penetration.foot_cm != null ? `${d.penetration.foot_cm} cm` : '',
   av: d.noAvalanches ? t('none') : d.avalanches.length ? String(d.avalanches.reduce((s, a) => s + (a.count || 1), 0)) : '',
@@ -80,6 +106,18 @@ const sum = computed(() => ({
       </div>
       <input v-if="snowExact" class="r-input" type="number" inputmode="numeric" min="0" max="500" :placeholder="t('newSnow')"
         :value="d.newSnowCm ?? ''" @change="num(d, 'newSnowCm', $event)" />
+    </FormSection>
+
+    <FormSection icon="elevation" :title="t('snowlineObs')" :summary="sum.line">
+      <p class="fine">{{ t('snowlineHelp') }}</p>
+      <div class="r-row line-row">
+        <label class="r-field"><span>{{ t('snowlineM') }}</span>
+          <input class="r-input" type="number" inputmode="numeric" min="0" max="3000" step="10"
+            :value="d.snowlineM ?? ''" @change="lineInput" /></label>
+        <button type="button" class="btn-sm line-here" :disabled="lineBusy" @click="lineHere">
+          <Icon name="target" size="16" />{{ lineBusy ? t('snowlineLocating') : t('snowlineHere') }}</button>
+      </div>
+      <p v-if="lineErr" class="fine err-text">{{ t('snowlineNoFix') }}</p>
     </FormSection>
 
     <FormSection icon="pit" :title="t('surface')" :summary="sum.surface">

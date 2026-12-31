@@ -62,6 +62,8 @@ export async function submitDraft(d) {
     media_count: d.media.length,
     language: lang.value,
   }
+  // The snowline seen (migration 0020): only when filled in, so other reports work before it is applied
+  if (d.report === 'conditions' && d.snowlineM != null) row.snowline_m = Math.round(d.snowlineM)
   // The report check's result, for points (O-39, O-40); the reviewer sees if it was tampered with
   const check = checkReport(draftAsRow(d))
   row.check_score = check.score
