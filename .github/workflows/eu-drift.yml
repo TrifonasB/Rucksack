@@ -22,6 +22,9 @@ on:
       label:
         description: Name of the result artifact
         default: drift
+      widen:
+        description: Crash fix (drift_run level 4), days to go back, e.g. "1,3"; empty = off
+        default: ''
 
 permissions:
   contents: read
@@ -32,6 +35,7 @@ jobs:
     timeout-minutes: 355
     env:
       PYTHONUTF8: '1'
+      RUCKSACK_DRIFT_WIDEN: ${{ inputs.widen }}
     steps:
       - uses: actions/checkout@v4
 

@@ -196,7 +196,8 @@ def bare_reset(slopes: list, station, limit_cm: float) -> list:
 
 
 HANG_GRACE_S, PIECE_LIMIT_S = 30, 7200
-WIDEN_DAYS: tuple = ()  # run_on_break's level 4, off unless set (eu_drift_repeat.py tries (1, 3))
+# run_on_break's level 4, off unless set: eu_drift_repeat.py, or RUCKSACK_DRIFT_WIDEN="1,3" (GitHub Actions)
+WIDEN_DAYS: tuple = tuple(int(x) for x in os.environ.get("RUCKSACK_DRIFT_WIDEN", "").split(",") if x.strip())
 
 
 def run_watched(cmd: list, log: str, cwd: str) -> int:
