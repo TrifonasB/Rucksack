@@ -18,7 +18,7 @@ on:
         description: Prefix of the result artifacts
         default: drift
       setups:
-        description: Setups to run (the full round: ECMWF only, user 2026-12-31)
+        description: 'Setups to run (the full round: ECMWF only, user 2026-12-31)'
         default: 'ecmwf_ifs_iswr_p1.2'
       max_parallel:
         description: 'Jobs at once; GitHub allows 20 for the whole account: our runs use at most 15, 5 stay free for deployments and other workflows (user, 2026-12-31)'
