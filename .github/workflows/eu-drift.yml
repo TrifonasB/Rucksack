@@ -65,6 +65,7 @@ jobs:
           clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/snowpacktools.git snowpacktools cf91feb
           clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/instability/punstable.git punstable f24aeaa
           clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/instability/pwl.git pwl b148dea
+          clone https://gitlab.com/avalanche-warning/snow-cover/profsnow.git profsnow b2241ee  # Tirol template
           git -C vendor/awsome/snowpacktools apply ../../../trial/patches/snowpacktools-propthrshnap-float.patch
 
       - name: Python packages (the main PC's exact versions)
