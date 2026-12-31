@@ -1,0 +1,670 @@
+{
+ "season": 2024,
+ "valid_on": "2025-01-01",
+ "made": "2026-12-14",
+ "points": [
+  {
+   "id": "FR-68",
+   "provider": "FR",
+   "lat": 42.7074,
+   "lon": 0.525,
+   "max_z": 2663,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 25
+  },
+  {
+   "id": "FR-41",
+   "provider": "FR",
+   "lat": 42.0425,
+   "lon": 9.1385,
+   "max_z": 2018,
+   "elevations": [
+    2000
+   ],
+   "samples": 44
+  },
+  {
+   "id": "FR-74",
+   "provider": "FR",
+   "lat": 42.3875,
+   "lon": 2.1121,
+   "max_z": 2658,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 57
+  },
+  {
+   "id": "FR-40",
+   "provider": "FR",
+   "lat": 42.3824,
+   "lon": 8.9498,
+   "max_z": 2485,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 71
+  },
+  {
+   "id": "FR-72",
+   "provider": "FR",
+   "lat": 42.5917,
+   "lon": 1.8743,
+   "max_z": 2571,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 43
+  },
+  {
+   "id": "FR-67",
+   "provider": "FR",
+   "lat": 42.6926,
+   "lon": 0.2661,
+   "max_z": 2727,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 38
+  },
+  {
+   "id": "FR-70",
+   "provider": "FR",
+   "lat": 42.6615,
+   "lon": 1.5038,
+   "max_z": 2409,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 33
+  },
+  {
+   "id": "FR-73",
+   "provider": "FR",
+   "lat": 42.5368,
+   "lon": 1.8949,
+   "max_z": 2594,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 60
+  },
+  {
+   "id": "FR-69",
+   "provider": "FR",
+   "lat": 42.7142,
+   "lon": 1.2558,
+   "max_z": 2562,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 97
+  },
+  {
+   "id": "FR-65",
+   "provider": "FR",
+   "lat": 42.942,
+   "lon": -0.7271,
+   "max_z": 2187,
+   "elevations": [
+    2000
+   ],
+   "samples": 64
+  },
+  {
+   "id": "FR-66",
+   "provider": "FR",
+   "lat": 42.8116,
+   "lon": 0.0912,
+   "max_z": 2800,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 107
+  },
+  {
+   "id": "SI4",
+   "provider": "SI",
+   "lat": 46.3535,
+   "lon": 14.5439,
+   "max_z": 2131,
+   "elevations": [
+    2000
+   ],
+   "samples": 41
+  },
+  {
+   "id": "SI3",
+   "provider": "SI",
+   "lat": 46.3999,
+   "lon": 13.8625,
+   "max_z": 2241,
+   "elevations": [
+    2000
+   ],
+   "samples": 55
+  },
+  {
+   "id": "SI2",
+   "provider": "SI",
+   "lat": 46.4234,
+   "lon": 13.7667,
+   "max_z": 2467,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 52
+  },
+  {
+   "id": "RO-1",
+   "provider": "RO",
+   "lat": 47.5353,
+   "lon": 24.8968,
+   "max_z": 2064,
+   "elevations": [
+    2000
+   ],
+   "samples": 56
+  },
+  {
+   "id": "RO-4",
+   "provider": "RO",
+   "lat": 45.5874,
+   "lon": 24.5864,
+   "max_z": 2330,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 94
+  },
+  {
+   "id": "RO-3",
+   "provider": "RO",
+   "lat": 45.434,
+   "lon": 25.4319,
+   "max_z": 2248,
+   "elevations": [
+    2000
+   ],
+   "samples": 19
+  },
+  {
+   "id": "RO-5",
+   "provider": "RO",
+   "lat": 45.3699,
+   "lon": 23.5322,
+   "max_z": 2234,
+   "elevations": [
+    2000
+   ],
+   "samples": 94
+  },
+  {
+   "id": "RO-6",
+   "provider": "RO",
+   "lat": 45.2762,
+   "lon": 22.7592,
+   "max_z": 2107,
+   "elevations": [
+    2000
+   ],
+   "samples": 71
+  },
+  {
+   "id": "AD-01",
+   "provider": "AD",
+   "lat": 42.6536,
+   "lon": 1.5502,
+   "max_z": 2544,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 15
+  },
+  {
+   "id": "AD-02",
+   "provider": "AD",
+   "lat": 42.4944,
+   "lon": 1.6345,
+   "max_z": 2560,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 6
+  },
+  {
+   "id": "AD-03",
+   "provider": "AD",
+   "lat": 42.4897,
+   "lon": 1.5882,
+   "max_z": 2093,
+   "elevations": [
+    2000
+   ],
+   "samples": 6
+  },
+  {
+   "id": "ES-SO",
+   "provider": "ES",
+   "lat": 42.6686,
+   "lon": 0.0396,
+   "max_z": 2938,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 61
+  },
+  {
+   "id": "ES-RI",
+   "provider": "ES",
+   "lat": 42.6164,
+   "lon": 0.4164,
+   "max_z": 2795,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 53
+  },
+  {
+   "id": "ES-JA",
+   "provider": "ES",
+   "lat": 42.7303,
+   "lon": -0.4413,
+   "max_z": 2633,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 25
+  },
+  {
+   "id": "ES-GA",
+   "provider": "ES",
+   "lat": 42.804,
+   "lon": -0.2428,
+   "max_z": 2776,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 24
+  },
+  {
+   "id": "ES-PE",
+   "provider": "ES",
+   "lat": 43.2009,
+   "lon": -4.8488,
+   "max_z": 2309,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 39
+  },
+  {
+   "id": "ES-CL",
+   "provider": "ES",
+   "lat": 43.0033,
+   "lon": -4.3764,
+   "max_z": 2003,
+   "elevations": [
+    2000
+   ],
+   "samples": 9
+  },
+  {
+   "id": "ES-GU",
+   "provider": "ES",
+   "lat": 40.9912,
+   "lon": -3.843,
+   "max_z": 2091,
+   "elevations": [
+    2000
+   ],
+   "samples": 30
+  },
+  {
+   "id": "ES-CT-RF",
+   "provider": "ES-CT",
+   "lat": 42.5931,
+   "lon": 0.8368,
+   "max_z": 2707,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 28
+  },
+  {
+   "id": "ES-CT-PA",
+   "provider": "ES-CT",
+   "lat": 42.5227,
+   "lon": 1.0267,
+   "max_z": 2818,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 72
+  },
+  {
+   "id": "ES-CT-PP",
+   "provider": "ES-CT",
+   "lat": 42.4695,
+   "lon": 1.7429,
+   "max_z": 2494,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 16
+  },
+  {
+   "id": "ES-CT-VN",
+   "provider": "ES-CT",
+   "lat": 42.2872,
+   "lon": 1.6118,
+   "max_z": 2469,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 10
+  },
+  {
+   "id": "ES-CT-TF",
+   "provider": "ES-CT",
+   "lat": 42.4216,
+   "lon": 2.1996,
+   "max_z": 2585,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 29
+  },
+  {
+   "id": "ES-CT-PR",
+   "provider": "ES-CT",
+   "lat": 42.2779,
+   "lon": 1.6982,
+   "max_z": 2315,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 33
+  },
+  {
+   "id": "ES-CT-L-04",
+   "provider": "ES-CT",
+   "lat": 42.7147,
+   "lon": 1.2779,
+   "max_z": 2737,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 16
+  },
+  {
+   "id": "ES-CT-L-01",
+   "provider": "ES-CT-L",
+   "lat": 42.7984,
+   "lon": 0.9586,
+   "max_z": 2527,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 35
+  },
+  {
+   "id": "ES-CT-L-02",
+   "provider": "ES-CT-L",
+   "lat": 42.6075,
+   "lon": 0.8313,
+   "max_z": 2640,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 3
+  },
+  {
+   "id": "ES-CT-L-03",
+   "provider": "ES-CT-L",
+   "lat": 42.6277,
+   "lon": 0.7228,
+   "max_z": 2289,
+   "elevations": [
+    2000
+   ],
+   "samples": 2
+  },
+  {
+   "id": "IT-MeteoMont-10-2",
+   "provider": "IT-MeteoMont",
+   "lat": 42.8144,
+   "lon": 13.2715,
+   "max_z": 2083,
+   "elevations": [
+    2000
+   ],
+   "samples": 72
+  },
+  {
+   "id": "IT-MeteoMont-11-1",
+   "provider": "IT-MeteoMont",
+   "lat": 42.6002,
+   "lon": 13.3945,
+   "max_z": 2207,
+   "elevations": [
+    2000
+   ],
+   "samples": 42
+  },
+  {
+   "id": "IT-MeteoMont-11-2",
+   "provider": "IT-MeteoMont",
+   "lat": 42.4562,
+   "lon": 13.4871,
+   "max_z": 2163,
+   "elevations": [
+    2000
+   ],
+   "samples": 52
+  },
+  {
+   "id": "IT-MeteoMont-11-3",
+   "provider": "IT-MeteoMont",
+   "lat": 42.1079,
+   "lon": 14.1254,
+   "max_z": 2359,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 49
+  },
+  {
+   "id": "IT-MeteoMont-11-5",
+   "provider": "IT-MeteoMont",
+   "lat": 42.1354,
+   "lon": 13.6267,
+   "max_z": 2192,
+   "elevations": [
+    2000
+   ],
+   "samples": 98
+  },
+  {
+   "id": "IT-MeteoMont-12-1",
+   "provider": "IT-MeteoMont",
+   "lat": 42.6495,
+   "lon": 13.3572,
+   "max_z": 2090,
+   "elevations": [
+    2000
+   ],
+   "samples": 65
+  },
+  {
+   "id": "IT-MeteoMont-13-3",
+   "provider": "IT-MeteoMont",
+   "lat": 39.9007,
+   "lon": 16.199,
+   "max_z": 2008,
+   "elevations": [
+    2000
+   ],
+   "samples": 238
+  },
+  {
+   "id": "IT-MeteoMont-14-1",
+   "provider": "IT-MeteoMont",
+   "lat": 37.7436,
+   "lon": 15.0149,
+   "max_z": 2701,
+   "elevations": [
+    2000,
+    2300
+   ],
+   "samples": 37
+  }
+ ],
+ "left_out": [
+  {
+   "id": "FR-64",
+   "provider": "FR",
+   "max_z": 1637.0
+  },
+  {
+   "id": "RO-2",
+   "provider": "RO",
+   "max_z": 1959.0
+  },
+  {
+   "id": "RO-7",
+   "provider": "RO",
+   "max_z": 1793.0
+  },
+  {
+   "id": "ES-NA",
+   "provider": "ES",
+   "max_z": 1857.0
+  },
+  {
+   "id": "IT-57-MC-01",
+   "provider": "IT-57",
+   "max_z": 1054.0
+  },
+  {
+   "id": "IT-57-AP-01",
+   "provider": "IT-57",
+   "max_z": 1882.0
+  },
+  {
+   "id": "IT-57-MC-02",
+   "provider": "IT-57",
+   "max_z": 1099.0
+  },
+  {
+   "id": "IT-57-PU-01",
+   "provider": "IT-57",
+   "max_z": 1277.0
+  },
+  {
+   "id": "IT-MeteoMont-07-2",
+   "provider": "IT-MeteoMont",
+   "max_z": 1351.0
+  },
+  {
+   "id": "IT-MeteoMont-08-2",
+   "provider": "IT-MeteoMont",
+   "max_z": 1810.0
+  },
+  {
+   "id": "IT-MeteoMont-08-3",
+   "provider": "IT-MeteoMont",
+   "max_z": 1348.0
+  },
+  {
+   "id": "IT-MeteoMont-09-1",
+   "provider": "IT-MeteoMont",
+   "max_z": 1723.0
+  },
+  {
+   "id": "IT-MeteoMont-09-2",
+   "provider": "IT-MeteoMont",
+   "max_z": 1377.0
+  },
+  {
+   "id": "IT-MeteoMont-09-3",
+   "provider": "IT-MeteoMont",
+   "max_z": 1670.0
+  },
+  {
+   "id": "IT-MeteoMont-10-1",
+   "provider": "IT-MeteoMont",
+   "max_z": 1312.0
+  },
+  {
+   "id": "IT-MeteoMont-11-4",
+   "provider": "IT-MeteoMont",
+   "max_z": 1954.0
+  },
+  {
+   "id": "IT-MeteoMont-11-6",
+   "provider": "IT-MeteoMont",
+   "max_z": 1944.0
+  },
+  {
+   "id": "IT-MeteoMont-11-7",
+   "provider": "IT-MeteoMont",
+   "max_z": 1768.0
+  },
+  {
+   "id": "IT-MeteoMont-12-2",
+   "provider": "IT-MeteoMont",
+   "max_z": 1927.0
+  },
+  {
+   "id": "IT-MeteoMont-13-1",
+   "provider": "IT-MeteoMont",
+   "max_z": 1636.0
+  },
+  {
+   "id": "IT-MeteoMont-13-2",
+   "provider": "IT-MeteoMont",
+   "max_z": 1986.0
+  },
+  {
+   "id": "IT-MeteoMont-14-2",
+   "provider": "IT-MeteoMont",
+   "max_z": 1655.0
+  },
+  {
+   "id": "IT-MeteoMont-14-3",
+   "provider": "IT-MeteoMont",
+   "max_z": 1705.0
+  }
+ ]
+}

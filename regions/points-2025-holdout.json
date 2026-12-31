@@ -1,0 +1,130 @@
+{
+ "season": 2025,
+ "valid_on": "2026-01-01",
+ "made": "2026-12-30",
+ "holdout": "B, docs/model-testing.md (fixed 2026-12-30)",
+ "points": [
+  {
+   "id": "ES-NA",
+   "provider": "ES",
+   "lat": 42.9602,
+   "lon": -0.7545,
+   "max_z": 1857,
+   "elevations": [
+    1800
+   ],
+   "samples": 6
+  },
+  {
+   "id": "IT-57-AP-01",
+   "provider": "IT-57",
+   "lat": 42.8133,
+   "lon": 13.2878,
+   "max_z": 1882,
+   "elevations": [
+    1800
+   ],
+   "samples": 22
+  },
+  {
+   "id": "IT-MeteoMont-08-2",
+   "provider": "IT-MeteoMont",
+   "lat": 44.1206,
+   "lon": 10.6198,
+   "max_z": 1810,
+   "elevations": [
+    1800
+   ],
+   "samples": 62
+  },
+  {
+   "id": "IT-MeteoMont-11-4",
+   "provider": "IT-MeteoMont",
+   "lat": 41.8092,
+   "lon": 13.9754,
+   "max_z": 1954,
+   "elevations": [
+    1900
+   ],
+   "samples": 91
+  },
+  {
+   "id": "IT-MeteoMont-11-6",
+   "provider": "IT-MeteoMont",
+   "lat": 41.6778,
+   "lon": 13.9662,
+   "max_z": 1944,
+   "elevations": [
+    1900
+   ],
+   "samples": 31
+  },
+  {
+   "id": "IT-MeteoMont-12-2",
+   "provider": "IT-MeteoMont",
+   "lat": 41.8323,
+   "lon": 13.3486,
+   "max_z": 1927,
+   "elevations": [
+    1900
+   ],
+   "samples": 52
+  },
+  {
+   "id": "IT-MeteoMont-13-2",
+   "provider": "IT-MeteoMont",
+   "lat": 40.13,
+   "lon": 15.8326,
+   "max_z": 1986,
+   "elevations": [
+    1900
+   ],
+   "samples": 157
+  },
+  {
+   "id": "RO-2",
+   "provider": "RO",
+   "lat": 47.1328,
+   "lon": 25.2925,
+   "max_z": 1959,
+   "elevations": [
+    1900
+   ],
+   "samples": 201
+  },
+  {
+   "id": "SI-1",
+   "provider": "SI",
+   "lat": 46.4377,
+   "lon": 14.1474,
+   "max_z": 1896,
+   "elevations": [
+    1800
+   ],
+   "samples": 12
+  },
+  {
+   "id": "SI-10",
+   "provider": "SI",
+   "lat": 46.2588,
+   "lon": 13.7648,
+   "max_z": 1958,
+   "elevations": [
+    1900
+   ],
+   "samples": 19
+  },
+  {
+   "id": "SI-4",
+   "provider": "SI",
+   "lat": 46.4113,
+   "lon": 14.7481,
+   "max_z": 1872,
+   "elevations": [
+    1800
+   ],
+   "samples": 78
+  }
+ ],
+ "left_out": []
+}
