@@ -177,6 +177,35 @@ def cmd_compare(a) -> int:
     return 0 if diff == 0 and missing == 0 and s_diff == 0 else 1
 
 
+def cmd_diff(a) -> None:
+    """The first differing data lines of one profile (DIR's copy against this PC's), and how many differ."""
+    root = ROOTS[a.kind]
+    theirs = os.path.join(a.dir, *a.file.split("/")[:2], "output", a.file.split("/")[2])
+    mine = local_file(root, a.file)
+
+    def data(path):
+        opener = lzma.open if path.endswith(".xz") else open
+        with opener(path, "rt", encoding="utf-8", errors="replace") as f:
+            seen = False
+            for ln in f:
+                if seen:
+                    yield ln.rstrip("\r\n")
+                elif ln.startswith("[DATA]"):
+                    seen = True
+
+    n = shown = 0
+    for k, (x, y) in enumerate(zip(data(theirs), data(mine))):
+        if x != y:
+            n += 1
+            if shown < a.show:
+                shown += 1
+                xs, ys = x.split(","), y.split(",")
+                cols = [j for j in range(min(len(xs), len(ys))) if xs[j] != ys[j]]
+                print(f"line {k}: code {xs[0]}; {len(cols)} of {len(xs)} values differ; first: "
+                      + "; ".join(f"{xs[j]} vs {ys[j]}" for j in cols[:4]))
+    print(f"{n} data lines differ")
+
+
 def done_here(root: str, case: str, season: int) -> bool:
     names = [v[0] for v in er.variants(season)]
     return all(os.path.exists(os.path.join(root, case, n, "done")) and
@@ -211,8 +240,10 @@ def cmd_merge(a) -> None:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("inputs", "data", "unpack", "pack", "compare", "plan", "merge"))
+    ap.add_argument("cmd", choices=("inputs", "data", "unpack", "pack", "compare", "plan", "merge", "diff"))
     ap.add_argument("dir", nargs="?")
+    ap.add_argument("file", nargs="?", help="diff: case/setup/file, as compare prints it")
+    ap.add_argument("--show", type=int, default=8)
     ap.add_argument("--kind", choices=tuple(ROOTS), default="drift")
     ap.add_argument("--season", type=int)
     ap.add_argument("--regions", nargs="*", default=[])
@@ -225,7 +256,7 @@ def main() -> int:
     if a.cmd == "compare":
         return cmd_compare(a)
     {"inputs": cmd_inputs, "data": cmd_data, "unpack": cmd_unpack, "pack": cmd_pack, "plan": cmd_plan,
-     "merge": cmd_merge}[a.cmd](a)
+     "merge": cmd_merge, "diff": cmd_diff}[a.cmd](a)
     return 0
 
 

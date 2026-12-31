@@ -1036,6 +1036,11 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 **The AVAPRO rerun on GitHub Actions (user, 2026-12-31; fixed before its proof run).** The rest of the 2021-24 rerun moves to the cloud ([workflow](../.github/workflows/eu-perslope.yml)): each job runs `eu_round.py --per-slope --archive-profiles` for its regions, so SNOWPACK, the signals with AVAPRO's flags and the archived profiles are all made on the runner; the weather caches come from the `eu-data` branch. Regions finished here are kept and never overwritten (`eu_ci.py merge`).
 - **Mini-proof first:** RO-1 2021-22 (finished here after the 00:33 restart, both setups). **Passes if** every profile and AVAPRO time series is identical to this PC's, and both signals files are equal. If not: the rerun stays on this PC and the user decides.
 
+**Mini-proof result (2026-12-31, runs 52924883267 and 52926848300): not identical, so it fails as written; the user decides.**
+- **The signals are identical:** both setups' signals files, every rule on every slope and day, AVAPRO's four flags included.
+- **The profiles differ only in the last printed digit of tiny numbers:** 64 to 565 of about 190,000 data lines per profile, all in four output columns (codes 0901-0904) holding rates around a millionth or smaller (for example 3.165463e-05 against 3.165462e-05). Snow depth, layers, temperatures, densities and grain types match. AVAPRO's time series differ only where a zero is printed as -0.000.
+- **Why:** floating-point rounding in the last digit, which depends on the processor model. GitHub's runners don't all have the same processor: the first try's ECMWF setup was identical, the second try's wasn't. So even all-cloud runs aren't guaranteed bit-identical with each other.
+
 ### Holdout C: fresh test data (proposed 2026-12-31; approved by the user the same day; nothing in it has been read)
 
 **Why:** both holdouts are spent, and every season 2021-26 of the Greece-like regions has been seen. Data is fresh only if no decision has looked at it; a new folder doesn't make seen data fresh.
