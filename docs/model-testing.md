@@ -886,6 +886,30 @@ Read:
 - **Test:** set 3, AVAPRO as shipped (AVnap, AVpap, AVdap, AVwap; `avapro_template.ini` unchanged), under the final rule (level 3+ ≥ 90 %, level 4+ ≥ 98 %, level 1 ≤ ⅔ of level 3+), pooled over 2021-24 with the Apennines included (they are no longer held out for AVAPRO); also shown per season and for the Apennines alone. Set 1 (ours, frozen) is shown beside it for comparison only. Scored once, after all four seasons finish, with no change after.
 - **Decision:** AVAPRO becomes the headline signal if it passes pooled. If it misses only rule 3 (too many level-1 alarms), the result is reported as is and the user decides (false alarms are the favoured error). If it misses rule 1 or 2, it does not replace set 1.
 
+**Result (2026-12-31, scored once; `runs/eu/avapro-test-2021-24.md`, `runs/eu/avapro-test-2021-24-apennines.md`): AVAPRO misses rule 2 (level 4+) and rule 3 (level 1), so under the fixed decision it does not replace set 1.**
+
+The run: all 169 region-seasons (44 regions × 4 seasons, less those with no bulletins), slope by slope, on GitHub Actions (run 52938933634, one job rerun as 52942728670 after a SNOWPACK download timeout) plus the 20 region-seasons this PC had finished. The control region (RO-1 2021-22) reran in the cloud with signals and all 32 profiles identical to this PC's. No region-season failed; on about 50 of them 1-8 slopes of one setup "stopped early" (SNOWPACK ended that slope's season before its end), mostly one or two Tirol-setup slopes, in a few a whole band of 8 in one setup (ES-CL, FR-41, FR-67 2023 and FR-74 2022 in ECMWF ISWR; AD-01, FR-70, FR-72, FR-73, ES-CT-PA, ES-CT-RF, IT-MeteoMont-11-2, IT-MeteoMont-14-1 2023, FR-40, FR-70 2024 in ICON-EU). A day is flagged when any setup flags it, so the other setups still cover those days.
+
+Pooled over 2021-24, Apennines included (49,700 region-setup-days); level 3+ / level 4+ / level 1 region-days flagged, %:
+
+| Set | Pooled | 2021-22 | 2022-23 | 2023-24 | 2024-25 |
+|---|---|---|---|---|---|
+| 3. AVAPRO as shipped | **93.8 / 95.2 / 72.7** (4105/4378, 394/414, 3502/4815) | 92 / 96 / 97 | 95 / 99 / 72 | 96 / 99 / 69 | 92 / 88 / 68 |
+| 1. Ours, frozen (for comparison) | 89.8 / 98.8 / 52.7 (3932/4378, 409/414, 2539/4815) | 88 / 99 / 71 | 88 / 100 / 45 | 92 / 100 / 50 ✓ | 90 / 96 / 60 |
+
+The three rules for AVAPRO:
+1. **Level 3+ ≥ 90 %: passes** (93.8 %; it catches 173 more level-3+ region-days than set 1).
+2. **Level 4+ ≥ 98 %: misses** (95.2 %: 20 of 414 level-4+ region-days not flagged, against 5 for set 1). Most of the gap is 2024-25 (88 %).
+3. **Level-1 rate ≤ ⅔ of the level-3+ rate: misses** (72.7 % against ⅔ × 93.8 = 62.5 %).
+
+Apennines alone (6,088 region-setup-days; 2021-22 has no Apennine level-3+ days; only 6 level-4+ days): AVAPRO 87.9 / 100 / 61.5, set 1 81.1 / 100 / 42.2. AVAPRO's Apennine seasons swing widely: 100 % of level-3+ days in 2022-23, 46 % in 2023-24, 82 % in 2024-25.
+
+Read:
+- **AVAPRO catches more of the level-3+ days than ours, but misses more of the level-4+ days.** For the user's principle (a missed dangerous day is the worst error), rule 2 is the one that counts most, and set 1 holds it better (98.8 against 95.2 %). AVAPRO's extra catches at level 3 come with many more level-1 alarms (73 against 53 %).
+- **Neither set passes pooled.** Set 1 misses rule 1 narrowly (89.8 against 90 %) and passes the other two; it passes all three only in 2023-24.
+- **AVAPRO's 2023-24 Apennine score (46 %) is not explained here.** It could be real or a run artefact (several ICON-EU Apennine bands stopped early that season, but the ECMWF setups cover the same days). It is reported as it is; checking it would be a look at seen data and must not change this result.
+- By the rule fixed before the run, AVAPRO does not replace set 1 as the headline signal. The model choice stays with the user.
+
 ### AVAPRO on the Greek season 2025-26 (fixed 2026-12-30, user, before it is computed)
 
 **Why:** a check of how AVAPRO behaves on the Greek ranges, not a pass / fail test: the Greek labels are weak (national bulletins, few and generic, already used in tests 6-7c) and the tester reports are mock data.
