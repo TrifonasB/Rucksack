@@ -127,7 +127,8 @@ function reliefLayers(lang) {
     { ...R, id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': C.water } },
     { ...R, id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 9,
       paint: { 'line-color': C.waterLine, 'line-width': lineWidth([9, 0.5, 15, 2]) } },
-    { ...R, id: 'contours', type: 'line', source: 'contours', 'source-layer': 'contours',
+    // From zoom 10, where the thresholds start: below it the source is not asked for tiles at all
+    { ...R, id: 'contours', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 10,
       paint: {
         'line-color': C.contour,
         'line-opacity': ['interpolate', ['linear'], ['zoom'], 10, ['match', ['get', 'level'], 1, 0.26, 0.13], 13, ['match', ['get', 'level'], 1, 0.42, 0.22]],
@@ -261,7 +262,8 @@ function buildStyle(lang) {
     // A coarser surface that weak phones start with in 3D (see setMap3d)
     'terrain-light': { type: 'raster-dem', encoding: 'terrarium', tiles: [dem.sharedDemProtocolUrl], tileSize: 512, maxzoom: 10 },
     contours: {
-      type: 'vector', maxzoom: 15,
+      // To zoom 14, the last threshold; closer in its lines are drawn larger, not computed again
+      type: 'vector', minzoom: 10, maxzoom: 14,
       tiles: [dem.contourProtocolUrl({
         // zoom: [minor, major] in metres; none below zoom 10
         thresholds: { 10: [100, 500], 11: [50, 250], 12: [20, 100], 14: [10, 50] },
