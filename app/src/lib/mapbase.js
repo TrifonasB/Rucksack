@@ -36,13 +36,15 @@ function setupProtocols() {
 }
 
 // "Night" (author, 2026-12-30: a dark map, the terrain light, the snow strong): a blue-black land with
-// faint relief, darker sea, light text; the white is kept for the snow (the `snow` layer), colour for the
+// faint relief, a blue sea, light text; the white is kept for the snow (the `snow` layer), colour for the
 // ranges, overlays and pins.
 const C = {
   land: '#18222c', // under the elevation tint; the land colour where no elevation tile has loaded yet
   // Faint tints over the elevation tint: forest a touch greener, towns a touch lighter
   wood: '#22322a', grass: '#202a24', rock: '#2e3842', ice: '#e8f2fa', urban: '#2b333b',
-  water: '#0b131b', waterLine: '#1e3346', waterText: '#6d8aa3', // the sea darker than the land, so the coast reads
+  // The sea and lakes blue (author, 2026-12-31: "make the water blue to have more contrast with land"),
+  // dark enough that the snow and the danger colours stay the strongest
+  water: '#15406a', waterLine: '#2f6fa6', waterText: '#9cc3e4',
   road: '#56616c', roadCase: '#2a333c', minor: '#3a444e', track: '#6a604f', path: '#86715a',
   border: '#69717b', text: '#d7dee4', textSoft: '#9fadb8', halo: 'rgba(12,20,28,0.9)',
   contour: '#9fb3c4', peak: '#c7d2db', building: '#27313a', buildingLine: '#323d47',
