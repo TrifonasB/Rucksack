@@ -1,22 +1,29 @@
-# Rucksack — European phase: packing and comparing SNOWPACK output run on GitHub Actions.
+# Rucksack — European phase: packing, comparing and planning model runs on GitHub Actions.
 # Copyright (C) 2026 the Rucksack contributors
 #
 # This program is free software: you can redistribute it and/or modify it under the terms of
 # the GNU Affero General Public License as published by the Free Software Foundation, either
 # version 3 of the License, or (at your option) any later version. See LICENSE.
 """
-GitHub Actions runs only SNOWPACK (eu_drift.py --no-finish); signals, drift surplus and scoring stay on
-this PC. Results from two machines may be mixed only if they are identical (user, 2026-12-31: a test run
-first), so every profile is identified by a hash of its [DATA] section (the header can name the machine).
+GitHub Actions runs the model; results from two machines may be mixed only if they are identical
+(user, 2026-12-31: a test run first). Every profile is identified by a hash of its [DATA] section (the
+header can name the machine); signals.json files are compared as data.
 
-  inputs   --season S --regions A B [--points F]   copy the weather caches and points file the runs need
-                                                   into ci/eu-input/ (committed, so the runner has them)
-  unpack                                           runner: put ci/eu-input/ back under runs/eu/
-  pack     --season S --regions A B [--out DIR]    runner: xz the drift profiles, keep done/resets files,
-                                                   write manifest.json (profile -> hash of its data)
-  compare  DIR --season S --regions A B           here: hash this PC's profiles and compare with DIR
+Two kinds of run:  drift     trial/eu_drift.py --no-finish   -> runs/eu/model-drift
+                   perslope  trial/eu_round.py --per-slope   -> runs/eu/model-perslope (AVAPRO rerun:
+                             SNOWPACK, signals with AVAPRO's flags, archived profiles; all on the runner)
 
-Usage:  .venv/Scripts/python trial/eu_ci.py compare ci-out --season 2025 --regions SI-3
+  inputs   --season S --regions A B [--points F]   copy those regions' weather caches and points file into
+                                                   ci/eu-input/ (committed; small jobs)
+  data     --dest DIR                              copy the whole weather cache and the points files into
+                                                   DIR (the eu-data branch; big jobs)
+  unpack   [--src DIR]                             runner: put the inputs under runs/eu/ (default ci/eu-input)
+  pack     --kind K --season S --regions A B       runner: collect the results, write manifest.json
+  compare  DIR --kind K                            here: compare DIR's results with this PC's
+  plan     --kind perslope --season S --jobs N     here: regions not yet done here, split into N jobs (JSON)
+  merge    DIR --kind K                            here: move downloaded results in (never over finished ones)
+
+Usage:  .venv/Scripts/python trial/eu_ci.py compare ci-out --kind perslope
 """
 
 import argparse
@@ -30,12 +37,12 @@ import sys
 
 import eu_round as er
 
-DRIFT = os.path.join(er.EU, "model-drift")
+ROOTS = {"drift": os.path.join(er.EU, "model-drift"), "perslope": os.path.join(er.EU, "model-perslope")}
 INPUT = os.path.join(er.ROOT, "ci", "eu-input")
 
 
 def data_hash(path: str) -> tuple[str, int]:
-    """sha256 of the lines after [DATA], and their count; reads .pro or .pro.xz."""
+    """sha256 of the lines after [DATA], and their count; reads .pro, .smet or their .xz."""
     opener = lzma.open if path.endswith(".xz") else open
     h, n, seen = hashlib.sha256(), 0, False
     with opener(path, "rt", encoding="utf-8", errors="replace") as f:
@@ -51,7 +58,7 @@ def data_hash(path: str) -> tuple[str, int]:
 def regions(a) -> list:
     if a.points:
         os.environ["RUCKSACK_EU_POINTS"] = a.points
-    return [p for p in er.points(a.season) if p["id"] in a.regions]
+    return [p for p in er.points(a.season) if not a.regions or p["id"] in a.regions]
 
 
 def cmd_inputs(a) -> None:
@@ -67,30 +74,52 @@ def cmd_inputs(a) -> None:
     print(f"{n} cache files and {name} in {INPUT}")
 
 
-def cmd_unpack(_a) -> None:
+def cmd_data(a) -> None:
+    n = 0
+    for sub, pattern in (("cache", "*.json"), ("regions", "points-*.json")):
+        os.makedirs(os.path.join(a.dest, sub), exist_ok=True)
+        for path in glob.glob(os.path.join(er.EU, sub, pattern)):
+            shutil.copy2(path, os.path.join(a.dest, sub, os.path.basename(path)))
+            n += 1
+    print(f"{n} files in {a.dest}")
+
+
+def cmd_unpack(a) -> None:
+    src = a.src or INPUT
+    n = 0
     for sub in ("cache", "regions"):
         dst = os.path.join(er.EU, sub)
         os.makedirs(dst, exist_ok=True)
-        for path in glob.glob(os.path.join(INPUT, sub, "*")):
+        for path in glob.glob(os.path.join(src, sub, "*")):
             shutil.copy2(path, os.path.join(dst, os.path.basename(path)))
-    print("inputs in place")
+            n += 1
+    print(f"{n} input files in place")
 
 
 def cmd_pack(a) -> None:
-    man = {}
+    root, man = ROOTS[a.kind], {}
     for p in regions(a):
         case = f"{p['id']}-{a.season}"
-        for setup_dir in glob.glob(os.path.join(DRIFT, case, "*")):
+        for setup_dir in glob.glob(os.path.join(root, case, "*")):
             name = os.path.basename(setup_dir)
             dst = os.path.join(a.out, case, name)
-            os.makedirs(dst, exist_ok=True)
-            for pro in glob.glob(os.path.join(setup_dir, "output", "*.pro")):
-                rel = f"{case}/{name}/{os.path.basename(pro)}"
-                man[rel] = data_hash(pro)
-                with open(pro, "rb") as src, lzma.open(os.path.join(dst, os.path.basename(pro) + ".xz"), "wb",
-                                                     preset=6) as out:
-                    shutil.copyfileobj(src, out)
-            for f in glob.glob(os.path.join(setup_dir, "runs", "*", "*")):
+            os.makedirs(os.path.join(dst, "output"), exist_ok=True)
+            if os.path.exists(os.path.join(setup_dir, "done")):
+                shutil.copy2(os.path.join(setup_dir, "done"), os.path.join(dst, "done"))
+            for f in glob.glob(os.path.join(setup_dir, "output", "*")):
+                base = os.path.basename(f)
+                rel = f"{case}/{name}/{base}"
+                if base.endswith(".pro") or base.endswith(".smet"):  # drift: raw profiles, xz them here
+                    man[rel + ".xz"] = data_hash(f)
+                    with open(f, "rb") as src, lzma.open(os.path.join(dst, "output", base + ".xz"), "wb",
+                                                       preset=6) as out:
+                        shutil.copyfileobj(src, out)
+                elif base.endswith(".pro.xz") or base.endswith(".smet.xz"):  # perslope: archived already
+                    man[rel] = data_hash(f)
+                    shutil.copy2(f, os.path.join(dst, "output", base))
+                elif base in ("signals.json", "drift.json") or (base.startswith("snowpack") and base.endswith(".log")):
+                    shutil.copy2(f, os.path.join(dst, "output", base))
+            for f in glob.glob(os.path.join(setup_dir, "runs", "*", "*")):  # drift runner's logs
                 if os.path.basename(f) in ("done", "resets.json", "snowpack.log"):
                     run = os.path.basename(os.path.dirname(f))
                     os.makedirs(os.path.join(dst, "runs", run), exist_ok=True)
@@ -100,15 +129,23 @@ def cmd_pack(a) -> None:
     print(f"{len(man)} profiles packed in {a.out}")
 
 
+def local_file(root: str, rel: str) -> str | None:
+    case, name, base = rel.split("/")
+    path = os.path.join(root, case, name, "output", base)
+    if os.path.exists(path):
+        return path
+    raw = path[:-3] if path.endswith(".xz") else path
+    return raw if os.path.exists(raw) else None
+
+
 def cmd_compare(a) -> int:
+    root = ROOTS[a.kind]
     with open(os.path.join(a.dir, "manifest.json"), encoding="utf-8") as f:
         theirs = json.load(f)
     same = diff = missing = 0
     for rel, (h, n) in sorted(theirs.items()):
-        case, name, pro = rel.split("/")
-        mine = os.path.join(DRIFT, case, name, "output", pro)
-        mine = mine if os.path.exists(mine) else mine + ".xz"
-        if not os.path.exists(mine):
+        mine = local_file(root, rel)
+        if mine is None:
             print(f"{rel}: not on this PC")
             missing += 1
             continue
@@ -118,23 +155,77 @@ def cmd_compare(a) -> int:
         else:
             diff += 1
             print(f"{rel}: DIFFERENT ({n} data lines there, {n2} here)")
-    print(f"identical {same}, different {diff}, not on this PC {missing}, of {len(theirs)}")
-    return 0 if diff == 0 and missing == 0 else 1
+    print(f"profiles: identical {same}, different {diff}, not on this PC {missing}, of {len(theirs)}")
+    s_same = s_diff = 0
+    for path in glob.glob(os.path.join(a.dir, "*", "*", "output", "signals.json")):
+        case, name = path.replace("\\", "/").split("/")[-4:-2]
+        mine = os.path.join(root, case, name, "output", "signals.json")
+        if not os.path.exists(mine):
+            continue
+        with open(path, encoding="utf-8") as f1, open(mine, encoding="utf-8") as f2:
+            x, y = json.load(f1), json.load(f2)
+        if x == y:
+            s_same += 1
+        else:
+            s_diff += 1
+            keys = sorted({k for sid in set(x) | set(y) for d in set(x.get(sid, {})) | set(y.get(sid, {}))
+                           for k in set((x.get(sid, {}).get(d) or {})) | set((y.get(sid, {}).get(d) or {}))
+                           if (x.get(sid, {}).get(d) or {}).get(k) != (y.get(sid, {}).get(d) or {}).get(k)})
+            print(f"{case}/{name}/signals.json: DIFFERENT in {', '.join(keys[:12])}")
+    if s_same or s_diff:
+        print(f"signals: identical {s_same}, different {s_diff}")
+    return 0 if diff == 0 and missing == 0 and s_diff == 0 else 1
+
+
+def done_here(root: str, case: str, season: int) -> bool:
+    names = [v[0] for v in er.variants(season)]
+    return all(os.path.exists(os.path.join(root, case, n, "done")) and
+               os.path.exists(os.path.join(root, case, n, "output", "signals.json")) for n in names)
+
+
+def cmd_plan(a) -> None:
+    root = ROOTS[a.kind]
+    todo = [p["id"] for p in regions(a) if not done_here(root, f"{p['id']}-{a.season}", a.season)]
+    jobs = [" ".join(todo[k::a.jobs]) for k in range(min(a.jobs, len(todo)))]
+    print(json.dumps(jobs))
+    print(f"{len(todo)} regions to run in {len(jobs)} jobs", file=sys.stderr)
+
+
+def cmd_merge(a) -> None:
+    root, moved, kept = ROOTS[a.kind], 0, 0
+    for setup_dir in glob.glob(os.path.join(a.dir, "*", "*")):
+        if not os.path.isdir(setup_dir):
+            continue
+        case, name = setup_dir.replace("\\", "/").split("/")[-2:]
+        dst = os.path.join(root, case, name)
+        if os.path.exists(os.path.join(dst, "done")) and os.path.exists(os.path.join(dst, "output", "signals.json")):
+            kept += 1
+            continue  # finished here already: never overwritten
+        shutil.rmtree(dst, ignore_errors=True)  # a half-finished local attempt
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.move(setup_dir, dst)
+        moved += 1
+    print(f"merged {moved} region-setups into {root}; {kept} already finished here, left as they were")
 
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("inputs", "unpack", "pack", "compare"))
+    ap.add_argument("cmd", choices=("inputs", "data", "unpack", "pack", "compare", "plan", "merge"))
     ap.add_argument("dir", nargs="?")
+    ap.add_argument("--kind", choices=tuple(ROOTS), default="drift")
     ap.add_argument("--season", type=int)
     ap.add_argument("--regions", nargs="*", default=[])
     ap.add_argument("--points")
     ap.add_argument("--out", default="ci-out")
+    ap.add_argument("--dest")
+    ap.add_argument("--src")
+    ap.add_argument("--jobs", type=int, default=20)
     a = ap.parse_args()
     if a.cmd == "compare":
         return cmd_compare(a)
-    {"inputs": cmd_inputs, "unpack": cmd_unpack, "pack": cmd_pack}[a.cmd](a)
+    {"inputs": cmd_inputs, "data": cmd_data, "unpack": cmd_unpack, "pack": cmd_pack, "plan": cmd_plan,
+     "merge": cmd_merge}[a.cmd](a)
     return 0
 
 

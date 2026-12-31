@@ -63,7 +63,7 @@ ALL_VARIANTS = {v[0]: v for v in asg.VARIANTS}
 ICON_FROM = 2023  # first full ICON-EU season in Open-Meteo (archive check, 2026-12-10)
 TRACE, WET, LOAD_CM, EARLY_D, FRESH_D, DEEP_CM, WARM_K = 0.1, 1.0, 10.0, 3.0, 5.0, 10.0, 3.0
 NEW = ("M1d", "M3a", "M3b", "M3c", "M7a")
-MIN_FREE_GB = 40  # the runner starts no new region with less free disk than this
+MIN_FREE_GB = float(os.environ.get("RUCKSACK_MIN_FREE_GB", 40))  # no new region with less free disk (GitHub Actions: 5)
 MIN_FREE_RAM_GB = 4.0  # adaptive workers: no new region below this much free memory (2026-12-30)
 
 
@@ -525,6 +525,7 @@ def main() -> int:
     ap.add_argument("--signals-only", action="store_true")
     ap.add_argument("--keep-profiles", action="store_true", help="keep the hourly .pro/.haz files")
     ap.add_argument("--region", help="one region id (a check run)")
+    ap.add_argument("--regions", nargs="*", help="these region ids only (a GitHub Actions job)")
     ap.add_argument("--per-slope", action="store_true", help="run each slope as its own SNOWPACK process")
     ap.add_argument("--archive-profiles", action="store_true",
                     help="keep the profiles gzip-compressed (.pro.gz) instead of deleting them")
@@ -537,7 +538,8 @@ def main() -> int:
         os.environ["RUCKSACK_EU_MODEL"] = os.path.abspath(a.model_dir)
     if a.points:
         os.environ["RUCKSACK_EU_POINTS"] = a.points
-    pts = [p for p in points(a.season) if a.region is None or p["id"] == a.region]
+    pts = [p for p in points(a.season) if (a.region is None or p["id"] == a.region)
+           and (not a.regions or p["id"] in a.regions)]
     for p in pts:  # weather first, one request at a time (the free API's limits)
         for _n, model, *_r in variants(a.season):
             for z in p["elevations"]:
