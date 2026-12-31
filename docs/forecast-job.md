@@ -87,6 +87,12 @@ Written 2026-12-30, for D-29. Two decisions are the author's (section 1); the re
     bulletins are general notes on the whole country: few, with no per-range detail. So they are a
     rough check only. `bulletin_level` is optional, for the odd day a bulletin is specific to a range;
     the job never overwrites it.
+  - **Model vs field** (app `#/scorecard`, reviewers' menu; `app/src/lib/scorecard.js`, 2026-12-31):
+    these rows over 7 days, 30 days or since the live start (2 Jan 2027), per lead: the level against
+    the experts' median, the quiet days (1 or no rating) with signs of instability or avalanches, the
+    problems on both sides; and every published pit beside its model point: snow depth (model minus
+    pit), key layers, a persistent weak layer at 18–94 cm on both sides, the pit's test signs against
+    the model's weak layer. Counts only; rule changes stay the author's, through a test.
 
 Not yet done: the restart test of section 4.
 

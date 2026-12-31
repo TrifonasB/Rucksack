@@ -20,6 +20,7 @@ import ModelSnowpack from './views/ModelSnowpack.vue'
 import MountainWeather from './views/MountainWeather.vue'
 import WhyLevel from './views/WhyLevel.vue'
 import Guide from './views/Guide.vue'
+import Scorecard from './views/Scorecard.vue'
 
 const router = createRouter({
   history: createWebHashHistory(), // GitHub Pages has no server-side routing
@@ -32,6 +33,7 @@ const router = createRouter({
     { path: '/account', component: Account },
     { path: '/observer/:nickname', component: ObserverView, props: true },
     { path: '/review', component: Review },
+    { path: '/scorecard', component: Scorecard }, // model vs field (reviewers' menu)
     { path: '/consent', component: Consent },
     { path: '/credits', component: Credits },
     { path: '/rules', component: Rules },

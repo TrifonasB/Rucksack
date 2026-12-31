@@ -316,6 +316,7 @@ const T = {
   lgBlur: ['Κατά προσέγγιση θέση', 'Approximate location'],
   lgPois: ['Σημεία ενδιαφέροντος', 'Points of interest'],
   lgFlat: ['Ήπιο έδαφος', 'Gentle ground'],
+  scorecard: ['Μοντέλο και πεδίο', 'Model vs field'],
   // The snowline seen, in an Observations report (migration 0020)
   snowlineObs: ['Όριο χιονιού στο έδαφος', 'Snowline on the ground'],
   snowlineHelp: ['Το υψόμετρο από όπου αρχίζει το χιόνι στο έδαφος. Γράψτε το, ή πατήστε όταν βρίσκεστε στο όριο.',

@@ -1013,6 +1013,9 @@ async function newReport() {
         <router-link v-if="isReviewer" to="/review" class="drawer-item">
           <Icon name="review" /><span>{{ t('review') }}</span>
         </router-link>
+        <router-link v-if="isReviewer" to="/scorecard" class="drawer-item">
+          <Icon name="target" /><span>{{ t('scorecard') }}</span>
+        </router-link>
       </div>
 
       <div class="drawer-foot">
