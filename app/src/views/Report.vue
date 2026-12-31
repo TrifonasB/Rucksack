@@ -3,7 +3,7 @@
      Copyright (C) 2026 the Rucksack contributors. AGPL-3.0-or-later, see LICENSE. -->
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import ReportMeta from '../components/ReportMeta.vue'
 import MediaBar from '../components/MediaBar.vue'
 import ConditionsForm from '../components/ConditionsForm.vue'
@@ -14,7 +14,7 @@ import Icon from '../components/Icon.vue'
 import ReportCheck from '../components/ReportCheck.vue'
 import { checkReport, draftAsRow } from '../lib/checks.js'
 import { upgradeDraft } from '../lib/report.js'
-import { deleteDraft, loadDraft, newDraft, saveDraft } from '../lib/drafts.js'
+import { deleteDraft, hasContent, loadDraft, newDraft, saveDraft } from '../lib/drafts.js'
 import { submitDraft } from '../lib/submit.js'
 import { pendingMedia, uploadMedia } from '../lib/media.js'
 import { terrainAt } from '../lib/terrain.js'
@@ -42,8 +42,8 @@ watch(() => props.id, () => { message.value = null; confirmDelete.value = false;
 async function load() {
   const d = await loadDraft(props.id)
   if (!d) return router.replace('/')
-  // Drafts saved by an earlier version lack the newer fields.
-  draft.value = { ...newDraft(), ...d, pit: { ...newDraft().pit, ...(d.pit || {}) } }
+  // Drafts saved by an earlier version lack the newer fields (and were all kept: they were in the list)
+  draft.value = { ...newDraft(), kept: true, ...d, pit: { ...newDraft().pit, ...(d.pit || {}) } }
   if (!draft.value.report || draft.value.report === 'quick') draft.value.report = 'conditions'
   upgradeDraft(draft.value) // older drafts: today's choices and avalanche shape (local copy only)
   // The place name moved from the snow profile to the report (O-43)
@@ -67,7 +67,30 @@ async function observeHere() {
   router.push(`/report/${nd.id}`)
 }
 
-watch(draft, (d) => { if (d) saveDraft(d) }, { deep: true })
+watch(draft, (d) => { if (d && !leaving) saveDraft(d) }, { deep: true })
+
+// Leaving a report that was never saved for later or sent (author, 2026-12-31: "just browsing the app
+// shouldn't create drafts"): with nothing entered it is dropped; otherwise ask, in the page.
+let leaving = false
+const leaveTo = ref(null)
+onBeforeRouteLeave(async (to) => {
+  const d = draft.value
+  if (leaving || !d || sent.value || d.kept) return true
+  if (!hasContent(d)) { leaving = true; await deleteDraft(d); return true }
+  leaveTo.value = to.fullPath
+  return false
+})
+async function keepAndLeave() {
+  draft.value.kept = true
+  await saveDraft(draft.value)
+  leaving = true
+  router.push(leaveTo.value)
+}
+async function discardAndLeave() {
+  leaving = true
+  await deleteDraft(draft.value)
+  router.push(leaveTo.value)
+}
 
 // Elevation, slope and aspect follow the position (O-15), a moment after it stops moving.
 function onMoved() {
@@ -120,6 +143,7 @@ function setReport(kind) {
 
 async function send() {
   message.value = null
+  draft.value.kept = true // tapped Send: it is the observer's now, sent or not (sign-in, consent, no signal)
   if (!session.value) { message.value = { kind: 'err', text: t('needSignIn') }; return }
   if (needsConsent.value) { router.push('/consent'); return }
   if (!draft.value.location) { message.value = { kind: 'err', text: t('needLocation') }; return }
@@ -166,9 +190,16 @@ async function upload() {
 function leave() {
   router.replace(window.history.state?.back === '/drafts' ? '/drafts' : '/')
 }
+// "Save for later": now it is a draft
+async function saveForLater() {
+  draft.value.kept = true
+  await saveDraft(draft.value)
+  leave()
+}
 
 async function remove() {
   if (!confirmDelete.value) { confirmDelete.value = true; return }
+  leaving = true
   await deleteDraft(draft.value)
   leave()
 }
@@ -239,10 +270,29 @@ async function remove() {
       <button v-if="sent && draft.report === 'pit'" class="btn-sm primary r-send" @click="observeHere">
         <Icon name="plus" size="16" />{{ t('observeHere') }}</button>
       <div class="r-actions-row">
-        <button v-if="!sent" class="btn-sm" @click="leave"><Icon name="drafts" size="16" />{{ t('finishLater') }}</button>
+        <button v-if="!sent" class="btn-sm" @click="saveForLater"><Icon name="drafts" size="16" />{{ t('finishLater') }}</button>
         <button :class="['btn-sm', 'danger', { armed: confirmDelete }]" @click="remove">
           <Icon name="trash" size="16" />{{ confirmDelete ? t('confirmDelete') : t('deleteDraft') }}</button>
       </div>
     </div>
+
+    <!-- Leaving an unsaved report with something in it -->
+    <div v-if="leaveTo" class="r-leave" role="dialog" aria-modal="true" :aria-label="t('leaveTitle')" @click.self="leaveTo = null">
+      <div class="r-leave-card">
+        <p class="r-leave-title">{{ t('leaveTitle') }}</p>
+        <p class="fine">{{ t('leaveText') }}</p>
+        <button class="btn-sm primary" @click="keepAndLeave"><Icon name="drafts" size="16" />{{ t('finishLater') }}</button>
+        <button class="btn-sm danger" @click="discardAndLeave"><Icon name="trash" size="16" />{{ t('leaveDiscard') }}</button>
+        <button class="btn-sm" @click="leaveTo = null">{{ t('leaveStay') }}</button>
+      </div>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.r-leave { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
+.r-leave-card { width: 100%; max-width: 420px; background: var(--card, #16222d); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.r-leave-card .btn-sm { min-height: 48px; justify-content: center; }
+.r-leave-title { margin: 0; font-weight: 700; font-size: var(--fs-lg); }
+.r-leave-card .fine { margin: 0 0 4px; }
+</style>

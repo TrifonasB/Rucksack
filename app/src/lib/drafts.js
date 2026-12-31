@@ -34,7 +34,25 @@ export function newDraft() {
     override: {}, // values the observer corrected
     status: 'draft', // 'draft' | 'submitted'
     submittedAt: null,
+    // Kept by "Save for later" or "Send" (author, 2026-12-31: "just browsing the app shouldn't create
+    // drafts"). Until then the report is still saved as you go, so a closed app loses nothing, but it
+    // stays out of the drafts list unless something was entered (hasContent).
+    kept: false,
   }
+}
+
+const filled = (o) => Object.entries(o || {}).some(([k, v]) => k !== 'fromForecast' && v != null && v !== '' && !(Array.isArray(v) && !v.length))
+/** Whether the observer entered anything: what the app fills in itself (the GPS position, the terrain,
+ *  the forecast's weather, the report type and mode) does not count. */
+export function hasContent(d) {
+  const w = d.weather || {}
+  const own = Object.entries(w).some(([k, v]) => k !== 'fromForecast' && v != null && v !== '' && !(w.fromForecast || []).includes(k))
+  const p = d.pit || {}
+  return own || d.avalanches?.length > 0 || d.noAvalanches != null || filled(d.assessment) || filled(d.penetration)
+    || p.hs != null || p.deep || p.layers?.length > 0 || p.tests?.length > 0 || p.temps?.length > 0
+    || d.media?.length > 0 || d.signs?.length > 0 || d.newSnowCm != null || d.surface?.length > 0
+    || d.windTransport != null || !!d.notes?.trim() || !!d.siteName || filled(d.override)
+    || d.location?.source === 'map'
 }
 
 export async function saveDraft(d) {
@@ -46,14 +64,19 @@ export async function loadDraft(id) {
   return (await get(id, draftStore)) || null
 }
 
+// The drafts list: kept reports, and unsaved ones with something entered (the app was closed before
+// "Save for later"). Reports opened and left empty are removed here, also those from before `kept`
+// (every tap on New report made one).
 export async function listDrafts() {
   const ids = await keys(draftStore)
-  const all = await Promise.all(ids.map((id) => get(id, draftStore)))
-  return all.filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const all = (await Promise.all(ids.map((id) => get(id, draftStore)))).filter(Boolean)
+  const empty = all.filter((d) => d.status !== 'submitted' && d.kept !== true && !hasContent(d))
+  await Promise.all(empty.map(deleteDraft))
+  return all.filter((d) => !empty.includes(d)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
 export async function deleteDraft(d) {
-  await Promise.all(d.media.map((m) => del(m.id, blobStore)))
+  await Promise.all((d.media || []).map((m) => del(m.id, blobStore)))
   await del(d.id, draftStore)
 }
 
