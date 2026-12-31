@@ -562,7 +562,7 @@ onMounted(async () => {
     drawRanges()
     // The snow on the Relief map, for everyone (migration 0015: public); none loaded, the map stays bare
     // (the danger is drawn only on the snow, so it is repainted once the snow is known)
-    loadSnow(map, supabase).then((ok) => { snowOn.value = ok; if (ok) { drawForecast(); if (ov.value.avalanche) applyOverlays() } }).catch((e) => console.warn('snow', e.message))
+    loadSnow(map, supabase).then((row) => { snowRow.value = row; snowOn.value = !!row; if (row) { drawForecast(); if (ov.value.avalanche) applyOverlays() } }).catch((e) => console.warn('snow', e.message))
     load()
     if (is3d.value) setMap3d(map, true, { tilt: 0 }) // all of Greece in view: flat until zoomed in
   })
@@ -589,6 +589,18 @@ function when(iso) {
 
 // The legend (components/MapLegend.vue): a section for each thing the map draws now
 const snowOn = ref(false)
+// The range sheet's snowline note (author, 2026-12-31: "the snowline elevation and when it was updated"):
+// the range's line from the snowline row (the satellite's, corrected by the model), and when it was written
+const snowRow = ref(null)
+function snowNote(f) {
+  const r = snowRow.value?.ranges?.[f?.properties?.id]
+  if (!r) return null
+  const when = new Date(snowRow.value.issued_at).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
+    { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Athens' })
+  const src = r.model != null && r.sat != null ? t('snowSrcBoth') : r.model != null ? t('snowSrcModel') : r.sat != null ? t('snowSrcSat') : null
+  const line = r.m == null ? t('snowNone') : `${t('snowLineNote')} ≈ ${fmtM(Math.round(r.m / 50) * 50)}`
+  return `${line}${src ? ` (${src})` : ''} · ${t('snowUpdated')} ${when}`
+}
 const poiKinds = ref([]) // the kinds of point of interest in view
 function updatePoiKinds() {
   if (!map || map.getZoom() < 11) { if (poiKinds.value.length) poiKinds.value = []; return }
@@ -874,6 +886,7 @@ async function newReport() {
         <div class="drawer-title" @click="rangeOpen = !rangeOpen">
           <h1>{{ rangeName(range, lang) }}</h1>
           <p v-if="rangeOpen" class="hint">{{ t('summit') }} {{ range.properties.summit_m }} m</p>
+          <p v-if="rangeOpen && snowNote(range)" class="hint snow-note"><Icon name="snow" size="13" />{{ snowNote(range) }}</p>
         </div>
         <button class="icon-btn" :aria-label="t('close')" @click="closeRange"><Icon name="close" /></button>
       </div>

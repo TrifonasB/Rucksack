@@ -164,6 +164,8 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .drawer-pull .sheet-grab { display: block; background: var(--muted); opacity: .6; }
 .drawer-title { flex: 1; min-width: 0; padding-top: 18px; cursor: pointer; }
 .drawer-title h1 { margin: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drawer-title .snow-note { display: flex; align-items: flex-start; gap: 5px; margin-top: 2px; }
+.drawer-title .snow-note .icon { flex: none; margin-top: 2px; }
 .drawer-top .icon-btn { margin-top: 14px; position: relative; }
 /* The range under the view, while no panel is open: above the + New report button */
 .here-chip { position: absolute; z-index: 1000; left: 50%; transform: translateX(-50%); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 56px);

@@ -62,15 +62,17 @@ let paintVersion = 0
 function repaintTerrain(map, id = 'snow') {
   map.getSource(id)?.setTiles((id === 'glow' ? GLOW_TILES : SNOW_TILES)(++paintVersion))
 }
-/** Load the latest snowline map (today's, or the day before's) and paint it; false when none. */
+/** Load the latest snowline map (today's, or the day before's) and paint it. Returns the row (day,
+ *  issued_at, ranges: { id: { m, model, sat, conf } } for the range sheet's note), or null when none. */
 export async function loadSnow(map, supabase) {
   const since = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)
-  const { data, error } = await supabase.from('snowlines').select('day, grid').gte('day', since)
+  const { data, error } = await supabase.from('snowlines').select('day, issued_at, grid, ranges').gte('day', since)
     .order('day', { ascending: false }).limit(1)
-  if (error || !data?.length) return false
+  if (error || !data?.length) return null
   setSnowGrid(data[0].grid)
   repaintTerrain(map)
-  return true
+  const { grid, ...row } = data[0]
+  return row
 }
 /** The ranges' glow on the Relief map: `features` the ranges (once loaded), `on` the highlight switch. */
 export function setRangeGlow(map, features, on) {

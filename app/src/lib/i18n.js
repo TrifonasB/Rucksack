@@ -316,6 +316,10 @@ const T = {
   lgBlur: ['Κατά προσέγγιση θέση', 'Approximate location'],
   lgPois: ['Σημεία ενδιαφέροντος', 'Points of interest'],
   lgFlat: ['Ήπιο έδαφος', 'Gentle ground'],
+  // The range sheet's snowline note (snowlines.ranges)
+  snowLineNote: ['Όριο χιονιού', 'Snowline'], snowUpdated: ['ενημέρωση', 'updated'],
+  snowNone: ['Χωρίς χιόνι στον δορυφόρο και στο μοντέλο', 'No snow seen by the satellite or the model'],
+  snowSrcBoth: ['δορυφόρος και μοντέλο', 'satellite and model'], snowSrcSat: ['δορυφόρος', 'satellite'], snowSrcModel: ['μοντέλο', 'model'],
   any: ['Όλα', 'Any'],
   allAspects: ['όλοι οι προσανατολισμοί', 'all aspects'],
   showLabels: ['Ονόματα οροσειρών', 'Range names'],
