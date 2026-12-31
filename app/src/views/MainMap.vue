@@ -4,11 +4,12 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, elevationAt, featureBounds, gpsElement, initialBase, maplibregl,
+  BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, elevationAt, featureBounds, gpsElement, hasInstability, initialBase, maplibregl,
   orbiting, pinElement, rememberBase, setBase as showBase, loadSnow, setMap3d, setRangeGlow, setMapLang, startOrbit, stopOrbit, stored3d,
 } from '../lib/mapbase.js'
 import { ASPECTS, AVY_COLORS, AVY_MIN_Z, DEM_MAX_Z, FLAT_MAX, FLAT_RGB, PAINT_MAX_Z, SLOPE_CLASSES, addOverlay, removeOverlay, setDangerRanges } from '../lib/overlays.js'
-import { POI_KINDS, POI_LAYERS, featureKind } from '../lib/pois.js'
+import { POI_KINDS, POI_LAYERS, featureKind, poiImageUrl } from '../lib/pois.js'
+import MapLegend from '../components/MapLegend.vue'
 import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
@@ -550,6 +551,7 @@ onMounted(async () => {
     onRemove() {},
   }, 'bottom-right')
   bindPoiTaps()
+  map.on('idle', updatePoiKinds)
   map.on('zoomend', () => { zoom.value = map.getZoom(); updatePins() })
   map.on('moveend', updateHere)
   map.on('style.load', () => {
@@ -560,7 +562,7 @@ onMounted(async () => {
     drawRanges()
     // The snow on the Relief map, for everyone (migration 0015: public); none loaded, the map stays bare
     // (the danger is drawn only on the snow, so it is repainted once the snow is known)
-    loadSnow(map, supabase).then((ok) => { if (ok) { drawForecast(); if (ov.value.avalanche) applyOverlays() } }).catch((e) => console.warn('snow', e.message))
+    loadSnow(map, supabase).then((ok) => { snowOn.value = ok; if (ok) { drawForecast(); if (ov.value.avalanche) applyOverlays() } }).catch((e) => console.warn('snow', e.message))
     load()
     if (is3d.value) setMap3d(map, true, { tilt: 0 }) // all of Greece in view: flat until zoomed in
   })
@@ -584,6 +586,50 @@ function when(iso) {
   return new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
     { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
+
+// The legend (components/MapLegend.vue): a section for each thing the map draws now
+const snowOn = ref(false)
+const poiKinds = ref([]) // the kinds of point of interest in view
+function updatePoiKinds() {
+  if (!map || map.getZoom() < 11) { if (poiKinds.value.length) poiKinds.value = []; return }
+  const seen = new Set(map.queryRenderedFeatures({ layers: POI_LAYERS.filter((id) => map.getLayer(id)) }).map(featureKind).filter(Boolean))
+  const kinds = Object.keys(POI_KINDS).filter((k) => seen.has(k))
+  if (kinds.join() !== poiKinds.value.join()) poiKinds.value = kinds
+}
+const legendSections = computed(() => {
+  const out = []
+  const en = lang.value === 'en'
+  if (snowOn.value && base.value === 'relief') out.push({ key: 'snow', title: t('seasonSnow'), items: [{ color: '#f4f8fb', label: t('lgSnow') }] })
+  if (session.value && show.value.forecast && forecasts.value.size) {
+    const levels = new Set()
+    for (const f of rangeFeatures) {
+      const fc = nowForecast(f)
+      if (fc && mapLevel(fc)) for (const { b } of forecastBands(fc.bands)) if (b.danger) levels.add(b.danger)
+    }
+    if (levels.size) out.push({ key: 'danger', title: t('lgDanger'), note: t('lgDangerNote'),
+      items: [...levels].sort().map((l) => ({ color: DANGER_COLORS[l], label: `${l} · ${t(`dl_${l}`)}` })) })
+  }
+  if (ov.value.avalanche) out.push({ key: 'avy', title: t('avyTerrain'), note: zoom.value < AVY_MIN_Z ? t('avyZoomIn') : null,
+    items: AVY_KEY.map(([k, label]) => ({ color: rgbCss(AVY_COLORS[k]), label: t(label) })) })
+  if (ov.value.slopes) out.push({ key: 'slopes', title: t('slopeClasses'), note: zoom.value < 9 ? t('slopesZoomIn') : null,
+    items: SLOPE_CLASSES.map((k) => ({ color: rgbCss(k.color), label: slopeClassText(k) })) })
+  if (ov.value.filter.on) {
+    const f = ov.value.filter
+    const items = f.slope === 'flat' ? [{ color: rgbCss(FLAT_RGB), label: t('lgFlat') }]
+      : legendAspects.value.map((a) => ({ color: rgbCss(a.color), label: a.name }))
+    out.push({ key: 'filter', title: t('terrainFilter'), items, note: zoom.value < 9 ? t('ovZoomIn') : filterSummary() })
+  }
+  if (show.value.highlight && base.value !== 'relief') out.push({ key: 'ranges', title: t('showHighlight'), items: [{ color: RANGE_COLOR, label: t('showHighlight') }] })
+  if (show.value.reports && observations.value.length && (!both() || zoom.value >= SWITCH_ZOOM)) {
+    const items = [{ shape: 'dot', color: '#ffcc33', label: t('conditions') }, { shape: 'square', color: '#ffcc33', label: t('pitTests') }]
+    if (observations.value.some(hasInstability)) items.push({ shape: 'dot', color: '#ff4d4d', label: t('lgUnstable') })
+    if (observations.value.some((o) => o.blur_location)) items.push({ shape: 'ring', color: '#ffcc33', label: t('lgBlur') })
+    out.push({ key: 'reports', title: t('lgReports'), items })
+  }
+  if (poiKinds.value.length) out.push({ key: 'pois', title: t('lgPois'),
+    items: poiKinds.value.map((k) => ({ shape: 'img', src: poiImageUrl(k), label: POI_KINDS[k].name[en ? 1 : 0] })) })
+  return out
+})
 
 // A tap on a point of interest (lib/pois.js): what it is, its name, its height. The tiles' points have
 // no height, so it is read from the elevation tiles; OSM's own height first, where it has one.
@@ -721,6 +767,8 @@ async function newReport() {
       <template v-if="observations.length">{{ t('noReportsWidened') }} {{ t(period) }} ({{ observations.length }})</template>
       <template v-else>{{ t('noReportsSeason') }}</template>
     </div>
+
+    <MapLegend v-if="!sheet" :sections="legendSections" />
 
     <button class="fab" @click="newReport"><Icon name="plus" size="20" /><span>{{ t('newReport') }}</span></button>
 

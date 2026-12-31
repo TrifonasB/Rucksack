@@ -53,6 +53,18 @@ export function poiImage(kind) {
   return { image: g.getImageData(0, 0, s, s), options: { pixelRatio: 2 } }
 }
 
+/** The badge as an image URL, for the legend. */
+const urls = {}
+export function poiImageUrl(kind) {
+  if (urls[kind]) return urls[kind]
+  const img = poiImage(kind)
+  if (!img) return ''
+  const c = document.createElement('canvas')
+  c.width = img.image.width; c.height = img.image.height
+  c.getContext('2d').putImageData(img.image, 0, 0)
+  return (urls[kind] = c.toDataURL())
+}
+
 // The tiles' poi subclasses we show, and their kinds
 // (refuges and shelters come from the file: the tiles have refuges from zoom 14 only, and bus shelters)
 const TILE_MAIN = { station: 'lift', winter_sports: 'skiarea' }

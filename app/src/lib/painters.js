@@ -232,7 +232,7 @@ const PAINTERS = {
         blendBands(out, i, r.bands, h[i], cover, (b) => (b.aspects.has(sector) ? a : 0))
       } else if (T.runSect[i]) {
         // Runout: the band of its highest release top, if one of the tops' aspects is flagged there
-        if (T.runTop[i] < line) return
+        if (T.runTop[i] < line || h[i] < line) return // inside the snowline too (author, 2026-12-31)
         blendBands(out, i, r.bands, T.runTop[i], cover,
           (b) => ([0, 1, 2, 3].some((k) => (T.runSect[i] & (1 << k)) && b.aspects.has(SECTOR[k])) ? DANGER_RUNOUT : 0))
       }
@@ -304,7 +304,8 @@ const PAINTERS = {
   },
   // On the snow (author, 2026-12-30: "keep the avalanche terrain in the snow line"), when a snowline map
   // is loaded: release ground above the line (less DANGER_BELOW_LINE, as the danger shading), and the
-  // runout below release tops that are, since a snow slope can run out onto bare ground.
+  // runout below release tops that are, where the runout ground is above it too (author, 2026-12-31:
+  // "keep the runout zones inside the snowline"; it used to follow a path onto bare ground).
   avalanche(h, size, z, y, p, out, x, T) {
     const g = st.snowGrid, n = 2 ** z
     const lons = new Float64Array(size)
@@ -319,7 +320,7 @@ const PAINTERS = {
         if (sl >= AVY_POSSIBLE) {
           if (h[o] < line) continue
           set(out, o, sl >= AVY_RELEASE ? AVY_COLORS.release : AVY_COLORS.possible, sl >= AVY_RELEASE ? 210 : 130)
-        } else if (T.runTop[o] >= line) set(out, o, AVY_COLORS.runout, 170)
+        } else if (T.runTop[o] >= line && h[o] >= line) set(out, o, AVY_COLORS.runout, 170)
       }
     }
   },
