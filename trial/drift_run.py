@@ -196,6 +196,7 @@ def bare_reset(slopes: list, station, limit_cm: float) -> list:
 
 
 HANG_GRACE_S, PIECE_LIMIT_S = 30, 7200
+WIDEN_DAYS: tuple = ()  # run_on_break's level 4, off unless set (eu_drift_repeat.py tries (1, 3))
 
 
 def run_watched(cmd: list, log: str, cwd: str) -> int:
@@ -335,6 +336,25 @@ def run_on_break(base: str, ini: str, ini_dir: str, pro_dir: str, slopes: list, 
             if err is None or broke_at(pro_dir, d) >= d + timedelta(days=1):
                 kept = (level, resets, seg_try)
                 break
+        if kept is None:
+            # level 4 (only when WIDEN_DAYS is set; 2026-12-31): the crash state built up before D, so go back k days
+            # and run with no drift from D-k through D
+            for k in WIDEN_DAYS:
+                dk = max(d - timedelta(days=k), seg_t)
+                restore(seg, pro_dir)
+                if dk > seg_t and run_piece(ini, ini_dir, plog, dk, begin_of(seg_t)) is not None:
+                    continue
+                resets = bare_reset(slopes, station, BARE_RETRY_CM)
+                window = {dk + timedelta(hours=h) for h in range(int((d - dk).total_seconds() // 3600) + 24)}
+                calm |= window
+                smet(calm)
+                seg_try = snapshot(slopes, pro_dir)
+                err = run_piece(ini, ini_dir, plog, end, begin_of(dk))
+                if err is None or broke_at(pro_dir, dk) >= d + timedelta(days=1):
+                    kept = (4, resets, seg_try)
+                    log["calm_days"] += sorted({t.date().isoformat() for t in window})
+                    d = dk
+                    break
         if kept is None:
             log["failed"] = (d.isoformat(), err)
             return f"FAILED at {d:%Y-%m-%d} ({err})", log

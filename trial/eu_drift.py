@@ -208,6 +208,8 @@ def main() -> int:
     ap.add_argument("--points", help="points file under runs/eu/regions (unseen regions)")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--accept", action="store_true")
+    ap.add_argument("--no-finish", action="store_true",
+                    help="SNOWPACK runs only (GitHub Actions); signals and drift surplus are computed here later")
     a = ap.parse_args()
     if a.points:
         os.environ["RUCKSACK_EU_POINTS"] = a.points
@@ -235,6 +237,8 @@ def main() -> int:
             except Exception as e:
                 line = f"{futs[fu][0]['id']} {futs[fu][2]}: RUNNER ERROR {type(e).__name__}: {e}\n" + traceback.format_exc()
             print(f"[{k}/{len(jobs)}] {line}", flush=True)
+        if a.no_finish:
+            return 0
         futs = {ex.submit(finish, p, a.season, name): p for p in pts for name, *_r in setups(a.season)}
         for fu in as_completed(futs):
             try:

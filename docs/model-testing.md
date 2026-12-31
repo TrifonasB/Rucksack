@@ -1024,6 +1024,13 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 - **Data:** 2024-25 (a tuning season), 2025-26 (seen, slope by slope) and the 11 unseen regions in 2025-26. Each is reported separately; 2021-24 has no free-air wind.
 - **Needed first:** AVAPRO on the drift runs (it needs a per-slope time series), fixed and checked on the small run's output before the full round.
 
+### GitHub Actions proof (method fixed 2026-12-31, user, before the first cloud run)
+
+**Why:** the drift full round needs far more processor time than this PC has free; the repository is public, so GitHub's 4-core Windows runners are free, up to 20 at once ([workflow](../.github/workflows/eu-drift.yml), [helper](../trial/eu_ci.py)). Cloud and PC results may be mixed only if they are identical: earlier, 0.1-1 cm differences flipped signals.
+- **Runner:** Windows, SLF's SNOWPACK 3.7.0 installer, Python 3.12.10, the PC's exact package versions (`ci/requirements-lock.txt`), the AWSOME tools at the same commits with the same patch, and the PC's own weather caches (`ci/eu-input/`). It runs SNOWPACK only (`eu_drift.py --no-finish`); signals, drift surplus and scores are computed on the PC.
+- **Proof:** the drift small run's SI-3 (all 4 runs finished here) and ES-CT-RF (2 of its ICON-EU runs crashed here), 2025-26, both setups.
+- **Passes if** every profile's data section (everything after `[DATA]`; the header can name the machine) is identical to this PC's. Then cloud runs replace PC runs freely. **If not:** the cloud only takes whole rounds, with their "without drift" baselines run there too, and the user decides.
+
 ### Holdout C: fresh test data (proposed 2026-12-31; approved by the user the same day; nothing in it has been read)
 
 **Why:** both holdouts are spent, and every season 2021-26 of the Greece-like regions has been seen. Data is fresh only if no decision has looked at it; a new folder doesn't make seen data fresh.

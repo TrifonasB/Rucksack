@@ -1,0 +1,94 @@
+# European drift runs on GitHub's free Windows runners (user, 2026-12-31). Runs SNOWPACK only
+# (trial/eu_drift.py --no-finish); the profiles come back as a workflow artifact and are compared,
+# scored and archived on the main PC (trial/eu_ci.py). Inputs (weather caches, points file) come from
+# ci/eu-input/. Started by hand: Actions > eu-drift > Run workflow, or `gh workflow run eu-drift.yml`.
+name: eu-drift
+
+on:
+  workflow_dispatch:
+    inputs:
+      season:
+        description: Season (start year)
+        default: '2025'
+      regions:
+        description: Region ids, space-separated (one job)
+        required: true
+      points:
+        description: Points file under runs/eu/regions (empty = points-<season>.json)
+        default: ''
+      workers:
+        description: Parallel SNOWPACK runs
+        default: '4'
+      label:
+        description: Name of the result artifact
+        default: drift
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: windows-latest
+    timeout-minutes: 355
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.10'
+
+      - name: Install SNOWPACK 3.7.0 (SLF's Windows installer)
+        shell: pwsh
+        run: |
+          $url = 'https://gitlabext.wsl.ch/api/v4/projects/32/packages/generic/snowpack/3.7.0/Snowpack-3.7.0-x86_64.exe'
+          $exe = Join-Path $env:RUNNER_TEMP 'Snowpack-3.7.0-x86_64.exe'
+          Invoke-WebRequest $url -OutFile $exe
+          (Get-FileHash $exe -Algorithm SHA256).Hash
+          Start-Process $exe -ArgumentList '/S' -Wait
+          $bin = 'C:\Program Files\Snowpack\bin\snowpack.exe'
+          if (-not (Test-Path $bin)) { throw "SNOWPACK not found at $bin" }
+          (Get-Item $bin).VersionInfo | Format-List FileVersion, ProductVersion
+
+      - name: AWSOME tools at the pinned versions
+        shell: bash
+        run: |
+          set -e
+          clone() { git clone -q "$1" "vendor/awsome/$2" && git -C "vendor/awsome/$2" checkout -q "$3"; }
+          clone https://gitlab.com/avalanche-warning/snow-cover/model-chains/openavy/opensmeteo.git opensmeteo add474f
+          clone https://gitlab.com/avalanche-warning/snow-cover/model-chains/openavy/openavy.git openavy 642ecb6
+          clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/snowpacktools.git snowpacktools cf91feb
+          clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/instability/punstable.git punstable f24aeaa
+          clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/instability/pwl.git pwl b148dea
+          git -C vendor/awsome/snowpacktools apply ../../../trial/patches/snowpacktools-propthrshnap-float.patch
+
+      - name: Python packages (the main PC's exact versions)
+        shell: bash
+        run: |
+          python -m pip install -q -r ci/requirements-lock.txt
+          python -m pip install -q -r trial/requirements.txt ./vendor/awsome/punstable ./vendor/awsome/pwl
+
+      - name: Inputs
+        run: python trial/eu_ci.py unpack
+
+      - name: Drift runs
+        shell: bash
+        run: |
+          pts=""; [ -n "${{ inputs.points }}" ] && pts="--points ${{ inputs.points }}"
+          python -u trial/eu_drift.py --season ${{ inputs.season }} --regions ${{ inputs.regions }} $pts \
+            --workers ${{ inputs.workers }} --no-finish
+
+      - name: Pack
+        if: always()
+        shell: bash
+        run: |
+          pts=""; [ -n "${{ inputs.points }}" ] && pts="--points ${{ inputs.points }}"
+          python trial/eu_ci.py pack --season ${{ inputs.season }} --regions ${{ inputs.regions }} $pts --out ci-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.label }}
+          path: ci-out
+          retention-days: 14
