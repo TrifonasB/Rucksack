@@ -50,6 +50,14 @@ const days = computed(() => {
 const firstShown = computed(() => (days.value[0] ? days.value[0].hours[0].at : null))
 const falls = computed(() => snowfalls(hours.value).filter((f) => f.end > firstShown.value).reverse())
 const rules = computed(() => applyRules(hours.value).map((r) => ({ ...r, rule: FIELD_RULES.find((x) => x.id === r.id) })))
+// Only the rules that apply now (author, 2026-12-31: "show only the applied rules that are active now")
+const activeRules = computed(() => rules.value.filter((r) => r.state === 'reached'))
+// Snowfalls: the forecast ones first, a "now" line, then the past ones (newest first)
+const fallGroups = computed(() => [
+  { key: 'ahead', title: L('Πρόγνωση', 'Forecast'), list: falls.value.filter((f) => !f.past) },
+  { key: 'past', title: L('Έχουν πέσει', 'Past'), list: falls.value.filter((f) => f.past) },
+].filter((g) => g.list.length))
+const nowText = computed(() => `${L('Τώρα', 'Now')} · ${new Date().toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Athens' })}`)
 // The free wind (wind_src "free ..."), or the 10 m wind of rows made before 2026-12-30
 const freeWind = computed(() => !!row.value?.wind_src?.startsWith('free'))
 const events = computed(() => (row.value && height.value ? seasonEvents(seasonOf(row.value, height.value)) : []))
@@ -89,8 +97,8 @@ function buriedText(b) {
 }
 
 const r0 = (v) => Math.round(v)
-const fmtDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric' })
-const fmtAt = (at) => at.toLocaleString(loc(), { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Athens' })
+const fmtDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' })
+const fmtAt = (at) => at.toLocaleString(loc(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Athens' })
 const fmtDate = (at) => at.toLocaleDateString(loc(), { day: 'numeric', month: 'short', timeZone: 'Europe/Athens' })
 const ago = (at) => {
   const d = (new Date(row.value.issued_at) - at) / 864e5
@@ -180,22 +188,30 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
     <p v-else-if="!row" class="r-note"><Icon name="clock" size="16" />{{ t('mwNone') }}</p>
 
     <template v-else>
-      <div class="fc-days" role="tablist" :aria-label="t('mwHeight')">
-        <button v-for="h in heights" :key="h" role="tab" :aria-selected="height === h" :class="{ on: height === h }" @click="height = h">{{ h }} m</button>
+      <!-- The height, always in sight while scrolling (author, 2026-12-31) -->
+      <div class="mw-sticky">
+        <span class="mw-sticky-label">{{ t('mwHeight') }}</span>
+        <div class="fc-days" role="tablist" :aria-label="t('mwHeight')">
+          <button v-for="h in heights" :key="h" role="tab" :aria-selected="height === h" :class="{ on: height === h }" @click="height = h">{{ h }} m</button>
+        </div>
       </div>
 
       <!-- Did it snow, how long, how much, with what wind -->
       <section class="acct-card">
         <h2 class="mw-h2"><Icon name="snow" size="18" />{{ t('mwSnowfalls') }}</h2>
         <p v-if="!falls.length" class="hint">{{ t('mwNoSnowfall') }}</p>
-        <ul v-else class="mw-falls">
-          <li v-for="f in falls" :key="f.start.getTime()" :class="{ ahead: !f.past }">
+        <template v-for="g in fallGroups" :key="g.key">
+        <div v-if="g.key === 'past' && fallGroups.length > 1" class="mw-now-row">{{ nowText }}</div>
+        <p class="mw-group">{{ g.title }}</p>
+        <ul class="mw-falls">
+          <li v-for="f in g.list" :key="f.start.getTime()" :class="{ ahead: !f.past }">
             <div class="mw-fall-when">{{ fmtAt(f.start) }} → {{ fmtAt(f.end) }}<span v-if="!f.past" class="mw-tag">{{ t('mwForecast') }}</span></div>
             <div class="mw-fall-main"><b>{{ r0(f.cm) }} cm</b> · {{ f.hours }} {{ L('ώρες χιόνι', 'h of snow') }} · {{ L('έως', 'up to') }} {{ r0(f.most12) }} cm {{ L('σε 12 ώρες', 'in 12 h') }}</div>
             <div class="mw-fall-sub"><Icon name="wind" size="14" />{{ dir(f.windFrom) || '–' }} {{ f.wind }}–{{ f.windMax }} km/h ({{ bft(f.windMax) }}) · <Icon name="thermo" size="14" />{{ r0(f.tMin) }}° {{ L('έως', 'to') }} {{ r0(f.tMax) }}°</div>
             <div v-if="f.driftH >= 3 && f.cm >= 10" class="mw-fall-sub"><Icon name="alert" size="14" />{{ L(`${f.driftH} ώρες ανέμου που μετακινεί χιόνι, μέσα σε αυτήν και 3 ημέρες μετά: συσσωρεύσεις στις πλαγιές ${pt(compass((f.driftFrom + 180) % 360))}`, `${f.driftH} h of wind that moves snow, during it and the 3 days after: wind slabs on ${compass((f.driftFrom + 180) % 360)}-facing slopes`) }}</div>
           </li>
         </ul>
+        </template>
       </section>
 
       <!-- The days: snow, temperature, wind -->
@@ -274,7 +290,8 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
       <section class="acct-card">
         <h2 class="mw-h2"><Icon name="alert" size="18" />{{ t('mwRules') }}</h2>
         <p class="hint">{{ t('mwRulesAbout') }}</p>
-        <article v-for="r in rules" :key="r.id" class="mw-rule">
+        <p v-if="!activeRules.length" class="hint">{{ L('Κανένας κανόνας δεν ισχύει τώρα σε αυτό το ύψος.', 'No field rule applies now at this height.') }}</p>
+        <article v-for="r in activeRules" :key="r.id" class="mw-rule">
           <div class="mw-rule-head">
             <Icon :name="r.rule?.icon || 'alert'" size="18" />
             <strong>{{ r.rule ? r.rule.title[lang === 'en' ? 1 : 0] : r.id }}</strong>
@@ -290,12 +307,15 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
         <h2 class="mw-h2">{{ t('mwDays') }}</h2>
         <table class="mw-table">
           <tbody>
-            <tr v-for="d in [...days].reverse()" :key="d.day" :class="{ ahead: !d.past }">
-              <th scope="row">{{ fmtDay(d.day) }}<small v-if="!d.past">{{ t('mwForecast') }}</small></th>
+            <template v-for="d in [...days].reverse()" :key="d.day">
+            <tr v-if="d.past && days.indexOf(d) === todayIdx && todayIdx < days.length - 1"><td colspan="4" class="mw-now-cell"><div class="mw-now-row">{{ nowText }}</div></td></tr>
+            <tr :class="{ ahead: !d.past, today: days.indexOf(d) === todayIdx }">
+              <th scope="row">{{ fmtDay(d.day) }}<small>{{ days.indexOf(d) === todayIdx ? L('σήμερα', 'today') : d.past ? L('παρελθόν', 'past') : t('mwForecast') }}</small></th>
               <td>{{ sky(d) }}<small v-if="d.snow >= 0.5">{{ r0(d.snow) }} cm · {{ d.snowH }} {{ L('ώρ.', 'h') }}</small><small v-else-if="d.rain >= 1">{{ r0(d.rain) }} mm</small></td>
               <td>{{ r0(d.tMin) }}° / {{ r0(d.tMax) }}°</td>
               <td>{{ dir(d.windFrom) || '–' }} {{ d.wind }}<small>{{ L('έως', 'up to') }} {{ d.windMax }} · {{ beaufort(d.windMax) }} Bft</small></td>
             </tr>
+            </template>
           </tbody>
         </table>
         <p class="hint">{{ L('Υπολογισμός', 'Model run') }} {{ new Date(row.issued_at).toLocaleString(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }} · {{ row.model }} · Open-Meteo</p>
@@ -306,6 +326,16 @@ const dayLabel = (d, i) => (i % 2 === (days.value.length - 1) % 2 ? new Date(`${
 
 <style scoped>
 .mw { display: flex; flex-direction: column; gap: 12px; }
+.mw-sticky { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: calc(6px + env(safe-area-inset-top)) 0 6px;
+  background: var(--bg); border-bottom: 1px solid var(--line); }
+.mw-sticky .fc-days { margin: 0; }
+.mw-sticky-label { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
+/* Past and forecast: a "now" line between them, forecast rows marked */
+.mw-now-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: var(--fs-xs); font-weight: 700; color: #ffcc33; }
+.mw-now-row::before, .mw-now-row::after { content: ''; flex: 1; border-top: 1px dashed #ffcc33; }
+.mw-group { font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 8px 0 0; }
+.mw-table td.mw-now-cell { padding: 4px 0; border-bottom: 0; }
+.mw-table tr.today th { color: #ffcc33; }
 .mw-h2 { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); margin: 0 0 6px; }
 .mw-falls { list-style: none; margin: 0; padding: 0; }
 .mw-falls li { padding: 10px 0; border-bottom: 1px solid var(--line); }
