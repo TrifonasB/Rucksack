@@ -1013,6 +1013,7 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 | M4 (free air): snow, then ≥ 3 h of wind ≥ 7.7 m/s, lee slopes | 53.3 % | 50.0 % | 1.07 | 23.7 vs 8.5 % | 2.80 |
 
 - **Read with care:** only 30 other snow days, so the day ratio is uncertain; WSf separates better but fires on only a fifth of wind-slab days, so it would add to M4 rather than replace it.
+- **The crashes repeat exactly** ([script](../trial/eu_drift_repeat.py), user, 2026-12-31): each failed run was run twice more, unchanged; all 6 crashed on the same day as before (24 Dec, 5 Jan, 30 Mar). So they come from the input or the snow state on those days, not from the machine, and a plain restart won't get past them.
 - **Decision for the user:** the go rule needs both parts; the runner part failed. Options: a full round on ECMWF only (all ECMWF runs completed), or keep both setups and accept the ICON-EU crashes (each counts up to its break).
 
 **After the full round: every variation re-scored (user, 2026-12-31, fixed before the round runs).** Not only AVAPRO: every set scored so far is scored again with drift, against the same set without drift.
