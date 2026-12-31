@@ -240,7 +240,8 @@ def cmd_plan(a) -> None:
         out.append(a.control.replace(":", " "))
     if a.gh:  # the input object for `gh workflow run eu-perslope.yml --json < FILE`
         with open(a.gh, "w", encoding="utf-8") as f:
-            json.dump({"jobs": json.dumps(out), "workers": "4", "label": a.label}, f)
+            json.dump({"jobs": json.dumps(out), "workers": "4", "label": a.label,
+                       "max_parallel": str(min(len(out), 19 - a.busy))}, f)
     print(json.dumps(out))
     print(f"{len(todo)} region-seasons in {len(out)} jobs (control: {a.control or 'none'})", file=sys.stderr)
 
@@ -280,6 +281,8 @@ def main() -> int:
     ap.add_argument("--seasons", type=int, nargs="*", default=[])
     ap.add_argument("--gh", help="plan: also write the workflow's input object to this file")
     ap.add_argument("--label", default="perslope")
+    ap.add_argument("--busy", type=int, default=0,
+                    help="plan: cloud jobs already running elsewhere; 20 at once minus one kept free, minus these")
     ap.add_argument("--control", help="plan: a region-season finished here, as SEASON:ID (e.g. 2021:RO-1)")
     a = ap.parse_args()
     if a.cmd == "compare":

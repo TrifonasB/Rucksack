@@ -17,6 +17,9 @@ on:
       label:
         description: Prefix of the result artifacts
         default: perslope
+      max_parallel:
+        description: 'Jobs at once; GitHub allows 20 for the whole account, and one stays free for deployments (user, 2026-12-31)'
+        default: '17'
 
 permissions:
   contents: read
@@ -27,7 +30,7 @@ jobs:
     timeout-minutes: 355
     strategy:
       fail-fast: false
-      max-parallel: 20
+      max-parallel: ${{ fromJSON(inputs.max_parallel) }}
       matrix:
         job: ${{ fromJSON(inputs.jobs) }}
     env:
