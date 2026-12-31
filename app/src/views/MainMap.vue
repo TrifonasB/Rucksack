@@ -4,10 +4,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, featureBounds, gpsElement, initialBase, maplibregl,
+  BASES, FIRST_LABEL, START_ZOOM, baseThumbnail, circlePolygon, createMap, elevationAt, featureBounds, gpsElement, initialBase, maplibregl,
   orbiting, pinElement, rememberBase, setBase as showBase, loadSnow, setMap3d, setRangeGlow, setMapLang, startOrbit, stopOrbit, stored3d,
 } from '../lib/mapbase.js'
 import { ASPECTS, AVY_COLORS, AVY_MIN_Z, DEM_MAX_Z, FLAT_MAX, FLAT_RGB, PAINT_MAX_Z, SLOPE_CLASSES, addOverlay, removeOverlay, setDangerRanges } from '../lib/overlays.js'
+import { POI_KINDS, POI_LAYERS, featureKind } from '../lib/pois.js'
 import AspectDial from '../components/AspectDial.vue'
 import RangeSlider from '../components/RangeSlider.vue'
 import { inRange, loadRanges, rangeName } from '../lib/ranges.js'
@@ -548,6 +549,7 @@ onMounted(async () => {
     },
     onRemove() {},
   }, 'bottom-right')
+  bindPoiTaps()
   map.on('zoomend', () => { zoom.value = map.getZoom(); updatePins() })
   map.on('moveend', updateHere)
   map.on('style.load', () => {
@@ -581,6 +583,32 @@ function esc(s) {
 function when(iso) {
   return new Date(iso).toLocaleString(lang.value === 'en' ? 'en-GB' : 'el-GR',
     { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
+// A tap on a point of interest (lib/pois.js): what it is, its name, its height. The tiles' points have
+// no height, so it is read from the elevation tiles; OSM's own height first, where it has one.
+let poiPopup = null
+function bindPoiTaps() {
+  map.on('click', POI_LAYERS, async (e) => {
+    const f = e.features?.[0]
+    const k = f && POI_KINDS[featureKind(f)]
+    if (!k) return
+    const en = lang.value === 'en'
+    const p = f.properties
+    const name = f.layer.id.startsWith('poi-file') ? (en ? p.ne || p.n : p.n) : (en ? p.name_en || p['name:latin'] || p.name : p['name:el'] || p.name)
+    const [lon, lat] = f.geometry.coordinates
+    const html = (m) => `<strong>${esc(k.name[en ? 1 : 0])}</strong>${name ? `<br>${esc(name)}` : ''}`
+      + `<br>${m != null ? `${m} m` : '–'}`
+    poiPopup?.remove()
+    poiPopup = new maplibregl.Popup({ offset: 12, maxWidth: '240px' }).setLngLat([lon, lat]).setHTML(html(p.e ?? p.ele ?? null)).addTo(map)
+    if (p.e == null && p.ele == null) {
+      const popupNow = poiPopup
+      const m = await elevationAt(lon, lat)
+      if (popupNow === poiPopup && popupNow.isOpen()) popupNow.setHTML(html(m))
+    }
+  })
+  map.on('mouseenter', POI_LAYERS, () => { map.getCanvas().style.cursor = 'pointer' })
+  map.on('mouseleave', POI_LAYERS, () => { map.getCanvas().style.cursor = '' })
 }
 
 function popup(o) {

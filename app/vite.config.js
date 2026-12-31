@@ -32,7 +32,8 @@ export default defineConfig({
       workbox: {
         // The app shell works offline; drafts live in IndexedDB on the phone (O-03)
         navigateFallback: '/Rucksack/index.html',
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // geojson: the ranges and the points of interest (pois-gr.geojson, lib/pois.js) work offline too
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,geojson}'],
         // Map tiles already viewed stay available offline. The only download ahead of time is one
         // range at a time, when the observer taps "Save this range" (lib/offline.js): Mapterhorn and
         // OpenFreeMap tiles only, never CyclOSM (the OSM tile policy forbids prefetching)

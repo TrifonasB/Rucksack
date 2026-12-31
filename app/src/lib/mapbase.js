@@ -14,6 +14,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import mlcontour from 'maplibre-contour'
 
 maplibregl.setWorkerUrl(workerUrl)
+import { poiImage, poiLayers, poiSource, setPoiLang } from './pois.js'
 import { DEM_ATTRIBUTION, DEM_MAX_Z, DEM_URL, registerTerrainProtocol, reliefThumbnail, setGlowOn, setGlowRanges, setSnowGrid } from './overlays.js'
 
 export const GREECE = [22.0, 39.0] // [lon, lat]
@@ -166,6 +167,7 @@ function reliefLayers(lang) {
       layout: { 'symbol-placement': 'line', 'text-field': name, 'text-font': FONT, 'text-size': 10 },
       paint: { 'text-color': C.path, 'text-halo-color': C.halo, 'text-halo-width': 1 } },
     { ...R, id: 'label-peak', type: 'symbol', source: 'omt', 'source-layer': 'mountain_peak', minzoom: 10,
+      filter: ['match', ['get', 'class'], ['saddle', 'ridge', 'cliff', 'arete'], false, true], // those: lib/pois.js
       layout: {
         'text-field': ['format', '▲ ', {}, ['coalesce', name, ''], {}, '\n', {},
           ['case', ['has', 'ele'], ['concat', ['to-string', ['get', 'ele']], ' m'], ''], { 'font-scale': 0.85 }],
@@ -274,6 +276,7 @@ function buildStyle(lang) {
     snow: { type: 'raster', tiles: SNOW_TILES(0), tileSize: 512, maxzoom: DEM_MAX_Z,
       attribution: 'Snow: <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a> (VIIRS)' },
     glow: { type: 'raster', tiles: GLOW_TILES(0), tileSize: 512, maxzoom: DEM_MAX_Z },
+    'pois-gr': poiSource(),
   }
   const rasterLayers = []
   for (const [key, r] of Object.entries(RASTERS)) {
@@ -289,6 +292,7 @@ function buildStyle(lang) {
       { id: 'background', type: 'background', paint: { 'background-color': C.land } },
       ...rasterLayers,
       ...reliefLayers(lang),
+      ...poiLayers(lang),
     ],
   }
 }
@@ -362,6 +366,22 @@ export function setMapLang(map, lang) {
     map.setLayoutProperty('label-peak', 'text-field', ['format', '▲ ', {}, ['coalesce', name, ''], {}, '\n', {},
       ['case', ['has', 'ele'], ['concat', ['to-string', ['get', 'ele']], ' m'], ''], { 'font-scale': 0.85 }])
   }
+  setPoiLang(map, lang)
+}
+
+/** Metres above sea at [lon, lat], from the elevation tiles (z12, as the overlays); null where none. */
+export async function elevationAt(lon, lat) {
+  const z = DEM_MAX_Z, n = 2 ** z
+  const fx = ((lon + 180) / 360) * n
+  const fy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n
+  const x = Math.floor(fx), y = Math.floor(fy)
+  try {
+    const t = await dem.getDemTile(z, x, y)
+    const px = Math.min(t.width - 1, Math.floor((fx - x) * t.width))
+    const py = Math.min(t.height - 1, Math.floor((fy - y) * t.height))
+    const v = t.data[py * t.width + px]
+    return Number.isFinite(v) ? Math.round(v) : null
+  } catch { return null }
 }
 
 /**
@@ -392,6 +412,12 @@ export function createMap(container, { center = GREECE, zoom = START_ZOOM, lang 
     if (el) el.classList.remove('maplibregl-compact-show')
   }
   map.once('zoomstart', fold)
+  // The points of interest's badges, drawn when a layer first asks for one (lib/pois.js)
+  map.on('styleimagemissing', (e) => {
+    if (!e.id.startsWith('poi-') || map.hasImage(e.id)) return
+    const img = poiImage(e.id.slice(4))
+    if (img) map.addImage(e.id, img.image, img.options)
+  })
   // Mapterhorn has no elevation tiles over open sea (404): expected, not an error. Log everything else.
   map.on('error', (e) => {
     const msg = String(e.error?.message ?? e.error ?? '')
