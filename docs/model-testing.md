@@ -1031,6 +1031,8 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 - **Proof:** the drift small run's SI-3 (all 4 runs finished here) and ES-CT-RF (2 of its ICON-EU runs crashed here), 2025-26, both setups.
 - **Passes if** every profile's data section (everything after `[DATA]`; the header can name the machine) is identical to this PC's. Then cloud runs replace PC runs freely. **If not:** the cloud only takes whole rounds, with their "without drift" baselines run there too, and the user decides.
 
+**Result (2026-12-31, run 52920890708): passes.** All 48 profiles (2 regions × 2 setups × 2 bands or rotations × 4 slopes, where present) are identical to this PC's, data line for data line. The runner logs match too: the same breaks, resets and removed snow, and ES-CT-RF's two ICON-EU runs crash on the same days (24 Dec, 5 Jan). Speed: the whole job took 15 minutes (SNOWPACK installed in 12 s, packages in 80 s, the 12 runs in 4 minutes on 4 cores). So cloud and PC runs can be mixed freely.
+
 ### Holdout C: fresh test data (proposed 2026-12-31; approved by the user the same day; nothing in it has been read)
 
 **Why:** both holdouts are spent, and every season 2021-26 of the Greece-like regions has been seen. Data is fresh only if no decision has looked at it; a new folder doesn't make seen data fresh.
