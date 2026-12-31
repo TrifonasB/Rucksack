@@ -36,7 +36,7 @@ jobs:
   daily:
     if: github.event_name != 'schedule' || vars.GR_DAILY_CLOUD == 'true'
     runs-on: windows-latest
-    timeout-minutes: 300
+    timeout-minutes: 350  # under GitHub's 6 h; the 31 Dec test: season 1 h 52 min without the Tirol runs
     env:
       PYTHONUTF8: '1'
       WRITE: ${{ github.event_name == 'schedule' || inputs.write }}
@@ -67,6 +67,7 @@ jobs:
           clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/snowpacktools.git snowpacktools cf91feb
           clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/instability/punstable.git punstable f24aeaa
           clone https://gitlab.com/avalanche-warning/snow-cover/postprocessing/instability/pwl.git pwl b148dea
+          clone https://gitlab.com/avalanche-warning/snow-cover/profsnow.git profsnow b2241ee  # Tirol template (vardousia_tirol.py)
           git -C vendor/awsome/snowpacktools apply ../../../trial/patches/snowpacktools-propthrshnap-float.patch
 
       - name: Python packages (the main PC's exact versions)
