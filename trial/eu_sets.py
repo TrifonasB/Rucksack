@@ -66,6 +66,7 @@ PRESENT: dict[int, set] = {}  # season -> signal keys found in its files
 MISSING: dict[int, set] = {}  # season -> optional keys absent on some snow day
 OPTIONAL = ("AVnap", "AVpap", "AVdap", "AVwap", "P77", "LWCi", "PWL")
 _orig_load = es.load_signals
+WIND_AT = None  # optional (p, season, z, weather) -> weather with another wind (the drift re-score's free air)
 
 
 def _hours(w: dict, start: datetime, n: int) -> list[int]:
@@ -90,6 +91,8 @@ def load_with_field(p: dict, season: int, name: str) -> dict | None:
         z, aspect = int(sid[3:7]), sid[7:]  # <3-character prefix><elevation, 4 digits><aspect>
         if z not in wx:
             wx[z] = asg.weather_index(fetch(p, season, model, z))
+            if WIND_AT is not None:
+                wx[z] = WIND_AT(p, season, z, wx[z])
         w = wx[z]
         for day, s in days.items():
             if not s:

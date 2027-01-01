@@ -1057,6 +1057,46 @@ M4 at 7.7 m/s / 3 h / 72 h with each wind; regions whose bulletins name wind sla
 - **On this PC after the merge:** `eu_drift.py --finish-only` writes the signals and the drift surplus (WSf, WSo) for each region-setup; then the re-score.
 - **Inputs:** the free-air wind for ES-PE, ES-CL, ES-GU and IT-MeteoMont-14-1 (2024-26) was fetched here first and added to the `eu-data` branch, so the cloud and this PC read the same weather.
 
+**The runs (2027-01-01, GitHub Actions run 53052781522, 01:05-02:09; signals here 02:18-03:08, `runs/eu/drift-finish.log`).** All 8 jobs succeeded (27-62 min each). Control passed: all 8 SI-3 profiles identical to this PC's. All 98 region-seasons merged; the planner finds nothing left.
+
+| Data | Runs that finish the season | Days without drift |
+|---|---|---|
+| 2024-25 | 137 of 152 (90 %, below the small run's 95 % bar) | 26 of 32,072 (0.08 %) |
+| 2025-26 | 133 of 136 (98 %) | 31 of 28,696 (0.11 %) |
+| 11 unseen regions, 2025-26 | 21 of 22 (95 %) | 2 of 4,642 (0.04 %) |
+
+- **Failed runs (19):** 2024-25: FR-72, FR-66, ES-GA, ES-CL, ES-CT-PA, ES-CT-PP, ES-CT-TF, ES-CT-L-04, ES-CT-L-03 and IT-MeteoMont-13-3 (silent crashes, access violation, 18 Jan to 20 Apr, most in late March-April); FR-65 and SI2 (`Sum theta > 1`), RO-4 (temperature out of bound), AD-01's two runs (vapour transport error; temperature out of bound), all 23 Feb or later except FR-65 (17 Jan). 2025-26: SI-7, RO-4, ES-CT-PR (silent crashes, 19 Mar to 12 Apr). Unseen: RO-2 (temperature out of bound, 27 Feb). These crashes repeat exactly (small run), so they aren't rerun.
+- **Decided (user, 2027-01-01, "Go a"): score all three as they are.** A failed run counts up to the day it broke, as in the small run. Its slopes then have no drift signal while the run without drift still has one, so the crashes can only hide a drift gain, never make one; 2024-25 is marked "90 % finished, drift gain likely understated", with the slope-days lost listed.
+
+**How the re-score is done (fixed 2027-01-01, before scoring; [scorer](../trial/eu_drift_rescore.py), `runs/eu/drift-rescore.md`).**
+- **Columns per set:** (1) the usual three setups without drift, 10 m wind (reference); (2) ECMWF without drift, 10 m wind; (3) ECMWF with drift, 10 m wind; (4) ECMWF without drift, free-air wind; (5) ECMWF with drift, free-air wind. The drift effect is (3) against (2) and (5) against (4); the wind effect is (4) against (2).
+- **Same region-days in every column:** the region-days the drift run covers (Dec-Apr, bulletin present, as in every score).
+- **Free-air wind** (ECMWF IFS 850-700 hPa at the band's height, as in the wind checks), in place of the 10 m wind in: M4 (the small run's free-air M4: ≥ 5 mm snow in the 72 h, then ≥ 3 h ≥ 7.7 m/s after the first snow hour, slopes within 67.5° of downwind); E3 (≥ 3 h ≥ 7.7 m/s in the 72 h); PWL-lite (through M4); gr-v1's PWL (its "loaded by wind" test run on the free-air wind; a slope's profile is read again only on days where that test changes).
+- **Parts:** 2024-25 and 2025-26 without the Apennines, the 11 unseen regions, and the Apennines 2024-26 alone (holdout A, as in the AVAPRO test).
+- **Left out:** AVAPRO's set (n/a, above); every other set 1-10, 9a-9e and the literature set.
+
+**Re-score result (2027-01-01; full tables in `runs/eu/drift-rescore.md`).** Level 3+ / level 4+ / level 1 region-days flagged (%), ECMWF only, on the region-days the drift run covers (2024-25: 5,108; 2025-26: 4,743; unseen: 1,641). 2024-25 is 90 % finished, so its drift gain is likely understated (3.1 % of its slope-days have no drift value; 2025-26 0.6 %, unseen 1.9 %).
+
+| Set (plain meaning) | Data | No drift | With drift |
+|---|---|---|---|
+| 1. Ours, frozen (10 m wind; it has no wind rule) | 2024-25 | 80.1 / 94.3 / 37.9 | 79.5 / 92.5 / 31.9 |
+| | 2025-26 | 80.6 / 96.0 / 41.5 | 82.4 / 96.3 / 44.7 |
+| | unseen | 72.8 / 95.0 / 46.1 | 78.1 / 95.0 / 53.5 |
+| 9c. Ours plus wind with snow and warming (free-air wind) | 2024-25 | 87.5 / 96.2 / 41.3 | 88.2 / 96.2 / 37.9 |
+| | 2025-26 | 86.5 / 96.6 / 44.3 | 86.3 / 96.3 / 47.1 |
+| | unseen | 84.9 / 100 / 48.2 | 85.3 / 100 / 55.1 |
+| 9d. gr-v1-lite plus wind and warming (free-air wind) | 2024-25 | 87.2 / 96.2 / 28.0 | 88.0 / 96.2 / 34.1 |
+| | 2025-26 | 83.6 / 96.6 / 29.1 | 85.0 / 96.3 / 34.1 |
+| | unseen | 81.0 / 100 / 37.3 | 83.5 / 100 / 43.1 |
+| 10. gr-v1 headline (free-air wind) | 2024-25 | 77.2 / 94.3 / 20.2 | 77.5 / 92.5 / 26.4 |
+| | 2025-26 | 75.0 / 94.5 / 23.4 | 78.3 / 96.3 / 24.6 |
+| | unseen | 66.7 / 95.0 / 31.8 | 72.0 / 95.0 / 36.9 |
+
+- **Drift adds little, and costs about as much on level 1.** On the headline sets it moves level 3+ by −0.6 to +5.3 points and level 1 by −6 to +7.4; level 4+ stays within 2 points (the 2024-25 drops are 2 of 106 days, on slopes whose runs broke). It raises the profile-based snow rules on every slope (M5, new snow: +9 to +14 points level 3+, with level 1 up too), so in SNOWPACK drift acts as "more snow on the slope", not as a wind-slab separator. Sets with more profile rules gain most and pay most: set 2 (all our signals) 2025-26 87.6 → 93.7 level 3+, but level 1 48.7 → 63.7; literature set 84.7 → 95.1, level 1 53.9 → 79.2.
+- **The free-air wind matters more than drift.** Without drift, the free-air wind in place of the 10 m wind raises set 9c's level 3+ by about 4-6 points (2024-25 81.7 → 87.5, 2025-26 82.9 → 86.5, unseen 78.9 → 84.9) for about 2-3 points of level 1 (38.5 → 41.3, 41.7 → 44.3, 46.3 → 48.2). Set 9d gains more on level 3+ (+5 to +7.5) and pays more on level 1 (+7 to +9).
+- **No ECMWF-only column passes the final rule**, with or without drift (a single setup never did; the region-day rule counts on three setups). In the reference column (three setups, 10 m, no drift) only 9c on the unseen regions passes (90.7 / 100 / 56.7).
+- **Not decided here:** whether drift or the free-air wind goes into the model is the user's call. Either change would be a new rule version, tuned on 2021-24 only (the tuning plan), and 2021-24 has no free-air wind.
+
 ### GitHub Actions proof (method fixed 2026-12-31, user, before the first cloud run)
 
 **Why:** the drift full round needs far more processor time than this PC has free; the repository is public, so GitHub's 4-core Windows runners are free, up to 20 at once ([workflow](../.github/workflows/eu-drift.yml), [helper](../trial/eu_ci.py)). Cloud and PC results may be mixed only if they are identical: earlier, 0.1-1 cm differences flipped signals.
