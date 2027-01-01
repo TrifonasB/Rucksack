@@ -391,23 +391,26 @@ async function drawRanges() {
         'text-padding': 4, 'text-max-width': 16,
       },
       paint: { 'text-color': '#ffffff' } })
-    map.on('click', 'ranges-label', (e) => {
-      const hit = e.features?.[0]
-      if (hit) openRange(rangeFeatures[hit.properties.i])
-    })
-    // A tap on the map: pulls an open range drawer down; zoomed out, a tap inside a range focuses it
-    // (its label may have given way to another one)
-    if (!mapClickBound) map.on('click', (e) => { // once: drawRanges runs again on each background change
-      if (map.getLayer('ranges-label') && map.queryRenderedFeatures(e.point, { layers: ['ranges-label'] }).length) return
-      if (sheet.value === 'range' && rangeOpen.value) { rangeOpen.value = false; return }
-      if (map.getZoom() >= 11) return
-      const f = rangeFeatures.find((r) => inRange(r, e.lngLat.lat, e.lngLat.lng))
-      if (f) openRange(f)
-    })
+    // The taps, once: drawRanges runs again when the style is rebuilt (see the style.load handler)
+    if (!mapClickBound) {
+      map.on('click', 'ranges-label', (e) => {
+        const hit = e.features?.[0]
+        if (hit) openRange(rangeFeatures[hit.properties.i])
+      })
+      // A tap on the map: pulls an open range drawer down; zoomed out, a tap inside a range focuses it
+      // (its label may have given way to another one)
+      map.on('click', (e) => {
+        if (map.getLayer('ranges-label') && map.queryRenderedFeatures(e.point, { layers: ['ranges-label'] }).length) return
+        if (sheet.value === 'range' && rangeOpen.value) { rangeOpen.value = false; return }
+        if (map.getZoom() >= 11) return
+        const f = rangeFeatures.find((r) => inRange(r, e.lngLat.lat, e.lngLat.lng))
+        if (f) openRange(f)
+      })
+      map.on('mouseenter', 'ranges-label', () => { map.getCanvas().style.cursor = 'pointer' })
+      map.on('mouseleave', 'ranges-label', () => { map.getCanvas().style.cursor = '' })
+    }
     mapClickBound = true
     updateHere()
-    map.on('mouseenter', 'ranges-label', () => { map.getCanvas().style.cursor = 'pointer' })
-    map.on('mouseleave', 'ranges-label', () => { map.getCanvas().style.cursor = '' })
     drawForecast()
     applyShow()
   } catch (e) {
@@ -556,6 +559,12 @@ onMounted(async () => {
   map.on('zoomend', () => { zoom.value = map.getZoom(); updatePins() })
   map.on('moveend', updateHere)
   map.on('style.load', () => {
+    // This runs again when the phone drops the map's graphics in the background (WebGL context lost) and
+    // MapLibre rebuilds the style on return, from a snapshot that already holds this page's layers. Adding
+    // them a second time threw and stopped the rest (ranges, snow, danger, 3D): a half-drawn map on
+    // return (author, 2027-01-01). So ours are taken out first and set up afresh.
+    for (const id of ['blur-line', 'blur-fill', 'ranges-label', 'ranges-edge', 'ranges-fill', 'forecast-fill']) if (map.getLayer(id)) map.removeLayer(id)
+    for (const id of ['blur', 'ranges', 'range-labels', 'forecast']) if (map.getSource(id)) map.removeSource(id)
     map.addSource('blur', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
     map.addLayer({ id: 'blur-fill', type: 'fill', source: 'blur', paint: { 'fill-color': '#ffcc33', 'fill-opacity': 0.08 } })
     map.addLayer({ id: 'blur-line', type: 'line', source: 'blur', paint: { 'line-color': '#ffcc33', 'line-width': 1 } })
